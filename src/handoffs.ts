@@ -1,0 +1,152 @@
+export type Actor = { memberId: string; agent: string | null };
+
+export type HandoffContent = {
+  repo: string;
+  branch: string;
+  commit: string;
+  pushed: boolean;
+  done: string;
+  inProgress: string;
+  next: string;
+  blockers: string;
+  gotchas: string;
+};
+
+export type Handoff = HandoffContent & {
+  id: string;
+  author: string;
+  agent: string | null;
+  state: "draft" | "current" | "replaced";
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+};
+
+export type PublishResult =
+  | { outcome: "published"; handoff: Handoff }
+  | { outcome: "conflict"; current: Handoff | null }
+  | { outcome: "not_found" };
+
+type HandoffRow = Omit<Handoff, "pushed"> & { pushed: number };
+
+const LIST_LIMIT = 50;
+
+const SELECT_VISIBLE = `
+  SELECT
+    h.id, m.name AS author, h.agent, h.repo, h.branch, h.commit_sha AS "commit", h.pushed,
+    h.done, h.in_progress AS inProgress, h.next, h.blockers, h.gotchas,
+    h.created_at AS createdAt, h.updated_at AS updatedAt, h.published_at AS publishedAt,
+    CASE
+      WHEN h.publish_order IS NULL THEN 'draft'
+      WHEN EXISTS (
+        SELECT 1 FROM handoffs newer
+        WHERE newer.repo = h.repo AND newer.branch = h.branch AND newer.publish_order > h.publish_order
+      ) THEN 'replaced'
+      ELSE 'current'
+    END AS state
+  FROM handoffs h
+  JOIN members m ON m.id = h.author_id
+  WHERE (h.publish_order IS NOT NULL OR h.author_id = ?1)`;
+
+const toHandoff = (row: HandoffRow): Handoff => ({ ...row, pushed: row.pushed === 1 });
+
+export async function getHandoff(db: D1Database, viewerId: string, id: string): Promise<Handoff | null> {
+  const row = await db.prepare(`${SELECT_VISIBLE} AND h.id = ?2`).bind(viewerId, id).first<HandoffRow>();
+  return row && toHandoff(row);
+}
+
+export async function listHandoffs(
+  db: D1Database,
+  viewerId: string,
+  filter: { repo?: string; branch?: string } = {},
+): Promise<Handoff[]> {
+  const { results } = await db
+    .prepare(
+      `${SELECT_VISIBLE}
+        AND (?2 IS NULL OR h.repo = ?2)
+        AND (?3 IS NULL OR h.branch = ?3)
+      ORDER BY state = 'current' DESC, h.publish_order IS NULL DESC, h.publish_order DESC, h.updated_at DESC
+      LIMIT ${LIST_LIMIT}`,
+    )
+    .bind(viewerId, filter.repo ?? null, filter.branch ?? null)
+    .all<HandoffRow>();
+  return results.map(toHandoff);
+}
+
+export async function createDraft(db: D1Database, actor: Actor, content: HandoffContent): Promise<Handoff> {
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO handoffs
+        (id, author_id, agent, repo, branch, commit_sha, pushed, done, in_progress, next, blockers, gotchas,
+         created_at, updated_at)
+      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)`,
+    )
+    .bind(id, actor.memberId, actor.agent, ...contentValues(content), now)
+    .run();
+  return (await getHandoff(db, actor.memberId, id))!;
+}
+
+/** Returns null unless the handoff is the actor's own draft. */
+export async function updateDraft(
+  db: D1Database,
+  actor: Actor,
+  id: string,
+  content: HandoffContent,
+): Promise<Handoff | null> {
+  const { meta } = await db
+    .prepare(
+      `UPDATE handoffs SET
+        agent = ?3, repo = ?4, branch = ?5, commit_sha = ?6, pushed = ?7, done = ?8, in_progress = ?9, next = ?10,
+        blockers = ?11, gotchas = ?12, updated_at = ?13
+      WHERE id = ?1 AND author_id = ?2 AND publish_order IS NULL`,
+    )
+    .bind(id, actor.memberId, actor.agent, ...contentValues(content), new Date().toISOString())
+    .run();
+  return meta.changes === 0 ? null : getHandoff(db, actor.memberId, id);
+}
+
+/** `replaces` is the id of the handoff the publisher believes is current, or null if they believe there is none. */
+export async function publishDraft(
+  db: D1Database,
+  memberId: string,
+  id: string,
+  replaces: string | null,
+): Promise<PublishResult> {
+  const { meta } = await db
+    .prepare(
+      `UPDATE handoffs SET
+        published_at = ?3,
+        publish_order = (SELECT COALESCE(MAX(publish_order), 0) + 1 FROM handoffs)
+      WHERE id = ?1 AND author_id = ?2 AND publish_order IS NULL
+        AND ?4 IS (
+          SELECT latest.id FROM handoffs latest
+          WHERE latest.repo = handoffs.repo AND latest.branch = handoffs.branch AND latest.publish_order IS NOT NULL
+          ORDER BY latest.publish_order DESC LIMIT 1
+        )`,
+    )
+    .bind(id, memberId, new Date().toISOString(), replaces)
+    .run();
+
+  const handoff = await getHandoff(db, memberId, id);
+  if (meta.changes > 0) return { outcome: "published", handoff: handoff! };
+  if (handoff?.state !== "draft") return { outcome: "not_found" };
+
+  const sameBranch = await listHandoffs(db, memberId, { repo: handoff.repo, branch: handoff.branch });
+  return { outcome: "conflict", current: sameBranch.find((h) => h.state === "current") ?? null };
+}
+
+function contentValues(content: HandoffContent) {
+  return [
+    content.repo,
+    content.branch,
+    content.commit,
+    content.pushed ? 1 : 0,
+    content.done,
+    content.inProgress,
+    content.next,
+    content.blockers,
+    content.gotchas,
+  ];
+}

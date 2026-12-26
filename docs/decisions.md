@@ -22,8 +22,8 @@ A piece starts only when the TurfLang maintainers are really using the one befor
 
 Piece 1 is built in steps, with a review after each:
 
-1. **Skeleton** (current): Worker, local D1, health check, tests
-2. Handoffs: tables and the draft, publish and replace rules
+1. Skeleton (done): Worker, local D1, health check, tests
+2. **Handoffs** (current): tables and the draft, publish and replace rules
 3. Tokens and API, including the secret check
 4. MCP tools
 5. Dry run with real notes from the TurfLang compiler
@@ -46,6 +46,13 @@ Piece 1 is done when another maintainer resumes work from a handoff alone, witho
   only to its author.
 - **Published handoffs never change.** A newer one for the same repo and branch replaces the old one, which stays as
   history.
+- **Nobody replaces a handoff they have not seen.** Publishing names the handoff it replaces. If that is not the current
+  one, the server refuses and returns the current one, so stale notes cannot quietly take over.
+- **"Replaced" is worked out, not stored.** The latest published handoff for a repo and branch is the current one, so
+  publishing never has to touch an older row, and the database can refuse every change to a published one.
+- **Repos are written `owner/name` and commits as full hashes**, so one repo has one history and any clone can find the
+  commit.
+- **Every handoff needs a next step.** The other text fields may be empty.
 - **Unpushed work is marked**, because nobody else can resume from a commit they cannot fetch.
 - **Approval is not enforced by the server in piece 1.** It relies on the agent asking and on the permission prompt for
   `publish_handoff`. Browser login in piece 2 can enforce it.

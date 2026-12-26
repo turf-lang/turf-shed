@@ -9,12 +9,15 @@ of direction.
 ## Commands
 
 - `pnpm dev`: the Worker on http://localhost:8787, with a local D1 database under `.wrangler/`.
+- `pnpm db:migrate`: apply `migrations/` to the local database. Tests apply them to their own.
 - `pnpm check`: comment check, typecheck and tests. Run it before every commit.
 - `pnpm test`, `pnpm typecheck`, `pnpm check:comments`: the same steps one at a time.
 
 ## Layout
 
 - `src/index.ts`: the Worker's entry point and routes.
+- `src/handoffs.ts`: every handoff rule and query. Doors to the app call these functions and add no rules of their own.
+- `migrations/`: the D1 schema. Constraints and triggers back up the rules in `src/`.
 - `tests/`: Vitest, run inside the Workers runtime with a real local D1.
 - `scripts/`: developer tools that run on Node, never in the Worker.
 - `docs/decisions.md`: agreed decisions and the build order.

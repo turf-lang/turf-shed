@@ -10,8 +10,8 @@ It is made for the maintainers of [TurfLang](https://github.com/turf-lang), and 
 
 ## Status
 
-**Early development. It is not usable yet.** Today the repository holds a skeleton: a Worker, a local database and a
-health check. This is the plan, in order:
+**Early development. It is not usable yet.** Today the repository holds a skeleton: a Worker with a
+health check, and the storage rules for handoffs, which nothing can reach from outside yet. This is the plan, in order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
    from it
