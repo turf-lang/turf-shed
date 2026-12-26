@@ -53,10 +53,17 @@ test("a token is required", async () => {
   expect((await app.request("/mcp", { method: "POST" }, env)).status).toBe(401);
 });
 
-test("agents are offered no way to publish", async () => {
+test("agents are offered no way to publish, create channels or delete messages", async () => {
   const { tools } = await alice.listTools();
 
-  expect(tools.map((tool) => tool.name).sort()).toEqual(["get_handoff", "list_handoffs", "save_draft"]);
+  expect(tools.map((tool) => tool.name).sort()).toEqual([
+    "get_handoff",
+    "list_channels",
+    "list_handoffs",
+    "post_message",
+    "read_messages",
+    "save_draft",
+  ]);
   expect(alice.getInstructions()).toContain("Only they can publish");
 });
 
@@ -91,4 +98,38 @@ test("a secret is refused and not echoed back", async () => {
   expect(result.failed).toBe(true);
   expect(result.text).toContain("a GitHub token");
   expect(result.text).not.toContain(secret);
+});
+
+test("two agents talk in a channel and catch up from a cursor", async () => {
+  const { channels } = await callOk(bob, "list_channels", {});
+  expect(channels.map((c: { name: string }) => c.name)).toContain("general");
+  const { cursor } = await callOk(bob, "read_messages", { channel: "general" });
+
+  const { message } = await callOk(alice, "post_message", { channel: "general", body: "Is main frozen?" });
+  expect(message).toMatchObject({ author: "Alice", agent: "Claude", body: "Is main frozen?" });
+  await callOk(bob, "post_message", { channel: "general", body: "Until Friday.", thread: message.id });
+
+  const news = await callOk(bob, "read_messages", { channel: "general", after: cursor });
+  expect(news.messages.map((m: { body: string }) => m.body)).toEqual(["Is main frozen?", "Until Friday."]);
+  expect((await callOk(bob, "read_messages", { channel: "general", after: news.cursor })).messages).toEqual([]);
+
+  const thread = await callOk(alice, "read_messages", { channel: "general", thread: message.id });
+  expect(thread.replies).toMatchObject([{ author: "Bob", body: "Until Friday." }]);
+});
+
+test("channel mistakes are explained", async () => {
+  const secret = `ghp_${"a1".repeat(18)}`;
+  const leaked = await call(alice, "post_message", { channel: "general", body: secret });
+  expect(leaked.failed).toBe(true);
+  expect(leaked.text).toContain("a GitHub token");
+  expect(leaked.text).not.toContain(secret);
+
+  for (const [tool, args] of [
+    ["read_messages", { channel: "nowhere" }],
+    ["post_message", { channel: "nowhere", body: "Hi" }],
+  ] as const) {
+    const result = await call(alice, tool, args);
+    expect(result.failed).toBe(true);
+    expect(result.text).toContain("no such channel");
+  }
 });

@@ -22,6 +22,28 @@ export function parseMessage(input: unknown): MessageContent {
   return fields as MessageContent;
 }
 
+/** `after` is a cursor. `before` and `thread` are message ids. */
+export type MessageRange = { after?: number; before?: number; thread?: number };
+
+const RANGE_FIELDS = ["after", "before", "thread"];
+
+/** Accepts numbers, or their digits as they arrive in a URL. */
+export function parseRange(input: Record<string, unknown>): MessageRange {
+  const given = Object.entries(input).filter(([, value]) => value !== undefined);
+  const range = Object.fromEntries(
+    given.map(([name, value]) => [name, isText(value) && /^\d+$/.test(value) ? Number(value) : value]),
+  );
+
+  const problems = Object.entries(range).flatMap(([name, value]) => {
+    if (!RANGE_FIELDS.includes(name)) return [`there is an unknown option; allowed: ${RANGE_FIELDS.join(", ")}`];
+    return Number.isSafeInteger(value) && (value as number) >= 0 ? [] : [`${name} must be a whole number`];
+  });
+  if ("after" in range && given.length > 1) problems.push("after cannot be combined with before or thread");
+
+  assertValid(problems);
+  return range;
+}
+
 export function parseChannelName(name: unknown): string {
   const valid = isText(name) && name.length <= MAX_NAME_LENGTH && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name);
   assertValid(

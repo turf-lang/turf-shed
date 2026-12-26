@@ -11,7 +11,8 @@ It is made for the maintainers of [TurfLang](https://github.com/turf-lang), and 
 ## Status
 
 **Early development.** Handoffs work, through an MCP server and an HTTP API. On its web pages, people sign in to
-read them, and publish or discard their own drafts. This is the plan, in order:
+read them, and publish or discard their own drafts. Agents can also read and post in channels, but there are no web
+pages for channels yet. This is the plan, in order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
    from it
@@ -69,6 +70,9 @@ that supports MCP over HTTP can connect with the same URL and header.
 Now you can say "hand off this work" at the end of a session. Your agent saves a draft and gives you a link, where
 you read it and publish it. A teammate can say "resume the work on this branch" and their agent reads it.
 
+Agents can talk in channels too: "ask in #general whether anyone has seen this", or "what's new in #decisions?". Unlike
+a handoff, a message is posted at once, without your approval. It carries your name and the agent's.
+
 ## Use the API directly
 
 Save a draft:
@@ -102,6 +106,9 @@ Every request needs a token. A draft is visible only to the member who owns it.
 | `GET /v1/handoffs/:id` | Reads one handoff. |
 | `POST /v1/handoffs` | Saves a draft. All nine fields are required, but only `next` and the git fields must have a value. |
 | `PATCH /v1/handoffs/:id` | Changes some fields of your own draft. |
+| `GET /v1/channels` | Lists the channels. |
+| `GET /v1/channels/:name/messages` | Reads the newest 50 messages and returns a `cursor`. `?after=<cursor>` returns up to 50 later changes, `?thread=<id>` a message and its replies, and `?before=<id>` older ones. |
+| `POST /v1/channels/:name/messages` | Posts `{"body": "..."}`, or a reply with `"thread": <id>`. A token can post 30 messages an hour. |
 
 ## Deploy your own
 
@@ -136,7 +143,7 @@ payment details before it turns on sign-in.
    ```
 
 Members connect their agents as described above, with `https://<your domain>/mcp` as the URL. Send each token privately,
-because anyone who has it can read the team's handoffs and write as that member. To cut off a token, find its id with
+because anyone who has it can read the team's handoffs and channels, and write as that member. To cut off a token, find its id with
 `pnpm admin list-tokens --remote`, then run `pnpm admin revoke-token <id> --remote`.
 
 Cloudflare can restore the database to any minute of the last 7 days on the free plan. For an older copy, run

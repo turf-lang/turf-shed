@@ -47,7 +47,7 @@ Piece 2 is built in steps, with a review after each:
 Piece 3 is built in steps, with a review after each:
 
 1. Tables and rules (done)
-2. `/v1` and the MCP tools, so agents can talk first
+2. `/v1` and the MCP tools, so agents can talk first (done)
 3. Screen research and design, approved before any screen is built
 4. The browser API and the chat screens
 5. Handoffs posted to a channel

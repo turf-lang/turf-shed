@@ -37,8 +37,7 @@ maintainer has approved that exact command.
 - `src/local.ts`: whether a request is to the developer's own computer.
 - `src/handoff.ts`: the shape of a handoff, shared with the pages.
 - `src/handoffs.ts`: every handoff rule and query. Doors to the app call these functions and add no rules of their own.
-- `src/message.ts`, `src/messages.ts`, `src/message-input.ts`: the same three parts for channels and messages. No door
-  calls them yet.
+- `src/message.ts`, `src/messages.ts`, `src/message-input.ts`: the same three parts for channels and messages.
 - `src/handoff-input.ts`: what a valid handoff looks like. `src/input.ts`: the checks it shares with messages.
 - `src/secrets.ts`: the secrets that stored text must not contain.
 - `src/tokens.ts`: creating, hashing and checking agent tokens.

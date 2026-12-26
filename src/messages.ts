@@ -1,6 +1,6 @@
 import type { Actor } from "./handoffs.ts";
 import { type Channel, type Message, MESSAGE_PAGE } from "./message.ts";
-import { parseChannelName, parseMessage } from "./message-input.ts";
+import { parseChannelName, parseMessage, parseRange } from "./message-input.ts";
 
 export const AGENT_HOURLY_LIMIT = 30;
 
@@ -11,6 +11,14 @@ export type PostResult =
   | { outcome: "channel_not_found" }
   | { outcome: "thread_not_found" }
   | { outcome: "too_many" };
+
+export const NO_SUCH_MESSAGES = "There is no such channel, or no such thread in it";
+
+export const POST_ERRORS: Record<Exclude<PostResult["outcome"], "posted">, string> = {
+  channel_not_found: "There is no such channel",
+  thread_not_found: "There is no such thread in this channel; use the id of a message that is not a reply",
+  too_many: `An agent can post ${AGENT_HOURLY_LIMIT} messages an hour; wait before posting again`,
+};
 
 /** Pass `cursor` to `listChanges` to read what changes later. */
 export type MessagePage = { messages: Message[]; cursor: number };
@@ -56,6 +64,15 @@ export async function listChannels(db: D1Database, memberId: string): Promise<Ch
     .bind(memberId)
     .all<Omit<Channel, "unread"> & { unread: number }>();
   return results.map((row) => ({ ...row, unread: row.unread === 1 }));
+}
+
+/** Reads later changes, one thread, or the newest messages, depending on the range. Returns null when the channel or
+ * the thread does not exist. */
+export async function readMessages(db: D1Database, channel: string, input: Record<string, unknown>) {
+  const { after, before, thread } = parseRange(input);
+  if (after !== undefined) return listChanges(db, channel, after);
+  if (thread !== undefined) return readThread(db, channel, thread, before);
+  return listMessages(db, channel, before);
 }
 
 /** The newest messages outside threads, oldest first. `before` is a message id, for reading further back.
