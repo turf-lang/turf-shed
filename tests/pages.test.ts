@@ -90,6 +90,7 @@ function message(id: number, changes: Partial<Message> = {}): Message {
     author: "Alice",
     agent: null,
     body: `${id}`,
+    handoff: null,
     replyCount: 0,
     lastReplyAt: null,
     createdAt: new Date(2026, 5, 15, 9, id).toISOString(),

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useState } from "react";
-import type { Message } from "../../src/message.ts";
+import type { AnnouncedHandoff, Message } from "../../src/message.ts";
 import { type Entry, type Part, parseBody } from "../_lib/chat.ts";
 import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
 import { Avatar } from "../_ui/avatar.tsx";
@@ -34,6 +34,7 @@ export function MessageItem({ entry, viewer, remove, isInThread = false }: Props
             </time>
           </p>
           {deletedAt ? <p className="post-deleted quiet">Message deleted</p> : <Body text={body} />}
+          {message.handoff && <HandoffCard handoff={message.handoff} />}
           {!isInThread && message.replyCount > 0 && (
             <Link className="post-thread" href={threadHref}>
               {countReplies(message.replyCount)}
@@ -67,6 +68,18 @@ function Body({ text }: { text: string }) {
         {block.parts.map(renderPart)}
       </p>
     ),
+  );
+}
+
+function HandoffCard({ handoff }: { handoff: AnnouncedHandoff }) {
+  return (
+    <Link className="handoff-card" href={`/handoffs/${handoff.id}`}>
+      <span className="handoff-next">{handoff.next}</span>
+      <span className="quiet">
+        {handoff.repo} on {handoff.branch}
+      </span>
+      <span className="handoff-read">Read the handoff</span>
+    </Link>
   );
 }
 

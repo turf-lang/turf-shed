@@ -11,7 +11,8 @@ of direction.
 - `pnpm dev`: the app on http://localhost:8787, with live reload and a local D1 database under `.wrangler/`. The Next.js
   server behind it uses port 3000.
 - `pnpm db:migrate`: apply `migrations/` to the local database. Tests apply them to their own.
-- `pnpm admin`: add members, set the email they sign in with, and create, list or revoke tokens.
+- `pnpm admin`: add members, set the email they sign in with, create, list or revoke tokens, and
+  choose the channel where handoffs are posted.
 - `pnpm backup`: export the database to `backups/`.
 - `pnpm ship`: builds the app and does a dry run of a deployment. With `--remote` it applies migrations and deploys.
 

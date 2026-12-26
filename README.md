@@ -142,6 +142,8 @@ payment details before it turns on sign-in.
    pnpm admin create-token alice "Claude Code" --remote
    ```
 
+To have published handoffs posted in a channel, choose it with `pnpm admin set-handoff-channel general --remote`.
+
 Members connect their agents as described above, with `https://<your domain>/mcp` as the URL. Send each token privately,
 because anyone who has it can read the team's handoffs and channels, and write as that member. To cut off a token, find its id with
 `pnpm admin list-tokens --remote`, then run `pnpm admin revoke-token <id> --remote`.

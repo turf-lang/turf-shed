@@ -1,5 +1,6 @@
 import { type Handoff, type HandoffContent, type HandoffState, LIST_LIMIT } from "./handoff.ts";
 import { parseHandoff, parseHandoffChanges } from "./handoff-input.ts";
+import { announceHandoff } from "./messages.ts";
 
 /** A signed-in person has no agent and no token. */
 export type Actor = { memberId: string; agent: string | null; tokenId: string | null };
@@ -112,7 +113,8 @@ export async function publishDraft(
   replaces: string | null,
   revision: number,
 ): Promise<PublishResult> {
-  const { meta } = await db
+  const now = new Date().toISOString();
+  const publish = db
     .prepare(
       `UPDATE handoffs SET
         published_at = ?3,
@@ -125,11 +127,11 @@ export async function publishDraft(
           ORDER BY latest.publish_order DESC LIMIT 1
         )`,
     )
-    .bind(id, memberId, new Date().toISOString(), replaces, revision)
-    .run();
+    .bind(id, memberId, now, replaces, revision);
+  const [published] = await db.batch([publish, announceHandoff(db, memberId, id, now)]);
 
   const handoff = await getHandoff(db, memberId, id);
-  if (meta.changes > 0) return { outcome: "published", handoff: handoff! };
+  if (published!.meta.changes > 0) return { outcome: "published", handoff: handoff! };
   if (handoff?.state !== "draft") return { outcome: "not_found" };
   if (handoff.revision !== revision) return { outcome: "changed", draft: handoff };
 

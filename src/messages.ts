@@ -1,5 +1,5 @@
 import type { Actor } from "./handoffs.ts";
-import { type Channel, type Message, MESSAGE_PAGE } from "./message.ts";
+import { type AnnouncedHandoff, type Channel, type Message, MESSAGE_PAGE } from "./message.ts";
 import { parseChannelName, parseMessage, parseRange } from "./message-input.ts";
 
 export const AGENT_HOURLY_LIMIT = 30;
@@ -31,16 +31,22 @@ const SELECT_MESSAGES = `
     (SELECT r.created_at FROM messages r
       WHERE r.thread_id = COALESCE(m.thread_id, m.id) AND r.deleted_at IS NULL
       ORDER BY r.id DESC LIMIT 1) AS lastReplyAt,
-    m.created_at AS createdAt, m.deleted_at AS deletedAt, m.change_order AS changeOrder
+    m.created_at AS createdAt, m.deleted_at AS deletedAt, m.change_order AS changeOrder,
+    h.id AS handoffId, h.repo, h.branch, h.next
   FROM messages m
   JOIN channels c ON c.id = m.channel_id
-  JOIN members a ON a.id = m.author_id`;
+  JOIN members a ON a.id = m.author_id
+  LEFT JOIN handoffs h ON h.id = m.handoff_id AND h.publish_order IS NOT NULL AND m.deleted_at IS NULL`;
 
 const NEXT_CHANGE = "(SELECT COALESCE(MAX(change_order), 0) + 1 FROM messages)";
 
-type MessageRow = Message & { changeOrder: number };
+type MessageRow = Omit<Message, "handoff"> &
+  Omit<AnnouncedHandoff, "id"> & { handoffId: string | null; changeOrder: number };
 
-const toMessage = ({ changeOrder, ...message }: MessageRow): Message => message;
+const toMessage = ({ changeOrder, handoffId, repo, branch, next, ...message }: MessageRow): Message => ({
+  ...message,
+  handoff: handoffId === null ? null : { id: handoffId, repo, branch, next },
+});
 
 /** Returns null when the name is taken. */
 export async function createChannel(db: D1Database, name: unknown): Promise<string | null> {
@@ -179,6 +185,25 @@ export async function postMessage(
 
   const message = await db.prepare(`${SELECT_MESSAGES} WHERE m.id = ?1`).bind(id).first<MessageRow>();
   return { outcome: "posted", message: toMessage(message!) };
+}
+
+/** Belongs in the batch that publishes the handoff at `publishedAt`. It posts nothing when that batch did not publish it,
+ * or when no channel has been chosen for handoffs. */
+export function announceHandoff(
+  db: D1Database,
+  memberId: string,
+  handoffId: string,
+  publishedAt: string,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO messages (channel_id, author_id, handoff_id, body, created_at, change_order)
+      SELECT chosen.channel_id, h.author_id, h.id, 'Published a handoff', h.published_at, ${NEXT_CHANGE}
+      FROM handoffs h JOIN handoff_channel chosen
+      WHERE h.id = ?1 AND h.author_id = ?2 AND h.published_at = ?3
+        AND NOT EXISTS (SELECT 1 FROM messages WHERE handoff_id = h.id)`,
+    )
+    .bind(handoffId, memberId, publishedAt);
 }
 
 /** Erases the text and leaves the message's place. Returns false unless the member or one of their agents wrote it. */

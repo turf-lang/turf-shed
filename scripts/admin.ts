@@ -10,7 +10,9 @@ const USAGE = `Usage (add --remote for the deployed database):
   pnpm admin clear-email <member>
   pnpm admin create-token <member> <agent> [days, default ${DEFAULT_DAYS}]
   pnpm admin list-tokens
-  pnpm admin revoke-token <token id>`;
+  pnpm admin revoke-token <token id>
+  pnpm admin set-handoff-channel <channel>
+  pnpm admin clear-handoff-channel`;
 
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
@@ -69,6 +71,17 @@ if (command === "add-member" && args.length === 1) {
   );
   if (revoked.length === 0) fail("There is no active token with this id.");
   console.log("Revoked.");
+} else if (command === "set-handoff-channel" && args.length === 1) {
+  const channel = (args as [string])[0].replace(/^#/, "");
+  const chosen = query(
+    `INSERT INTO handoff_channel (only_row, channel_id) SELECT 1, id FROM channels WHERE name = ${quote(channel)}
+    ON CONFLICT (only_row) DO UPDATE SET channel_id = excluded.channel_id RETURNING channel_id`,
+  );
+  if (chosen.length === 0) fail(`There is no channel called ${channel}.`);
+  console.log(`Handoffs published from now on are posted in #${channel}.`);
+} else if (command === "clear-handoff-channel" && args.length === 0) {
+  query("DELETE FROM handoff_channel");
+  console.log("Published handoffs are no longer posted in a channel.");
 } else {
   fail(USAGE);
 }

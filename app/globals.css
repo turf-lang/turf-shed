@@ -864,9 +864,35 @@ h2.next {
   white-space: pre;
 }
 
-.post a:not(.post-action) {
+.post a:not(.post-action, .handoff-card) {
   color: var(--accent);
   text-underline-offset: 3px;
+}
+
+.handoff-card {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.handoff-next {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font: 600 1.125rem / 1.35 var(--heading);
+}
+
+.handoff-read {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--accent);
 }
 
 .post-thread {

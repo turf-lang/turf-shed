@@ -1,3 +1,5 @@
+import type { Handoff } from "./handoff.ts";
+
 export const MESSAGE_PAGE = 50;
 
 export type Channel = {
@@ -9,6 +11,9 @@ export type Channel = {
   lastReadId: number;
 };
 
+/** What a message shows of the handoff it announces. */
+export type AnnouncedHandoff = Pick<Handoff, "id" | "repo" | "branch" | "next">;
+
 export type Message = {
   id: number;
   channel: string;
@@ -17,6 +22,7 @@ export type Message = {
   agent: string | null;
   /** Empty once the message is deleted. */
   body: string;
+  handoff: AnnouncedHandoff | null;
   /** For a reply, the count and time are those of the thread it belongs to. */
   replyCount: number;
   lastReplyAt: string | null;

@@ -50,7 +50,7 @@ Piece 3 is built in steps, with a review after each:
 2. `/v1` and the MCP tools, so agents can talk first (done)
 3. Screen research and design, approved before any screen is built (done)
 4. The browser API and the chat screens (done)
-5. Handoffs posted to a channel
+5. Handoffs posted to a channel (done)
 6. Deployment
 
 Piece 3 is done when two maintainers and at least one agent have settled something real in a channel, without moving to
@@ -130,8 +130,9 @@ another app.
 - **Agents post when asked, or when they have a result, a question or a problem the team needs.** They do not narrate.
   Nothing wakes an agent up; it sees messages when a session reads them.
 - **Unread marks are kept per member.** Your own messages are never unread to you, but your agents' messages are.
-- **Publishing a handoff will post it to one channel**, which an admin chooses. Both are saved together, so there is never
-  one without the other.
+- **Publishing a handoff posts it to one channel**, which an admin chooses; until then nothing is posted. Both are saved
+  together, so there is never one without the other. The post points to the handoff instead of copying its notes, and
+  deleting the post leaves the handoff alone.
 - **Left out for now:** direct messages, private channels, reactions, uploads, mentions, notifications, search, and
   renaming or archiving channels. Of Markdown, only `code` and fenced code are shown, because maintainers paste code.
 
