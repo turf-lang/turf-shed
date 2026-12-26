@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, test } from "vitest";
 import { app } from "./app.ts";
+import { getHandoff, publishDraft } from "../src/handoffs.ts";
 import { generateToken } from "../src/tokens.ts";
 import { addToken, db, resetDatabase } from "./database.ts";
 
@@ -46,7 +47,6 @@ describe("tokens", () => {
     ["GET", "/handoffs/some-id"],
     ["POST", "/handoffs"],
     ["PATCH", "/handoffs/some-id"],
-    ["POST", "/handoffs/some-id/publish"],
   ])("are required for %s %s", async (method, path) => {
     expect((await call(null, method, path)).status).toBe(401);
   });
@@ -66,42 +66,40 @@ describe("tokens", () => {
   });
 });
 
-test("a handoff goes from draft to edited to published to the team", async () => {
+test("a draft is saved and edited, with a link to review it, and stays private until published", async () => {
   const created = await call(alice, "POST", "/handoffs", content);
   expect(created.status).toBe(201);
   expect(created.body.handoff).toMatchObject({ ...content, author: "Alice", agent: "Claude", state: "draft" });
   const path = `/handoffs/${created.body.handoff.id}`;
+  expect(created.body.reviewUrl).toMatch(new RegExp(`^https?://[^/]+${path}$`));
 
   expect((await call(bob, "GET", path)).status).toBe(404);
   expect((await call(bob, "PATCH", path, { next: "Changed" })).status).toBe(404);
-  expect((await call(bob, "POST", `${path}/publish`, { replaces: null })).status).toBe(404);
 
   const edited = await call(alice, "PATCH", path, { next: "Write docs." });
   expect(edited.body.handoff).toMatchObject({ ...content, next: "Write docs." });
 
-  expect((await call(alice, "POST", `${path}/publish`, { replaces: null })).status).toBe(200);
+  expect(edited.body.reviewUrl).toBe(created.body.reviewUrl);
+
+  await publishDraft(db, "alice", created.body.handoff.id, null, edited.body.handoff.revision);
   const list = await call(bob, "GET", "/handoffs?repo=example/compiler&branch=main");
   expect(list.body.handoffs).toMatchObject([{ next: "Write docs.", state: "current" }]);
   expect((await call(alice, "PATCH", path, { next: "Changed" })).status).toBe(404);
 });
 
-test("publishing over an unseen handoff returns 409 and the current one", async () => {
-  const first = (await call(alice, "POST", "/handoffs", content)).body.handoff;
-  const second = (await call(bob, "POST", "/handoffs", content)).body.handoff;
-  await call(alice, "POST", `/handoffs/${first.id}/publish`, { replaces: null });
+test("a token cannot publish or discard, even its owner's own draft", async () => {
+  const { id, revision } = (await call(alice, "POST", "/handoffs", content)).body.handoff;
+  const choice = { replaces: null, revision };
 
-  const conflict = await call(bob, "POST", `/handoffs/${second.id}/publish`, { replaces: null });
-  expect(conflict.status).toBe(409);
-  expect(conflict.body.current.id).toBe(first.id);
+  const headers = { Authorization: `Bearer ${alice}`, Origin: "https://shed.test" };
+  const statusOf = async (method: string, path: string) =>
+    (await app.request(`https://shed.test${path}`, { method, headers, body: JSON.stringify(choice) }, env)).status;
 
-  const retried = await call(bob, "POST", `/handoffs/${second.id}/publish`, { replaces: first.id });
-  expect(retried.status).toBe(200);
-});
-
-test("publishing without saying what it replaces is refused", async () => {
-  const { id } = (await call(alice, "POST", "/handoffs", content)).body.handoff;
-  expect((await call(alice, "POST", `/handoffs/${id}/publish`, {})).status).toBe(400);
-  expect((await call(alice, "POST", `/handoffs/${id}/publish`)).status).toBe(400);
+  expect(await statusOf("POST", `/v1/handoffs/${id}/publish`)).toBe(404);
+  expect(await statusOf("DELETE", `/v1/handoffs/${id}`)).toBe(404);
+  expect(await statusOf("POST", `/api/handoffs/${id}/publish`)).toBe(401);
+  expect(await statusOf("DELETE", `/api/handoffs/${id}`)).toBe(401);
+  expect((await getHandoff(db, "alice", id))?.state).toBe("draft");
 });
 
 describe("invalid input", () => {

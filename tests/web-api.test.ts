@@ -47,7 +47,7 @@ test("a person reads their own drafts and the team's published handoffs", async 
   expect((await call("bob", "GET", "/handoffs")).body.handoffs).toEqual([]);
   expect((await call("bob", "GET", `/handoffs/${draft.id}`)).status).toBe(404);
 
-  await publishDraft(db, "alice", draft.id, null);
+  await publishDraft(db, "alice", draft.id, null, draft.revision);
   expect((await call("bob", "GET", `/handoffs/${draft.id}`)).body.handoff.state).toBe("current");
 });
 
@@ -75,7 +75,7 @@ test("a draft that changed after it was read is not published, and comes back as
 test("publishing over an unseen handoff returns the current one", async () => {
   const draft = await createDraft(db, alice, content);
   const other = await createDraft(db, bob, content);
-  await publishDraft(db, "bob", other.id, null);
+  await publishDraft(db, "bob", other.id, null, other.revision);
 
   const response = await call("alice", "POST", `/handoffs/${draft.id}/publish`, { replaces: null, revision: 1 });
   expect(response.status).toBe(409);
@@ -103,8 +103,8 @@ test("only the author can publish or discard a draft", async () => {
 });
 
 test("a published handoff cannot be discarded", async () => {
-  const { id } = await createDraft(db, alice, content);
-  await publishDraft(db, "alice", id, null);
+  const { id, revision } = await createDraft(db, alice, content);
+  await publishDraft(db, "alice", id, null, revision);
   expect((await call("alice", "DELETE", `/handoffs/${id}`)).status).toBe(404);
 });
 
@@ -127,7 +127,7 @@ test("the browser API cannot create or edit drafts", async () => {
 
 test("drafts can be listed on their own, so published handoffs never crowd them out", async () => {
   const published = await createDraft(db, alice, content);
-  await publishDraft(db, "alice", published.id, null);
+  await publishDraft(db, "alice", published.id, null, published.revision);
   const draft = await createDraft(db, alice, content);
 
   const ids = async (query: string) =>

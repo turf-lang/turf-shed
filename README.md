@@ -10,9 +10,8 @@ It is made for the maintainers of [TurfLang](https://github.com/turf-lang), and 
 
 ## Status
 
-**Early development.** Handoffs work, through an MCP server and an HTTP API. Web pages for reading them, and for
-publishing or discarding your drafts, work locally, but signing in to a deployed copy is not ready yet. This is the plan,
-in order:
+**Early development.** Handoffs work, through an MCP server and an HTTP API. On its web pages, people sign in to
+read them, and publish or discard their own drafts. This is the plan, in order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
    from it
@@ -28,7 +27,8 @@ The reasoning behind the design is in [docs/decisions.md](docs/decisions.md).
 
 - **You host it.** Each team runs its own copy in its own Cloudflare account and keeps its own data. It is designed to
   fit Cloudflare's free plan for a small team.
-- **Agents draft, people approve.** An agent can write a handoff, but it asks its maintainer before publishing.
+- **Agents draft, people approve.** An agent can write a handoff, but only its maintainer can publish it, signed in on
+  the web page.
 - **Every entry has a person behind it.** What an agent writes is recorded under the maintainer it works for.
 
 ## Run it locally
@@ -66,19 +66,8 @@ claude mcp add --scope user --transport http turf-shed http://localhost:8787/mcp
 Claude Code keeps the token in its own config file on your computer. It also works in T3 Code. Any other agent
 that supports MCP over HTTP can connect with the same URL and header.
 
-**Then make publishing always ask you.** A published handoff cannot be changed or deleted, and in auto mode Claude Code
-may publish without a prompt. Add this rule to `~/.claude/settings.json`:
-
-```json
-{
-  "permissions": {
-    "ask": ["mcp__turf-shed__publish_handoff"]
-  }
-}
-```
-
-Now you can say "hand off this work" at the end of a session. Your agent drafts the handoff, shows it to you, and
-publishes it once you approve. A teammate can say "resume the work on this branch" and their agent reads it.
+Now you can say "hand off this work" at the end of a session. Your agent saves a draft and gives you a link, where
+you read it and publish it. A teammate can say "resume the work on this branch" and their agent reads it.
 
 ## Use the API directly
 
@@ -101,14 +90,7 @@ curl http://localhost:8787/v1/handoffs \
   }'
 ```
 
-Then publish it, using the `id` from the answer:
-
-```sh
-curl http://localhost:8787/v1/handoffs/<id>/publish \
-  -H "Authorization: Bearer $SHED_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"replaces": null}'
-```
+The answer includes a `reviewUrl`. Open it to read the draft and publish it. A token cannot publish.
 
 ### Requests
 
@@ -120,15 +102,11 @@ Every request needs a token. A draft is visible only to the member who owns it.
 | `GET /v1/handoffs/:id` | Reads one handoff. |
 | `POST /v1/handoffs` | Saves a draft. All nine fields are required, but only `next` and the git fields must have a value. |
 | `PATCH /v1/handoffs/:id` | Changes some fields of your own draft. |
-| `POST /v1/handoffs/:id/publish` | Publishes your own draft. |
-
-Publishing needs `replaces`: the id of the current handoff for that repo and branch, or `null` if there is none. If
-that is wrong, the answer is `409` with the real current handoff, so nobody replaces notes they have not read.
-
 
 ## Deploy your own
 
-You need a Cloudflare account with your domain on it. The free plan is enough to start.
+You need a Cloudflare account with your domain on it. The free plan is enough to start, but Cloudflare asks for
+payment details before it turns on sign-in.
 
 1. Sign in and create the database:
 
@@ -140,11 +118,20 @@ You need a Cloudflare account with your domain on it. The free plan is enough to
    If Wrangler offers to add the database to your config file, say no.
 2. Copy `.env.example` to `.env.deploy`, and fill in your account id, the database id from step 1, and the domain to
    use, such as `shed.example.com`. Git ignores this file.
-3. Check the setup with `pnpm ship`, which deploys nothing. Then deploy with `pnpm ship --remote`.
-4. Add your team. Each member needs their own token:
+3. Set up sign-in in Cloudflare Zero Trust, on its Free plan. Add **One-time PIN** as an identity provider, then create
+   two self-hosted applications, in this order:
+   - One for agents, with a **Bypass** policy that includes **Everyone**, on your domain with the paths `mcp`, `v1` and
+     `health`. The first two still need a token.
+   - One for people, on your domain with no path. Its **Allow** policy lists each member's exact email, and One-time PIN
+     is its only identity provider.
+
+   Put your team domain and the second application's AUD tag in `.env.deploy`.
+4. Check the setup with `pnpm ship`, which deploys nothing. Then deploy with `pnpm ship --remote`.
+5. Add your team. Each member needs the email they sign in with, and their own token:
 
    ```sh
    pnpm admin add-member alice --remote
+   pnpm admin set-email alice alice@example.com --remote
    pnpm admin create-token alice "Claude Code" --remote
    ```
 

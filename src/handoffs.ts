@@ -103,13 +103,13 @@ export async function discardDraft(db: D1Database, memberId: string, id: string)
 }
 
 /** `replaces` is the id of the handoff the publisher believes is current, or null if they believe there is none.
- * With a `revision`, only that revision of the draft is published. */
+ * `revision` is the revision of the draft they read. */
 export async function publishDraft(
   db: D1Database,
   memberId: string,
   id: string,
   replaces: string | null,
-  revision: number | null = null,
+  revision: number,
 ): Promise<PublishResult> {
   const { meta } = await db
     .prepare(
@@ -117,7 +117,7 @@ export async function publishDraft(
         published_at = ?3,
         publish_order = (SELECT COALESCE(MAX(publish_order), 0) + 1 FROM handoffs)
       WHERE id = ?1 AND author_id = ?2 AND publish_order IS NULL
-        AND (?5 IS NULL OR revision = ?5)
+        AND revision = ?5
         AND ?4 IS (
           SELECT latest.id FROM handoffs latest
           WHERE latest.repo = handoffs.repo AND latest.branch = handoffs.branch AND latest.publish_order IS NOT NULL
@@ -130,7 +130,7 @@ export async function publishDraft(
   const handoff = await getHandoff(db, memberId, id);
   if (meta.changes > 0) return { outcome: "published", handoff: handoff! };
   if (handoff?.state !== "draft") return { outcome: "not_found" };
-  if (revision !== null && handoff.revision !== revision) return { outcome: "changed", draft: handoff };
+  if (handoff.revision !== revision) return { outcome: "changed", draft: handoff };
 
   const sameBranch = await listHandoffs(db, memberId, { repo: handoff.repo, branch: handoff.branch });
   return { outcome: "conflict", current: sameBranch.find((h) => h.state === "current") ?? null };

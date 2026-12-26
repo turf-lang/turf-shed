@@ -15,7 +15,7 @@ Pieces are built in this order. Planning a piece may start while the team is sti
 starts once a maintainer has approved the plan.
 
 1. **Handoffs, API and MCP** (current; deployed, being tried by the team)
-2. Login and web view (being built)
+2. Login and web view (built, being tried by the team)
 3. Decisions
 4. Channels and threads
 5. Live updates
@@ -29,8 +29,6 @@ Piece 1 was built in steps, with a review after each:
 4. MCP tools (done)
 5. Dry run (done) with real notes from the TurfLang compiler
 
-It is deployed with tokens only, with no login or web page yet.
-
 Piece 1 is done when another maintainer resumes work from a published handoff alone, without messaging its author.
 
 Piece 2 is built in steps, with a review after each:
@@ -40,8 +38,8 @@ Piece 2 is built in steps, with a review after each:
 3. Screen research and design, approved before any screen is built (done)
 4. Read-only screens (done)
 5. Review and publish (done)
-6. Access setup and deployment (current)
-7. Remove publishing from agents, once approval in the browser works on the deployed copy
+6. Access setup and deployment (done)
+7. Remove publishing from agents (done)
 
 ## Architecture
 
@@ -81,12 +79,9 @@ Piece 2 is built in steps, with a review after each:
   commit.
 - **Every handoff needs a next step.** The other text fields may be empty.
 - **Unpushed work is marked**, because nobody else can resume from a commit they cannot fetch.
-- **Until piece 2 ships, approval is not enforced by the server.** It relies on the agent asking and on the permission
-  prompt for `publish_handoff`. Claude Code can skip that prompt in auto mode, so the README tells every member to add an
-  `ask` rule.
-- **In piece 2, only a signed-in person can publish.** Agents lose publishing in both MCP and `/v1`, because either one
-  would be a way around approval. Saving a draft returns a link where its author can review it. This stops an agent that
-  has only a token, not one that controls its maintainer's browser or Cloudflare account.
+- **Only a signed-in person can publish.** Neither MCP nor `/v1` offers it, because either one would be a way around
+  approval. Saving a draft returns a link where its author can review it. This stops an agent that has only a token,
+  not one that controls its maintainer's browser or Cloudflare account.
 - **Publishing in the browser names the version that was read.** If the draft has changed since, the server refuses, so
   nobody approves text they have not seen. The page then marks what changed, and Publish pauses briefly so that a
   double click cannot approve the new text.
@@ -100,7 +95,7 @@ Piece 2 is built in steps, with a review after each:
 - **People** sign in through Cloudflare Access with a one-time code, checked against an explicit list of maintainers.
   The email domain alone is not enough: with a catch-all address, any invented name would pass.
 - **Access protects the whole domain except `/mcp`, `/v1/*` and `/health`**, so a new route is private unless someone
-  exempts it.
+  exempts it. The exempt paths are a separate Access application, created first so that agents never lose access.
 - **The Worker verifies the signed login token itself.** Cloudflare's `ctx.access` does not reach a Worker that also serves
   static files.
 - **A login is linked to a member by email**, which an admin sets. A signed-in person whose email belongs to no member is

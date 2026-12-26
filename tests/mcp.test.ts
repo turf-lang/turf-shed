@@ -1,8 +1,9 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, test } from "vitest";
+import { publishDraft } from "../src/handoffs.ts";
 import { app } from "./app.ts";
-import { addToken, resetDatabase } from "./database.ts";
+import { addToken, db, resetDatabase } from "./database.ts";
 
 const content = {
   repo: "example/compiler",
@@ -52,22 +53,23 @@ test("a token is required", async () => {
   expect((await app.request("/mcp", { method: "POST" }, env)).status).toBe(401);
 });
 
-test("agents are offered four tools, and only publishing is marked as irreversible", async () => {
+test("agents are offered no way to publish", async () => {
   const { tools } = await alice.listTools();
 
-  expect(tools.map((tool) => tool.name).sort()).toEqual(["get_handoff", "list_handoffs", "publish_handoff", "save_draft"]);
-  expect(tools.filter((tool) => tool.annotations?.destructiveHint).map((tool) => tool.name)).toEqual(["publish_handoff"]);
-  expect(alice.getInstructions()).toContain("only after your user approves");
+  expect(tools.map((tool) => tool.name).sort()).toEqual(["get_handoff", "list_handoffs", "save_draft"]);
+  expect(alice.getInstructions()).toContain("Only they can publish");
 });
 
 test("one agent hands off and a teammate's agent resumes", async () => {
-  const { handoff: draft } = await callOk(alice, "save_draft", content);
+  const { handoff: draft, reviewUrl } = await callOk(alice, "save_draft", content);
+  expect(reviewUrl).toBe(`https://shed.test/handoffs/${draft.id}`);
   expect(draft).toMatchObject({ author: "Alice", agent: "Claude", state: "draft" });
   expect((await callOk(bob, "list_handoffs", {})).handoffs).toEqual([]);
   expect((await call(bob, "get_handoff", { id: draft.id })).failed).toBe(true);
 
-  await callOk(alice, "save_draft", { id: draft.id, gotchas: "Do a clean build first." });
-  await callOk(alice, "publish_handoff", { id: draft.id, replaces: null });
+  const edited = await callOk(alice, "save_draft", { id: draft.id, gotchas: "Do a clean build first." });
+  expect(edited.reviewUrl).toBe(reviewUrl);
+  await publishDraft(db, "alice", draft.id, null, edited.handoff.revision);
 
   const { handoffs } = await callOk(bob, "list_handoffs", { repo: content.repo, branch: content.branch });
   expect(handoffs).toMatchObject([{ id: draft.id, state: "current", commit: content.commit }]);
@@ -75,16 +77,6 @@ test("one agent hands off and a teammate's agent resumes", async () => {
 
   const { handoff } = await callOk(bob, "get_handoff", { id: draft.id });
   expect(handoff).toMatchObject({ ...content, gotchas: "Do a clean build first." });
-});
-
-test("publishing over an unseen handoff fails and shows the current one", async () => {
-  const { handoff: first } = await callOk(alice, "save_draft", content);
-  const { handoff: second } = await callOk(bob, "save_draft", content);
-  await callOk(alice, "publish_handoff", { id: first.id, replaces: null });
-
-  const conflict = await call(bob, "publish_handoff", { id: second.id, replaces: null });
-  expect(conflict.failed).toBe(true);
-  expect(JSON.parse(conflict.text).current.id).toBe(first.id);
 });
 
 test("a new draft with missing fields is refused with the reasons", async () => {

@@ -10,14 +10,8 @@ import packageJson from "../package.json";
 import { type AuthenticatedEnv, MAX_BODY_BYTES, requireToken } from "./auth.ts";
 import type { Handoff, HandoffContent } from "./handoff.ts";
 import { InputError } from "./handoff-input.ts";
-import {
-  type Actor,
-  createDraft,
-  getHandoff,
-  listHandoffs,
-  publishDraft,
-  updateDraft,
-} from "./handoffs.ts";
+import { type Actor, createDraft, getHandoff, listHandoffs, updateDraft } from "./handoffs.ts";
+import { withReviewUrl } from "./http.ts";
 
 const INSTRUCTIONS = `turf-shed holds a team's handoffs: notes that say where work stopped and how to continue it.
 
@@ -26,8 +20,9 @@ To hand off work:
    Uncommitted changes are not in the commit, so mention them in inProgress.
 2. Call list_handoffs for the repo and branch, and read the current handoff if there is one.
 3. Call save_draft. Write for a teammate who has not seen this session. Never include passwords or keys.
-4. Show your user the whole draft, and change it until they are happy with it.
-5. Call publish_handoff only after your user approves that draft. Publishing cannot be undone.
+4. Give your user the reviewUrl that save_draft returns. They read the draft there, and publish or discard it.
+   Only they can publish, so do not open the page to approve the draft for them, and do not say it is published.
+5. If they want changes, call save_draft again with the draft's id. The link stays the same.
 
 To resume work:
 1. Call list_handoffs for the repo and branch, then get_handoff for the current one.
@@ -53,10 +48,10 @@ const ID: JsonSchemaType = { type: "string", description: "The id of the handoff
 export const mcp = new Hono<AuthenticatedEnv>();
 
 mcp.all("/", requireToken, (c) =>
-  createMcpHandler(() => createServer(c.env.DB, c.var.actor), { maxRequestBodySize: MAX_BODY_BYTES }).fetch(c.req.raw),
+  createMcpHandler(() => createServer(c.env.DB, c.var.actor, c.req.url), { maxRequestBodySize: MAX_BODY_BYTES }).fetch(c.req.raw),
 );
 
-function createServer(db: D1Database, actor: Actor): McpServer {
+function createServer(db: D1Database, actor: Actor, requestUrl: string): McpServer {
   const server = new McpServer({ name: "turf-shed", version: packageJson.version }, { instructions: INSTRUCTIONS });
 
   server.registerTool(
@@ -92,53 +87,14 @@ function createServer(db: D1Database, actor: Actor): McpServer {
     {
       title: "Save a draft handoff",
       description:
-        "Saves a draft that only your user can see. Without an id it starts a new draft and needs every other field. With the id of a draft it changes only the fields you send.",
+        "Saves a draft that only your user can see. Without an id it starts a new draft and needs every other field. With the id of a draft it changes only the fields you send. Returns the reviewUrl where your user can publish it.",
       inputSchema: schema<{ id?: string } & Partial<HandoffContent>>({ id: ID, ...FIELDS }),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     ({ id, ...fields }) =>
       respond(async () => {
         const draft = id === undefined ? await createDraft(db, actor, fields) : await updateDraft(db, actor, id, fields);
-        return draft ? json({ handoff: draft }) : failure("Your user has no draft with this id.");
-      }),
-  );
-
-  server.registerTool(
-    "publish_handoff",
-    {
-      title: "Publish a handoff to the team",
-      description:
-        "Publishes a draft to the whole team. It cannot be changed or deleted afterwards. Call this only after your user has read this draft and approved it.",
-      inputSchema: schema<{ id: string; replaces: string | null }>(
-        {
-          id: ID,
-          replaces: {
-            type: ["string", "null"],
-            description: "The id of the current handoff for this repo and branch, or null if there is none.",
-          },
-        },
-        ["id", "replaces"],
-      ),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    },
-    ({ id, replaces }) =>
-      respond(async () => {
-        const result = await publishDraft(db, actor.memberId, id, replaces);
-        switch (result.outcome) {
-          case "published":
-            return json({ handoff: result.handoff });
-          case "conflict":
-            return failure(
-              "Not published: replaces is not the current handoff for this branch. Read the current one below, update the draft if needed, and ask your user again.",
-              { current: result.current },
-            );
-          case "changed":
-            return failure("Not published: the draft changed. Show your user the draft below and ask again.", {
-              draft: result.draft,
-            });
-          case "not_found":
-            return failure("Your user has no draft with this id.");
-        }
+        return draft ? json(withReviewUrl(draft, requestUrl)) : failure("Your user has no draft with this id.");
       }),
   );
 
