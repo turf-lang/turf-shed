@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "turf-shed",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Cloudflare Access protects a custom domain; these public URLs would bypass it.
+  "workers_dev": false,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "turf-shed",
+      // Local development works with this placeholder; a deployment needs its own id.
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}

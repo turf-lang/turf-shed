@@ -1,0 +1,60 @@
+# Decisions
+
+What is agreed for turf-shed, and why. Change an entry when the decision changes; git keeps the old version.
+
+## Purpose
+
+A project's current state tends to live in one person's notes, so only that person can resume the work. turf-shed is
+shared project state with chat around it, not a Slack replacement.
+
+It is built for the TurfLang maintainers first, and is open source so that other teams can run their own copy.
+
+## Build order
+
+A piece starts only when the TurfLang maintainers are really using the one before it.
+
+1. **Handoffs, API and MCP** (current)
+2. Login and web view
+3. Decisions
+4. Channels and threads
+5. Live updates
+6. Known issues, linked to GitHub
+
+Piece 1 is built in steps, with a review after each:
+
+1. **Skeleton** (current): Worker, local D1, health check, tests
+2. Handoffs: tables and the draft, publish and replace rules
+3. Tokens and API, including the secret check
+4. MCP tools
+5. Dry run with real notes from the TurfLang compiler
+
+Piece 1 is done when another maintainer resumes work from a handoff alone, without messaging its author.
+
+## Architecture
+
+- **One Worker, plain Hono, D1 as the only source of truth.** The API comes before any UI. Live updates will be a layer
+  on top of D1.
+- **Wrangler for tooling**, the same as TurfLang's other Workers.
+- **One deployment per team.** Each team runs its own copy in its own Cloudflare account. There is no multi-team
+  hosting, so one team's data can never reach another's.
+- **Cost:** a small team should fit Cloudflare's free plan, and features are designed to keep it that way.
+
+## Handoffs
+
+- **Fields:** repo, branch, commit, done, in progress, next, blockers, gotchas.
+- **An agent drafts, its maintainer approves.** Automatic posting would bury the useful handoffs. A draft is visible
+  only to its author.
+- **Published handoffs never change.** A newer one for the same repo and branch replaces the old one, which stays as
+  history.
+- **Unpushed work is marked**, because nobody else can resume from a commit they cannot fetch.
+- **Approval is not enforced by the server in piece 1.** It relies on the agent asking and on the permission prompt for
+  `publish_handoff`. Browser login in piece 2 can enforce it.
+
+## Access
+
+- **People** sign in through Cloudflare Access with a one-time code, checked against an explicit list of maintainers.
+  The email domain alone is not enough: with a catch-all address, any invented name would pass.
+- **Agents** use tokens that belong to a maintainer, are stored as hashes, expire and can be revoked. Every write records
+  the maintainer and the agent.
+- **Agents may propose a decision; only a signed-in person can mark it decided.**
+- **Handoffs that appear to contain a secret are rejected.**
