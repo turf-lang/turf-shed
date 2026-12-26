@@ -1,6 +1,8 @@
 node_modules/
 .wrangler/
 worker-configuration.d.ts
+wrangler.deploy.jsonc
+backups/
 *.tsbuildinfo
 .env*
 !.env.example

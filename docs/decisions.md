@@ -28,6 +28,8 @@ Piece 1 is built in steps, with a review after each:
 4. MCP tools (done)
 5. Dry run (done) with real notes from the TurfLang compiler
 
+After the dry run, piece 1 needs a deployment, tokens only, with no login or web page yet.
+
 Piece 1 is done when another maintainer resumes work from a handoff alone, without messaging its author.
 
 ## Architecture
@@ -39,6 +41,9 @@ Piece 1 is done when another maintainer resumes work from a handoff alone, witho
 - **Wrangler for tooling**, the same as TurfLang's other Workers.
 - **One deployment per team.** Each team runs its own copy in its own Cloudflare account. There is no multi-team
   hosting, so one team's data can never reach another's.
+- **Deployment settings stay out of git.** The account, database id and domain live in `.env.deploy`, and the deployment
+  config is built from them and `wrangler.jsonc`, so the two cannot drift apart.
+- **Scripts are local by default.** Only `--remote` reaches the deployed database.
 - **Cost:** a small team should fit Cloudflare's free plan, and features are designed to keep it that way.
 
 ## Handoffs

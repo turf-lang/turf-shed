@@ -11,6 +11,8 @@
     "dev": "wrangler dev",
     "admin": "node scripts/admin.ts",
     "db:migrate": "wrangler d1 migrations apply turf-shed --local",
+    "backup": "node scripts/backup.ts",
+    "ship": "node scripts/deploy.ts",
     "test": "vitest run",
     "typecheck": "wrangler types && tsc --noEmit",
     "check:comments": "node scripts/check-comments.ts",

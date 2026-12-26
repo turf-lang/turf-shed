@@ -10,9 +10,15 @@ of direction.
 
 - `pnpm dev`: the Worker on http://localhost:8787, with a local D1 database under `.wrangler/`.
 - `pnpm db:migrate`: apply `migrations/` to the local database. Tests apply them to their own.
-- `pnpm admin`: add members and create, list or revoke tokens in the local database.
+- `pnpm admin`: add members, and create, list or revoke tokens.
+- `pnpm backup`: export the database to `backups/`.
+- `pnpm ship`: a dry run of a deployment. With `--remote` it applies migrations and deploys.
+
 - `pnpm check`: comment check, typecheck and tests. Run it before every commit.
 - `pnpm test`, `pnpm typecheck`, `pnpm check:comments`: the same steps one at a time.
+
+`admin`, `backup` and `ship` touch nothing outside your computer unless you add `--remote`. An agent adds it only when a
+maintainer has approved that exact command.
 
 ## Layout
 
@@ -26,6 +32,7 @@ of direction.
 - `migrations/`: the D1 schema. Constraints and triggers back up the rules in `src/`.
 - `tests/`: Vitest, run inside the Workers runtime with a real local D1.
 - `scripts/`: developer tools that run on Node, never in the Worker.
+- `scripts/wrangler.ts`: runs Wrangler for the other scripts, and builds the deployment config from `.env.deploy`.
 - `docs/decisions.md`: agreed decisions and the build order.
 
 Update this list in the same commit that makes it wrong.

@@ -1,10 +1,10 @@
-import { execFileSync } from "node:child_process";
 import { generateToken, hashToken } from "../src/tokens.ts";
+import { fail, parseTarget, query as runQuery } from "./wrangler.ts";
 
 const DEFAULT_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const USAGE = `Usage (local database only):
+const USAGE = `Usage (add --remote for the deployed database):
   pnpm admin add-member <name>
   pnpm admin create-token <member> <agent> [days, default ${DEFAULT_DAYS}]
   pnpm admin list-tokens
@@ -12,21 +12,8 @@ const USAGE = `Usage (local database only):
 
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
-function query(sql: string): Record<string, unknown>[] {
-  const output = execFileSync(
-    "pnpm",
-    ["exec", "wrangler", "d1", "execute", "turf-shed", "--local", "--json", "--command", sql],
-    { encoding: "utf8", env: { ...process.env, WRANGLER_HIDE_BANNER: "true" } },
-  );
-  return JSON.parse(output.slice(output.indexOf("[")))[0].results;
-}
-
-function fail(message: string): never {
-  console.error(message);
-  process.exit(1);
-}
-
-const [command, ...args] = process.argv.slice(2);
+const { remote, args: [command, ...args] } = parseTarget(process.argv.slice(2));
+const query = (sql: string) => runQuery(sql, remote);
 const now = new Date();
 
 if (command === "add-member" && args.length === 1) {

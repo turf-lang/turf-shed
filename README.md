@@ -10,8 +10,7 @@ It is made for the maintainers of [TurfLang](https://github.com/turf-lang), and 
 
 ## Status
 
-**Early development.** Handoffs work on your own machine, through an MCP server and an HTTP API. There is no web page or
-deployment guide yet. This is the plan, in order:
+**Early development.** Handoffs work, through an MCP server and an HTTP API. There is no web page yet. This is the plan, in order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
    from it
@@ -115,7 +114,35 @@ Every request needs a token. A draft is visible only to the member who owns it.
 Publishing needs `replaces`: the id of the current handoff for that repo and branch, or `null` if there is none. If
 that is wrong, the answer is `409` with the real current handoff, so nobody replaces notes they have not read.
 
-Deployment instructions will come with the first piece that is useful to deploy.
+
+## Deploy your own
+
+You need a Cloudflare account with your domain on it. The free plan is enough to start.
+
+1. Sign in and create the database:
+
+   ```sh
+   pnpm exec wrangler login
+   pnpm exec wrangler d1 create turf-shed
+   ```
+
+   If Wrangler offers to add the database to your config file, say no.
+2. Copy `.env.example` to `.env.deploy`, and fill in your account id, the database id from step 1, and the domain to
+   use, such as `shed.example.com`. Git ignores this file.
+3. Check the setup with `pnpm ship`, which deploys nothing. Then deploy with `pnpm ship --remote`.
+4. Add your team. Each member needs their own token:
+
+   ```sh
+   pnpm admin add-member alice --remote
+   pnpm admin create-token alice "Claude Code" --remote
+   ```
+
+Members connect their agents as described above, with `https://<your domain>/mcp` as the URL. Send each token privately,
+because anyone who has it can read the team's handoffs and write as that member. To cut off a token, find its id with
+`pnpm admin list-tokens --remote`, then run `pnpm admin revoke-token <id> --remote`.
+
+Cloudflare can restore the database to any minute of the last 7 days on the free plan. For an older copy, run
+`pnpm backup --remote` from time to time.
 
 ## Contributing
 
