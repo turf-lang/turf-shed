@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { InputError } from "../src/handoff-input.ts";
 import {
   createDraft,
+  discardDraft,
   getHandoff,
   type HandoffContent,
   listHandoffs,
@@ -70,6 +71,29 @@ describe("drafts", () => {
     expect(await updateDraft(db, bob, draft.id, content({ next: "Changed" }))).toBeNull();
     expect(await publishDraft(db, "bob", draft.id, null)).toEqual({ outcome: "not_found" });
     expect(await getHandoff(db, "alice", draft.id)).toEqual(draft);
+  });
+
+  test("can be discarded by their author only, and only before they are published", async () => {
+    const draft = await createDraft(db, alice, content());
+    expect(await discardDraft(db, "bob", draft.id)).toBe(false);
+    expect(await discardDraft(db, "alice", draft.id)).toBe(true);
+    expect(await getHandoff(db, "alice", draft.id)).toBeNull();
+
+    const published = await publish(alice);
+    expect(await discardDraft(db, "alice", published.id)).toBe(false);
+    expect(await stateOf(published.id)).toBe("current");
+  });
+
+  test("are published only at the revision that was read, when one is named", async () => {
+    const read = await createDraft(db, alice, content());
+    const edited = await updateDraft(db, alice, read.id, { next: "Something else." });
+    expect(edited!.revision).toBe(read.revision + 1);
+
+    const refused = await publishDraft(db, "alice", read.id, null, read.revision);
+    expect(refused).toEqual({ outcome: "changed", draft: edited });
+    expect((await getHandoff(db, "alice", read.id))?.state).toBe("draft");
+
+    expect((await publishDraft(db, "alice", read.id, null, edited!.revision)).outcome).toBe("published");
   });
 
   test("do not replace the current handoff", async () => {

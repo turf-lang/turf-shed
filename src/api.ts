@@ -1,23 +1,15 @@
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
-import { type AuthenticatedEnv, MAX_BODY_BYTES, requireToken } from "./auth.ts";
-import { InputError } from "./handoff-input.ts";
-import { createDraft, getHandoff, listHandoffs, publishDraft, updateDraft } from "./handoffs.ts";
+import { type AuthenticatedEnv, requireToken } from "./auth.ts";
+import { createDraft, publishDraft, updateDraft } from "./handoffs.ts";
+import { draftNotFound, handleError, limitBody, readJson, readReplaces, readRoutes, respondToPublish } from "./http.ts";
 
 export const api = new Hono<AuthenticatedEnv>();
 
 api.use(requireToken);
-api.use(bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "The request is too large" }, 413) }));
+api.use(limitBody);
+api.onError(handleError);
 
-api.get("/handoffs", async (c) => {
-  const { repo, branch } = c.req.query();
-  return c.json({ handoffs: await listHandoffs(c.env.DB, c.var.actor.memberId, { repo, branch }) });
-});
-
-api.get("/handoffs/:id", async (c) => {
-  const handoff = await getHandoff(c.env.DB, c.var.actor.memberId, c.req.param("id"));
-  return handoff ? c.json({ handoff }) : c.json({ error: "Handoff not found" }, 404);
-});
+api.route("/", readRoutes);
 
 api.post("/handoffs", async (c) => {
   const handoff = await createDraft(c.env.DB, c.var.actor, await readJson(c.req.raw));
@@ -26,38 +18,10 @@ api.post("/handoffs", async (c) => {
 
 api.patch("/handoffs/:id", async (c) => {
   const handoff = await updateDraft(c.env.DB, c.var.actor, c.req.param("id"), await readJson(c.req.raw));
-  return handoff ? c.json({ handoff }) : c.json({ error: "You have no draft with this id" }, 404);
+  return handoff ? c.json({ handoff }) : draftNotFound(c);
 });
 
 api.post("/handoffs/:id/publish", async (c) => {
-  const body = await readJson(c.req.raw);
-  const replaces = (body as { replaces?: unknown } | null)?.replaces;
-  if (typeof replaces !== "string" && replaces !== null) {
-    throw new InputError(["replaces must be the id of the current handoff, or null if there is none"]);
-  }
-
-  const result = await publishDraft(c.env.DB, c.var.actor.memberId, c.req.param("id"), replaces);
-  switch (result.outcome) {
-    case "published":
-      return c.json({ handoff: result.handoff });
-    case "conflict":
-      return c.json({ error: "That is not the current handoff for this branch", current: result.current }, 409);
-    case "not_found":
-      return c.json({ error: "You have no draft with this id" }, 404);
-  }
+  const replaces = readReplaces(await readJson(c.req.raw));
+  return respondToPublish(c, await publishDraft(c.env.DB, c.var.actor.memberId, c.req.param("id"), replaces));
 });
-
-api.onError((error, c) => {
-  if (error instanceof InputError) return c.json({ error: "Invalid input", problems: error.problems }, 400);
-  console.error(error);
-  return c.json({ error: "Something went wrong" }, 500);
-});
-
-async function readJson(request: Request): Promise<unknown> {
-  try {
-    return await request.json();
-  } catch (error) {
-    if (error instanceof SyntaxError) throw new InputError(["the body must be valid JSON"]);
-    throw error;
-  }
-}

@@ -133,6 +133,10 @@ function createServer(db: D1Database, actor: Actor): McpServer {
               "Not published: replaces is not the current handoff for this branch. Read the current one below, update the draft if needed, and ask your user again.",
               { current: result.current },
             );
+          case "changed":
+            return failure("Not published: the draft changed. Show your user the draft below and ask again.", {
+              draft: result.draft,
+            });
           case "not_found":
             return failure("Your user has no draft with this id.");
         }

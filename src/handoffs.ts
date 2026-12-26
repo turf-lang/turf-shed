@@ -19,6 +19,7 @@ export type Handoff = HandoffContent & {
   author: string;
   agent: string | null;
   state: "draft" | "current" | "replaced";
+  revision: number;
   createdAt: string;
   updatedAt: string;
   publishedAt: string | null;
@@ -27,6 +28,7 @@ export type Handoff = HandoffContent & {
 export type PublishResult =
   | { outcome: "published"; handoff: Handoff }
   | { outcome: "conflict"; current: Handoff | null }
+  | { outcome: "changed"; draft: Handoff }
   | { outcome: "not_found" };
 
 type HandoffRow = Omit<Handoff, "pushed"> & { pushed: number };
@@ -38,6 +40,7 @@ const SELECT_VISIBLE = `
     h.id, m.name AS author, h.agent, h.repo, h.branch, h.commit_sha AS "commit", h.pushed,
     h.done, h.in_progress AS inProgress, h.next, h.blockers, h.gotchas,
     h.created_at AS createdAt, h.updated_at AS updatedAt, h.published_at AS publishedAt,
+    h.revision,
     CASE
       WHEN h.publish_order IS NULL THEN 'draft'
       WHEN EXISTS (
@@ -105,7 +108,7 @@ export async function updateDraft(
         agent = ?3, repo = COALESCE(?4, repo), branch = COALESCE(?5, branch), commit_sha = COALESCE(?6, commit_sha),
         pushed = COALESCE(?7, pushed), done = COALESCE(?8, done), in_progress = COALESCE(?9, in_progress),
         next = COALESCE(?10, next), blockers = COALESCE(?11, blockers), gotchas = COALESCE(?12, gotchas),
-        updated_at = ?13
+        updated_at = ?13, revision = revision + 1
       WHERE id = ?1 AND author_id = ?2 AND publish_order IS NULL`,
     )
     .bind(id, actor.memberId, actor.agent, ...contentValues(changes), new Date().toISOString())
@@ -113,12 +116,23 @@ export async function updateDraft(
   return meta.changes === 0 ? null : getHandoff(db, actor.memberId, id);
 }
 
-/** `replaces` is the id of the handoff the publisher believes is current, or null if they believe there is none. */
+/** Returns false unless the handoff is the member's own draft. */
+export async function discardDraft(db: D1Database, memberId: string, id: string): Promise<boolean> {
+  const { meta } = await db
+    .prepare("DELETE FROM handoffs WHERE id = ?1 AND author_id = ?2 AND publish_order IS NULL")
+    .bind(id, memberId)
+    .run();
+  return meta.changes > 0;
+}
+
+/** `replaces` is the id of the handoff the publisher believes is current, or null if they believe there is none.
+ * With a `revision`, only that revision of the draft is published. */
 export async function publishDraft(
   db: D1Database,
   memberId: string,
   id: string,
   replaces: string | null,
+  revision: number | null = null,
 ): Promise<PublishResult> {
   const { meta } = await db
     .prepare(
@@ -126,18 +140,20 @@ export async function publishDraft(
         published_at = ?3,
         publish_order = (SELECT COALESCE(MAX(publish_order), 0) + 1 FROM handoffs)
       WHERE id = ?1 AND author_id = ?2 AND publish_order IS NULL
+        AND (?5 IS NULL OR revision = ?5)
         AND ?4 IS (
           SELECT latest.id FROM handoffs latest
           WHERE latest.repo = handoffs.repo AND latest.branch = handoffs.branch AND latest.publish_order IS NOT NULL
           ORDER BY latest.publish_order DESC LIMIT 1
         )`,
     )
-    .bind(id, memberId, new Date().toISOString(), replaces)
+    .bind(id, memberId, new Date().toISOString(), replaces, revision)
     .run();
 
   const handoff = await getHandoff(db, memberId, id);
   if (meta.changes > 0) return { outcome: "published", handoff: handoff! };
   if (handoff?.state !== "draft") return { outcome: "not_found" };
+  if (revision !== null && handoff.revision !== revision) return { outcome: "changed", draft: handoff };
 
   const sameBranch = await listHandoffs(db, memberId, { repo: handoff.repo, branch: handoff.branch });
   return { outcome: "conflict", current: sameBranch.find((h) => h.state === "current") ?? null };

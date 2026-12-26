@@ -1,0 +1,126 @@
+import { env } from "cloudflare:workers";
+import { beforeEach, expect, test } from "vitest";
+import { createDraft, getHandoff, publishDraft, updateDraft } from "../src/handoffs.ts";
+import app from "../src/index.ts";
+import { db, resetDatabase } from "./database.ts";
+
+const ORIGIN = "http://localhost:8787";
+
+const alice = { memberId: "alice", agent: "Claude" };
+const bob = { memberId: "bob", agent: "Claude" };
+
+const content = {
+  repo: "example/compiler",
+  branch: "main",
+  commit: "a".repeat(40),
+  pushed: true,
+  done: "",
+  inProgress: "",
+  next: "Add codegen.",
+  blockers: "",
+  gotchas: "",
+};
+
+async function call(member: string, method: string, path: string, body?: unknown, origin: string | null = ORIGIN) {
+  const response = await app.request(
+    `${ORIGIN}/api${path}`,
+    {
+      method,
+      headers: origin === null ? {} : { Origin: origin },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    },
+    { ...env, LOCAL_LOGIN_EMAIL: `${member}@example.com` },
+  );
+  const isJson = response.headers.get("Content-Type")?.startsWith("application/json");
+  return { status: response.status, body: isJson ? await response.json<any>() : null };
+}
+
+beforeEach(async () => {
+  await resetDatabase();
+  await db.prepare("UPDATE members SET email = 'bob@example.com' WHERE id = 'bob'").run();
+});
+
+test("a person reads their own drafts and the team's published handoffs", async () => {
+  const draft = await createDraft(db, alice, content);
+  expect((await call("alice", "GET", "/handoffs")).body.handoffs).toEqual([draft]);
+  expect((await call("alice", "GET", `/handoffs/${draft.id}`)).body.handoff).toEqual(draft);
+  expect((await call("bob", "GET", "/handoffs")).body.handoffs).toEqual([]);
+  expect((await call("bob", "GET", `/handoffs/${draft.id}`)).status).toBe(404);
+
+  await publishDraft(db, "alice", draft.id, null);
+  expect((await call("bob", "GET", `/handoffs/${draft.id}`)).body.handoff.state).toBe("current");
+});
+
+test("a person publishes the draft they read, and it still names the agent that wrote it", async () => {
+  const draft = await createDraft(db, alice, content);
+  const { status, body } = await call("alice", "POST", `/handoffs/${draft.id}/publish`, {
+    replaces: null,
+    revision: draft.revision,
+  });
+
+  expect(status).toBe(200);
+  expect(body.handoff).toMatchObject({ ...content, author: "Alice", agent: "Claude", state: "current" });
+});
+
+test("a draft that changed after it was read is not published, and comes back as it is now", async () => {
+  const read = await createDraft(db, alice, content);
+  const edited = await updateDraft(db, alice, read.id, { next: "Something else." });
+
+  const response = await call("alice", "POST", `/handoffs/${read.id}/publish`, { replaces: null, revision: read.revision });
+  expect(response.status).toBe(409);
+  expect(response.body.draft).toEqual(edited);
+  expect((await getHandoff(db, "alice", read.id))?.state).toBe("draft");
+});
+
+test("publishing over an unseen handoff returns the current one", async () => {
+  const draft = await createDraft(db, alice, content);
+  const other = await createDraft(db, bob, content);
+  await publishDraft(db, "bob", other.id, null);
+
+  const response = await call("alice", "POST", `/handoffs/${draft.id}/publish`, { replaces: null, revision: 1 });
+  expect(response.status).toBe(409);
+  expect(response.body.current.id).toBe(other.id);
+});
+
+test.each([
+  ["no revision", { replaces: null }],
+  ["no replaces", { revision: 1 }],
+  ["no object", null],
+  ["broken JSON", "{"],
+])("publishing is refused with %s", async (_, body) => {
+  const { id } = await createDraft(db, alice, content);
+  expect((await call("alice", "POST", `/handoffs/${id}/publish`, body)).status).toBe(400);
+  expect((await getHandoff(db, "alice", id))?.state).toBe("draft");
+});
+
+test("only the author can publish or discard a draft", async () => {
+  const { id } = await createDraft(db, alice, content);
+  expect((await call("bob", "POST", `/handoffs/${id}/publish`, { replaces: null, revision: 1 })).status).toBe(404);
+  expect((await call("bob", "DELETE", `/handoffs/${id}`)).status).toBe(404);
+
+  expect((await call("alice", "DELETE", `/handoffs/${id}`)).status).toBe(204);
+  expect(await getHandoff(db, "alice", id)).toBeNull();
+});
+
+test("a published handoff cannot be discarded", async () => {
+  const { id } = await createDraft(db, alice, content);
+  await publishDraft(db, "alice", id, null);
+  expect((await call("alice", "DELETE", `/handoffs/${id}`)).status).toBe(404);
+});
+
+test.each([["https://evil.example"], ["http://localhost:9999"], ["null"], [null]])(
+  "changes requested from %s are refused",
+  async (origin) => {
+    const { id } = await createDraft(db, alice, content);
+    const body = { replaces: null, revision: 1 };
+    expect((await call("alice", "POST", `/handoffs/${id}/publish`, body, origin)).status).toBe(403);
+    expect((await call("alice", "DELETE", `/handoffs/${id}`, undefined, origin)).status).toBe(403);
+    expect((await getHandoff(db, "alice", id))?.state).toBe("draft");
+  },
+);
+
+test("the browser API cannot create or edit drafts", async () => {
+  const { id } = await createDraft(db, alice, content);
+  expect((await call("alice", "POST", "/handoffs", content)).status).toBe(404);
+  expect((await call("alice", "PATCH", `/handoffs/${id}`, { next: "Changed" })).status).toBe(404);
+});

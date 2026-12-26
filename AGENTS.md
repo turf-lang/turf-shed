@@ -26,6 +26,7 @@ maintainer has approved that exact command.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
 - `src/mcp.ts`: the MCP server at `/mcp`: four tools, and the instructions agents receive.
 - `src/web-api.ts`: the browser's API under `/api`, for signed-in people.
+- `src/http.ts`: what `/v1` and `/api` share: the read routes, request parsing and error responses.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
 - `src/login.ts`: verifying a Cloudflare Access login. `src/members.ts`: finding the member it belongs to.
 - `src/local.ts`: whether a request is to the developer's own computer.
