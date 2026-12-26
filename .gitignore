@@ -1,5 +1,8 @@
 node_modules/
 .wrangler/
+.next/
+.open-next/
+next-env.d.ts
 worker-configuration.d.ts
 wrangler.deploy.jsonc
 backups/

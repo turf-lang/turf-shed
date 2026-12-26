@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, test } from "vitest";
 import { createDraft, getHandoff, publishDraft, updateDraft } from "../src/handoffs.ts";
-import app from "../src/index.ts";
+import { app } from "./app.ts";
 import { db, resetDatabase } from "./database.ts";
 
 const ORIGIN = "http://localhost:8787";

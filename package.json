@@ -8,25 +8,32 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "node scripts/dev.ts",
+    "build": "next build",
     "admin": "node scripts/admin.ts",
     "db:migrate": "wrangler d1 migrations apply turf-shed --local",
     "backup": "node scripts/backup.ts",
     "ship": "node scripts/deploy.ts",
     "test": "vitest run",
-    "typecheck": "wrangler types --strict-vars=false && tsc --noEmit",
+    "typecheck": "wrangler types --strict-vars=false && tsc --noEmit && tsc --noEmit -p app",
     "check:comments": "node scripts/check-comments.ts",
     "check": "pnpm check:comments && pnpm typecheck && pnpm test"
   },
   "packageManager": "pnpm@10.33.0",
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",
-    "hono": "^5.0.6"
+    "@opennextjs/cloudflare": "^1.21.2",
+    "hono": "^5.0.6",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.2",
     "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",
     "wrangler": "^4.177.0"

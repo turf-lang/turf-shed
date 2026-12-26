@@ -1,7 +1,7 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, test } from "vitest";
-import app from "../src/index.ts";
+import { app } from "./app.ts";
 import { addToken, resetDatabase } from "./database.ts";
 
 const content = {

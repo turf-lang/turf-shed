@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { sign } from "hono/jwt";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import app from "../src/index.ts";
+import { app } from "./app.ts";
 import { addToken, db, resetDatabase } from "./database.ts";
 
 const TEAM_DOMAIN = "example.cloudflareaccess.com";

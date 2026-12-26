@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "turf-shed",
-  "main": "src/index.ts",
+  "main": "src/dev-worker.ts",
   "compatibility_date": "2026-12-01",
   // Cloudflare Access protects a custom domain; these public URLs would bypass it.
   "workers_dev": false,

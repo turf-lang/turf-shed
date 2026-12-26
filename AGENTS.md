@@ -1,18 +1,19 @@
 # turf-shed
 
 A small, self-hosted app where a team's maintainers and their agents share project state: handoffs first, then
-decisions, channels and known issues. One Cloudflare Worker (Hono, TypeScript) with D1 for storage.
+decisions, channels and known issues. One Cloudflare Worker (Hono, Next.js, TypeScript) with D1 for storage.
 
 `docs/decisions.md` records what is agreed and why, and which piece is being built. Read it before proposing a change
 of direction.
 
 ## Commands
 
-- `pnpm dev`: the Worker on http://localhost:8787, with a local D1 database under `.wrangler/`.
+- `pnpm dev`: the app on http://localhost:8787, with live reload and a local D1 database under `.wrangler/`. The Next.js
+  server behind it uses port 3000.
 - `pnpm db:migrate`: apply `migrations/` to the local database. Tests apply them to their own.
 - `pnpm admin`: add members, set the email they sign in with, and create, list or revoke tokens.
 - `pnpm backup`: export the database to `backups/`.
-- `pnpm ship`: a dry run of a deployment. With `--remote` it applies migrations and deploys.
+- `pnpm ship`: builds the app and does a dry run of a deployment. With `--remote` it applies migrations and deploys.
 
 - `pnpm check`: comment check, typecheck and tests. Run it before every commit.
 - `pnpm test`, `pnpm typecheck`, `pnpm check:comments`: the same steps one at a time.
@@ -22,7 +23,10 @@ maintainer has approved that exact command.
 
 ## Layout
 
-- `src/index.ts`: the Worker's entry point.
+- `src/index.ts`: the routes. The APIs own `/health`, `/v1`, `/mcp` and `/api`; every other address is a page.
+- `src/worker.ts`: the deployed entry point, with the built pages. `src/dev-worker.ts`: the local one, which gets pages
+  from the Next.js dev server. Tests use neither.
+- `app/`: the web pages (Next.js App Router), with their own `tsconfig.json`.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
 - `src/mcp.ts`: the MCP server at `/mcp`: four tools, and the instructions agents receive.
 - `src/web-api.ts`: the browser's API under `/api`, for signed-in people.
@@ -36,6 +40,7 @@ maintainer has approved that exact command.
 - `migrations/`: the D1 schema. Constraints and triggers back up the rules in `src/`.
 - `tests/`: Vitest, run inside the Workers runtime with a real local D1.
 - `scripts/`: developer tools that run on Node, never in the Worker.
+- `scripts/dev.ts`: starts both local servers.
 - `scripts/wrangler.ts`: runs Wrangler for the other scripts, and builds the deployment config from `.env.deploy`.
 - `docs/decisions.md`: agreed decisions and the build order.
 
@@ -114,3 +119,21 @@ past the check, and do not loosen the check without a maintainer's agreement.
 - Title: `type(scope): summary (@username)`, with `feat`, `fix`, `test`, `docs`, `refactor` or `misc`, an optional
   scope, and the committer's `git config user.name`.
 - No `Co-Authored-By` trailer or other AI attribution.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

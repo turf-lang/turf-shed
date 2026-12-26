@@ -35,10 +35,10 @@ Piece 1 is done when another maintainer resumes work from a published handoff al
 
 Piece 2 is built in steps, with a review after each:
 
-1. Member emails and login checking
-2. The browser API, publishing the version that was read, and discarding drafts
-3. Screen research and design, approved before any screen is built
-4. Read-only screens
+1. Member emails and login checking (done)
+2. The browser API, publishing the version that was read, and discarding drafts (done)
+3. Screen research and design, approved before any screen is built (done)
+4. Read-only screens (current), starting with a blank Next.js page beside the APIs
 5. Review and publish
 6. Access setup and deployment, once a payment card has been added
 7. Remove publishing from agents, once approval in the browser works on the deployed copy
@@ -57,7 +57,12 @@ Piece 2 is built in steps, with a review after each:
 - **Scripts are local by default.** Only `--remote` reaches the deployed database.
 - **Cost:** a small team should fit Cloudflare's free plan, and features are designed to keep it that way. Access asks for
   payment details even on its free plan.
-- **The web UI is a small React app served by the same Worker**, built with Vite.
+- **The web UI is a Next.js app in the same Worker**, run by OpenNext. Hono answers first and hands every address the APIs
+  do not own to Next.js, so the pages cannot change how the APIs or the login check behave.
+- **OpenNext rather than vinext.** Cloudflare suggests vinext for new apps, but it is in beta, and this app controls who can
+  publish. OpenNext also keeps the Wrangler setup that the scripts rely on.
+- **Development and tests need no build.** `wrangler.jsonc` describes local development, and the deployment config adds the
+  built pages.
 - **The browser has its own API at `/api`.** `/v1` and `/mcp` accept only tokens, `/api` accepts only logins, and all of
   them call the same functions.
 
@@ -108,6 +113,10 @@ Piece 2 is built in steps, with a review after each:
 
 - **Three screens first:** home (your drafts, then the current handoffs), a handoff with its branch's history, and the
   review of your own draft beside the handoff it would replace. Search, editing and token management come later.
-- **turf-shed has its own look**, independent of any other TurfLang site.
+- **turf-shed has its own look**, independent of any other TurfLang site: even spacing, rounded corners, one column and a
+  muted blue. The strongest colour marks the draft waiting for approval; orange and red mean a warning or a discard.
+  Headings are set in Gabarito and everything else in Albert Sans.
+- **The next step is the headline**, in lists and on pages, because it is what someone picking up work needs first.
+- **Home groups handoffs by repo.**
 - **Every screen works on a phone**, including review and publish.
 - **Notes are shown as plain text.** Rendering Markdown can come later if people miss it.

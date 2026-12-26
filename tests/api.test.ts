@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, test } from "vitest";
-import app from "../src/index.ts";
+import { app } from "./app.ts";
 import { generateToken } from "../src/tokens.ts";
 import { addToken, db, resetDatabase } from "./database.ts";
 

@@ -28,10 +28,18 @@ export function parseTarget(argv: string[]): { remote: boolean; args: string[] }
 }
 
 export function runWrangler(args: string[]): void {
+  run("wrangler", args);
+}
+
+export function buildWorker(): void {
+  run("opennextjs-cloudflare", ["build"]);
+}
+
+function run(command: string, args: string[]): void {
   try {
-    execFileSync("pnpm", ["exec", "wrangler", ...args], { stdio: "inherit", env: wranglerEnv() });
+    execFileSync("pnpm", ["exec", command, ...args], { stdio: "inherit", env: wranglerEnv() });
   } catch {
-    fail("Wrangler failed; see its output above.");
+    fail(`${command} failed; see its output above.`);
   }
 }
 
@@ -62,6 +70,8 @@ export function remoteConfigArgs(): string[] {
   const [database] = rawConfig.d1_databases!;
   const config = {
     ...rawConfig,
+    main: "src/worker.ts",
+    assets: { directory: ".open-next/assets", binding: "ASSETS" },
     account_id: settings.CLOUDFLARE_ACCOUNT_ID,
     vars: {
       ACCESS_TEAM_DOMAIN: settings.ACCESS_TEAM_DOMAIN ?? "",
