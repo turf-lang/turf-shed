@@ -1,4 +1,17 @@
 import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createServer } from "node:net";
+
+for (const port of [3000, 8787]) {
+  const probe = createServer().listen(port);
+  try {
+    await once(probe, "listening");
+  } catch {
+    console.error(`Port ${port} is already in use. Stop the program using it, then run \`pnpm dev\` again.`);
+    process.exit(1);
+  }
+  probe.close();
+}
 
 const servers = [
   ["next", "dev", "--port", "3000"],
