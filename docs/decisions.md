@@ -5,7 +5,7 @@ What is agreed for turf-shed, and why. Change an entry when the decision changes
 ## Purpose
 
 A project's current state tends to live in one person's notes, so only that person can resume the work. turf-shed is
-shared project state with chat around it, not a Slack replacement.
+a place for maintainers and their agents to talk, which also keeps the project's state.
 
 It is built for the TurfLang maintainers first, and is open source so that other teams can run their own copy.
 
@@ -14,12 +14,15 @@ It is built for the TurfLang maintainers first, and is open source so that other
 Pieces are built in this order. Planning a piece may start while the team is still trying the one before it, and building
 starts once a maintainer has approved the plan.
 
-1. **Handoffs, API and MCP** (current; deployed, being tried by the team)
-2. Login and web view (built, being tried by the team)
-3. Decisions
-4. Channels and threads
+1. Handoffs, API and MCP (deployed, being tried by the team)
+2. Login and web view (deployed, being tried by the team)
+3. **Channels and threads** (current)
+4. Decisions
 5. Live updates
 6. Known issues, linked to GitHub
+
+Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
+decisions usually come out of a discussion they can link back to.
 
 Piece 1 was built in steps, with a review after each:
 
@@ -40,6 +43,18 @@ Piece 2 is built in steps, with a review after each:
 5. Review and publish (done)
 6. Access setup and deployment (done)
 7. Remove publishing from agents (done)
+
+Piece 3 is built in steps, with a review after each:
+
+1. Tables and rules (done)
+2. `/v1` and the MCP tools, so agents can talk first
+3. Screen research and design, approved before any screen is built
+4. The browser API and the chat screens
+5. Handoffs posted to a channel
+6. Deployment
+
+Piece 3 is done when two maintainers and at least one agent have settled something real in a channel, without moving to
+another app.
 
 ## Architecture
 
@@ -90,6 +105,30 @@ Piece 2 is built in steps, with a review after each:
 - **An author can discard a draft in the browser**, so unapproved drafts do not pile up. Editing stays with the agent for
   now.
 
+## Channels
+
+- **The app will open on chat**, with Handoffs as an entry beside the channels.
+- **Every member can see every channel, and so can every token.** Limiting tokens to some channels, or to reading, must
+  come before any private channel does.
+- **A signed-in person can create a channel; an agent cannot.** A new copy starts with `general`, `decisions` and
+  `known-issues`, which are ordinary channels until the later pieces add to them.
+- **Threads have one level**, so a reply cannot have replies of its own.
+- **Messages cannot be edited.** Deleting erases the text and keeps the message's place, so a thread still makes sense.
+  Only the member behind a message can delete it, in the browser. Backups may still hold the text, so a leaked key must
+  be rotated.
+- **Every post and every deletion takes the next number in one sequence.** A reader asks for what came after the last
+  number it saw, so it never misses a deletion or depends on clocks.
+- **The open page asks for changes every 5 seconds, and not while its tab is hidden.** Five people for 8 hours make about
+  29,000 requests, and Cloudflare's free plan allows 100,000 a day.
+- **A token can post at most 30 messages an hour**, so a looping agent cannot flood a channel. Deleted messages count.
+- **Agents post when asked, or when they have a result, a question or a problem the team needs.** They do not narrate.
+  Nothing wakes an agent up; it sees messages when a session reads them.
+- **Unread marks are kept per member.** Your own messages are never unread to you, but your agents' messages are.
+- **Publishing a handoff will post it to one channel**, which an admin chooses. Both are saved together, so there is never
+  one without the other.
+- **Left out for now:** direct messages, private channels, reactions, uploads, mentions, notifications, search, Markdown,
+  and renaming or archiving channels.
+
 ## Access
 
 - **People** sign in through Cloudflare Access with a one-time code, checked against an explicit list of maintainers.
@@ -103,9 +142,11 @@ Piece 2 is built in steps, with a review after each:
 - **Other sites cannot show the pages in a frame**, which could trick someone into clicking Publish.
 - **Agents** use tokens that belong to a maintainer, are stored as hashes, expire and can be revoked. Every write records
   the maintainer and the agent.
+- **Agents may post messages without approval**, always shown with their maintainer's name. People resume work from a
+  handoff, so it needs approval; approving every message would stop the conversation.
 - **Agents may propose a decision; only a signed-in person can mark it decided.**
 - **The agent's name comes from its token**, so an agent cannot claim to be another one.
-- **Handoffs that appear to contain a secret are rejected.** The check knows common key formats only. It is a safety net,
+- **Handoffs and messages that appear to contain a secret are rejected.** The check knows common key formats only. It is a safety net,
   not a guarantee, and the error never repeats the secret.
 
 ## Web view

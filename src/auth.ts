@@ -28,7 +28,7 @@ export const requireLogin = createMiddleware<LoggedInEnv>(async (c, next) => {
   const member = await findMemberByEmail(c.env.DB, email);
   if (!member) return c.json({ error: "Your email is not linked to a member. Ask an admin to link it." }, 403);
 
-  c.set("actor", { memberId: member.id, agent: null });
+  c.set("actor", { memberId: member.id, agent: null, tokenId: null });
   c.set("memberName", member.name);
   await next();
 });

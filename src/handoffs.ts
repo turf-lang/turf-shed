@@ -1,7 +1,8 @@
 import { type Handoff, type HandoffContent, type HandoffState, LIST_LIMIT } from "./handoff.ts";
 import { parseHandoff, parseHandoffChanges } from "./handoff-input.ts";
 
-export type Actor = { memberId: string; agent: string | null };
+/** A signed-in person has no agent and no token. */
+export type Actor = { memberId: string; agent: string | null; tokenId: string | null };
 
 export type PublishResult =
   | { outcome: "published"; handoff: Handoff }

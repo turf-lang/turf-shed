@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { type LoggedInEnv, requireLogin } from "./auth.ts";
-import { InputError } from "./handoff-input.ts";
 import { discardDraft, publishDraft } from "./handoffs.ts";
 import { draftNotFound, handleError, limitBody, readJson, readRoutes } from "./http.ts";
+import { InputError } from "./input.ts";
 
 export const webApi = new Hono<LoggedInEnv>();
 

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import type { HandoffContent } from "../src/handoff.ts";
-import { InputError } from "../src/handoff-input.ts";
 import {
   createDraft,
   discardDraft,
@@ -9,10 +8,11 @@ import {
   publishDraft,
   updateDraft,
 } from "../src/handoffs.ts";
+import { InputError } from "../src/input.ts";
 import { db, resetDatabase } from "./database.ts";
 
-const alice = { memberId: "alice", agent: "Claude" };
-const bob = { memberId: "bob", agent: null };
+const alice = { memberId: "alice", agent: "Claude", tokenId: null };
+const bob = { memberId: "bob", agent: null, tokenId: null };
 
 const content = (changes: Partial<HandoffContent> = {}): HandoffContent => ({
   repo: "example/compiler",

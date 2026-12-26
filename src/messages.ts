@@ -1,0 +1,199 @@
+import type { Actor } from "./handoffs.ts";
+import { type Channel, type Message, MESSAGE_PAGE } from "./message.ts";
+import { parseChannelName, parseMessage } from "./message-input.ts";
+
+export const AGENT_HOURLY_LIMIT = 30;
+
+const HOUR_MS = 60 * 60 * 1000;
+
+export type PostResult =
+  | { outcome: "posted"; message: Message }
+  | { outcome: "channel_not_found" }
+  | { outcome: "thread_not_found" }
+  | { outcome: "too_many" };
+
+/** Pass `cursor` to `listChanges` to read what changes later. */
+export type MessagePage = { messages: Message[]; cursor: number };
+
+const SELECT_MESSAGES = `
+  SELECT
+    m.id, c.name AS channel, m.thread_id AS threadId, a.name AS author, m.agent, m.body,
+    (SELECT COUNT(*) FROM messages r WHERE r.thread_id = m.id AND r.deleted_at IS NULL) AS replyCount,
+    m.created_at AS createdAt, m.deleted_at AS deletedAt, m.change_order AS changeOrder
+  FROM messages m
+  JOIN channels c ON c.id = m.channel_id
+  JOIN members a ON a.id = m.author_id`;
+
+const NEXT_CHANGE = "(SELECT COALESCE(MAX(change_order), 0) + 1 FROM messages)";
+
+type MessageRow = Message & { changeOrder: number };
+
+const toMessage = ({ changeOrder, ...message }: MessageRow): Message => message;
+
+/** Returns null when the name is taken. */
+export async function createChannel(db: D1Database, name: unknown): Promise<string | null> {
+  return db
+    .prepare("INSERT INTO channels (name, created_at) VALUES (?1, ?2) ON CONFLICT (name) DO NOTHING RETURNING name")
+    .bind(parseChannelName(name), new Date().toISOString())
+    .first<string>("name");
+}
+
+export async function listChannels(db: D1Database, memberId: string): Promise<Channel[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT
+        c.name,
+        COALESCE((SELECT MAX(change_order) FROM messages WHERE channel_id = c.id), 0) AS cursor,
+        EXISTS (
+          SELECT 1 FROM messages m
+          WHERE m.channel_id = c.id AND m.id > COALESCE(r.last_read_id, 0) AND m.deleted_at IS NULL
+            AND NOT (m.author_id = ?1 AND m.agent IS NULL)
+        ) AS unread
+      FROM channels c
+      LEFT JOIN channel_reads r ON r.channel_id = c.id AND r.member_id = ?1
+      ORDER BY c.id`,
+    )
+    .bind(memberId)
+    .all<Omit<Channel, "unread"> & { unread: number }>();
+  return results.map((row) => ({ ...row, unread: row.unread === 1 }));
+}
+
+/** The newest messages outside threads, oldest first. `before` is a message id, for reading further back.
+ * Returns null when there is no such channel. */
+export async function listMessages(db: D1Database, channel: string, before?: number): Promise<MessagePage | null> {
+  // A batch is one transaction, so no message can land between the cursor and the page.
+  const [latest, page] = await db.batch<{ cursor: number } | MessageRow>([
+    db
+      .prepare(
+        `SELECT COALESCE((SELECT MAX(change_order) FROM messages WHERE channel_id = c.id), 0) AS cursor
+        FROM channels c WHERE c.name = ?1`,
+      )
+      .bind(channel),
+    db
+      .prepare(
+        `${SELECT_MESSAGES}
+        WHERE c.name = ?1 AND m.thread_id IS NULL AND (?2 IS NULL OR m.id < ?2)
+        ORDER BY m.id DESC LIMIT ${MESSAGE_PAGE}`,
+      )
+      .bind(channel, before ?? null),
+  ]);
+  const found = latest!.results[0] as { cursor: number } | undefined;
+  return found ? { messages: (page!.results as MessageRow[]).reverse().map(toMessage), cursor: found.cursor } : null;
+}
+
+/** Messages and replies posted or deleted after the cursor, in the order that happened. A full page may have more
+ * after it. Returns null when there is no such channel. */
+export async function listChanges(db: D1Database, channel: string, after: number): Promise<MessagePage | null> {
+  if (!(await findChannelId(db, channel))) return null;
+  const { results } = await db
+    .prepare(
+      `${SELECT_MESSAGES}
+      WHERE c.name = ?1 AND m.change_order > ?2
+      ORDER BY m.change_order LIMIT ${MESSAGE_PAGE}`,
+    )
+    .bind(channel, after)
+    .all<MessageRow>();
+  return { messages: results.map(toMessage), cursor: results.at(-1)?.changeOrder ?? after };
+}
+
+/** The message that started a thread and its newest replies, oldest first. Returns null unless `id` started a thread
+ * or could start one. */
+export async function readThread(
+  db: D1Database,
+  channel: string,
+  id: number,
+  before?: number,
+): Promise<{ message: Message; replies: Message[] } | null> {
+  const message = await db
+    .prepare(`${SELECT_MESSAGES} WHERE c.name = ?1 AND m.id = ?2 AND m.thread_id IS NULL`)
+    .bind(channel, id)
+    .first<MessageRow>();
+  if (!message) return null;
+
+  const { results } = await db
+    .prepare(
+      `${SELECT_MESSAGES}
+      WHERE m.thread_id = ?1 AND (?2 IS NULL OR m.id < ?2)
+      ORDER BY m.id DESC LIMIT ${MESSAGE_PAGE}`,
+    )
+    .bind(id, before ?? null)
+    .all<MessageRow>();
+  return { message: toMessage(message), replies: results.reverse().map(toMessage) };
+}
+
+export async function postMessage(
+  db: D1Database,
+  actor: Actor,
+  channel: string,
+  input: unknown,
+): Promise<PostResult> {
+  const { body, thread } = parseMessage(input);
+  const channelId = await findChannelId(db, channel);
+  if (!channelId) return { outcome: "channel_not_found" };
+  if (thread !== undefined && !(await startsThread(db, channelId, thread))) return { outcome: "thread_not_found" };
+
+  // The limit is part of the insert, so messages sent at the same moment cannot all pass it.
+  const now = new Date();
+  const id = await db
+    .prepare(
+      `INSERT INTO messages (channel_id, thread_id, author_id, agent, token_id, body, created_at, change_order)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ${NEXT_CHANGE}
+      WHERE ?5 IS NULL
+        OR (SELECT COUNT(*) FROM messages WHERE token_id = ?5 AND created_at > ?8) < ${AGENT_HOURLY_LIMIT}
+      RETURNING id`,
+    )
+    .bind(
+      channelId,
+      thread ?? null,
+      actor.memberId,
+      actor.agent,
+      actor.tokenId,
+      body,
+      now.toISOString(),
+      new Date(now.getTime() - HOUR_MS).toISOString(),
+    )
+    .first<number>("id");
+  if (id === null) return { outcome: "too_many" };
+
+  const message = await db.prepare(`${SELECT_MESSAGES} WHERE m.id = ?1`).bind(id).first<MessageRow>();
+  return { outcome: "posted", message: toMessage(message!) };
+}
+
+/** Erases the text and leaves the message's place. Returns false unless the member or one of their agents wrote it. */
+export async function deleteMessage(db: D1Database, memberId: string, id: number): Promise<boolean> {
+  const { meta } = await db
+    .prepare(
+      `UPDATE messages SET body = '', deleted_at = ?3, change_order = ${NEXT_CHANGE}
+      WHERE id = ?1 AND author_id = ?2 AND deleted_at IS NULL`,
+    )
+    .bind(id, memberId, new Date().toISOString())
+    .run();
+  return meta.changes > 0;
+}
+
+/** Marks the channel as read up to a message, and never moves the mark back. Returns false when the message is not in
+ * the channel. */
+export async function markRead(db: D1Database, memberId: string, channel: string, messageId: number): Promise<boolean> {
+  const { meta } = await db
+    .prepare(
+      `INSERT INTO channel_reads (member_id, channel_id, last_read_id)
+      SELECT ?1, c.id, m.id FROM channels c JOIN messages m ON m.channel_id = c.id
+      WHERE c.name = ?2 AND m.id = ?3
+      ON CONFLICT (member_id, channel_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)`,
+    )
+    .bind(memberId, channel, messageId)
+    .run();
+  return meta.changes > 0;
+}
+
+async function findChannelId(db: D1Database, name: string): Promise<number | null> {
+  return db.prepare("SELECT id FROM channels WHERE name = ?1").bind(name).first<number>("id");
+}
+
+async function startsThread(db: D1Database, channelId: number, id: number): Promise<boolean> {
+  const found = await db
+    .prepare("SELECT 1 FROM messages WHERE id = ?1 AND channel_id = ?2 AND thread_id IS NULL")
+    .bind(id, channelId)
+    .first();
+  return found !== null;
+}

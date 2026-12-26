@@ -9,9 +9,9 @@ import { Hono } from "hono";
 import packageJson from "../package.json";
 import { type AuthenticatedEnv, MAX_BODY_BYTES, requireToken } from "./auth.ts";
 import type { Handoff, HandoffContent } from "./handoff.ts";
-import { InputError } from "./handoff-input.ts";
 import { type Actor, createDraft, getHandoff, listHandoffs, updateDraft } from "./handoffs.ts";
 import { withReviewUrl } from "./http.ts";
+import { InputError } from "./input.ts";
 
 const INSTRUCTIONS = `turf-shed holds a team's handoffs: notes that say where work stopped and how to continue it.
 

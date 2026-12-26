@@ -4,15 +4,19 @@ import { generateToken, hashToken } from "../src/tokens.ts";
 export const db = env.DB;
 
 export async function resetDatabase() {
-  const guard = await db
-    .prepare("SELECT sql FROM sqlite_master WHERE name = 'published_handoffs_cannot_be_deleted'")
-    .first<string>("sql");
+  const { results: guards } = await db
+    .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%BEFORE DELETE%'")
+    .all<{ name: string; sql: string }>();
   await db.batch([
-    db.prepare("DROP TRIGGER published_handoffs_cannot_be_deleted"),
+    ...guards.map(({ name }) => db.prepare(`DROP TRIGGER ${name}`)),
+    db.prepare("DELETE FROM channel_reads"),
+    db.prepare("DELETE FROM messages WHERE thread_id IS NOT NULL"),
+    db.prepare("DELETE FROM messages"),
+    db.prepare("DELETE FROM channels WHERE name NOT IN ('general', 'decisions', 'known-issues')"),
     db.prepare("DELETE FROM handoffs"),
     db.prepare("DELETE FROM tokens"),
     db.prepare("DELETE FROM members"),
-    db.prepare(guard!),
+    ...guards.map(({ sql }) => db.prepare(sql)),
     db.prepare(`INSERT INTO members (id, name, created_at, email) VALUES
         ('alice', 'Alice', '2026-01-01', 'alice@example.com'), ('bob', 'Bob', '2026-01-01', NULL)`),
   ]);

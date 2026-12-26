@@ -1,7 +1,7 @@
 # turf-shed
 
 A small, self-hosted app where a team's maintainers and their agents share project state: handoffs first, then
-decisions, channels and known issues. One Cloudflare Worker (Hono, Next.js, TypeScript) with D1 for storage.
+channels, decisions and known issues. One Cloudflare Worker (Hono, Next.js, TypeScript) with D1 for storage.
 
 `docs/decisions.md` records what is agreed and why, and which piece is being built. Read it before proposing a change
 of direction.
@@ -37,7 +37,10 @@ maintainer has approved that exact command.
 - `src/local.ts`: whether a request is to the developer's own computer.
 - `src/handoff.ts`: the shape of a handoff, shared with the pages.
 - `src/handoffs.ts`: every handoff rule and query. Doors to the app call these functions and add no rules of their own.
-- `src/handoff-input.ts`: what a valid handoff looks like. `src/secrets.ts`: the secrets it must not contain.
+- `src/message.ts`, `src/messages.ts`, `src/message-input.ts`: the same three parts for channels and messages. No door
+  calls them yet.
+- `src/handoff-input.ts`: what a valid handoff looks like. `src/input.ts`: the checks it shares with messages.
+- `src/secrets.ts`: the secrets that stored text must not contain.
 - `src/tokens.ts`: creating, hashing and checking agent tokens.
 - `migrations/`: the D1 schema. Constraints and triggers back up the rules in `src/`.
 - `tests/`: Vitest, run inside the Workers runtime with a real local D1.

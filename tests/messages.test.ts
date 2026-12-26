@@ -1,0 +1,257 @@
+import { beforeEach, describe, expect, test } from "vitest";
+import type { Actor } from "../src/handoffs.ts";
+import { InputError } from "../src/input.ts";
+import { MESSAGE_PAGE } from "../src/message.ts";
+import {
+  AGENT_HOURLY_LIMIT,
+  createChannel,
+  deleteMessage,
+  listChanges,
+  listChannels,
+  listMessages,
+  markRead,
+  postMessage,
+  readThread,
+} from "../src/messages.ts";
+import { authenticate } from "../src/tokens.ts";
+import { addToken, db, resetDatabase } from "./database.ts";
+
+const alice: Actor = { memberId: "alice", agent: null, tokenId: null };
+const bob: Actor = { memberId: "bob", agent: null, tokenId: null };
+
+const agentOf = async (member: string) => (await authenticate(db, await addToken(member)))!;
+
+async function post(actor: Actor, body: string, { channel = "general", thread = undefined as number | undefined } = {}) {
+  const result = await postMessage(db, actor, channel, thread === undefined ? { body } : { body, thread });
+  if (result.outcome !== "posted") throw new Error(result.outcome);
+  return result.message;
+}
+
+const bodies = (page: { messages: { body: string }[] } | null) => page?.messages.map((m) => m.body);
+const isUnread = async (member: string, name = "general") =>
+  (await listChannels(db, member)).find((c) => c.name === name)?.unread;
+
+beforeEach(resetDatabase);
+
+describe("channels", () => {
+  test("start with general, decisions and known-issues", async () => {
+    expect((await listChannels(db, "alice")).map((c) => c.name)).toEqual(["general", "decisions", "known-issues"]);
+  });
+
+  test("can be added once", async () => {
+    expect(await createChannel(db, "compiler")).toBe("compiler");
+    expect(await createChannel(db, "compiler")).toBeNull();
+    expect((await listChannels(db, "bob")).map((c) => c.name)).toContain("compiler");
+  });
+
+  test.each(["", "Compiler", "two words", "-a", "a-", "a--b", "#general", "a".repeat(41), 7, null])(
+    "refuse the name %j",
+    async (name) => {
+      await expect(createChannel(db, name)).rejects.toThrow(InputError);
+    },
+  );
+});
+
+describe("posting", () => {
+  test("records the member, and the agent when there is one", async () => {
+    expect(await post(alice, "Hello")).toMatchObject({ author: "Alice", agent: null, channel: "general", body: "Hello" });
+    expect(await post(await agentOf("alice"), "Done")).toMatchObject({ author: "Alice", agent: "Claude" });
+  });
+
+  test.each([
+    {},
+    { body: "" },
+    { body: " \n" },
+    { body: 1 },
+    { body: "a".repeat(4_001) },
+    { body: "ok", thread: "1" },
+    { body: "ok", thread: 1.5 },
+    { body: "ok", author: "bob" },
+    "ok",
+    null,
+  ])("refuses %j", async (input) => {
+    await expect(postMessage(db, alice, "general", input)).rejects.toThrow(InputError);
+  });
+
+  test("refuses a secret without repeating it", async () => {
+    const secret = `ghp_${"a".repeat(36)}`;
+    const error = await postMessage(db, alice, "general", { body: `Use ${secret}` }).catch((e: Error) => e);
+    expect(error).toBeInstanceOf(InputError);
+    expect((error as Error).message).toContain("a GitHub token");
+    expect((error as Error).message).not.toContain(secret);
+  });
+
+  test("needs a channel that exists", async () => {
+    expect(await postMessage(db, alice, "nowhere", { body: "Hi" })).toEqual({ outcome: "channel_not_found" });
+  });
+
+  test("stops a token at the hourly limit, even when messages arrive together", async () => {
+    const agent = await agentOf("alice");
+    const results = await Promise.all(
+      Array.from({ length: AGENT_HOURLY_LIMIT + 3 }, (_, i) => postMessage(db, agent, "general", { body: `${i}` })),
+    );
+    expect(results.filter((r) => r.outcome === "posted")).toHaveLength(AGENT_HOURLY_LIMIT);
+    expect(results.filter((r) => r.outcome === "too_many")).toHaveLength(3);
+
+    await post(alice, "People are not limited");
+    await post(await agentOf("alice"), "Another token has its own limit");
+  });
+
+  test("allows a token again after an hour", async () => {
+    const agent = await agentOf("alice");
+    const old = new Date(Date.now() - 61 * 60 * 1000).toISOString();
+    await db.batch(
+      Array.from({ length: AGENT_HOURLY_LIMIT }, (_, i) =>
+        db
+          .prepare(
+            `INSERT INTO messages (channel_id, author_id, agent, token_id, body, created_at, change_order)
+            SELECT id, 'alice', 'Claude', ?1, 'old', ?2, ?3 FROM channels WHERE name = 'general'`,
+          )
+          .bind(agent.tokenId, old, i + 1),
+      ),
+    );
+    await post(agent, "Back again");
+  });
+});
+
+describe("threads", () => {
+  test("hold replies outside the channel's main list, and count them", async () => {
+    const start = await post(alice, "Question");
+    const reply = await post(bob, "Answer", { thread: start.id });
+    await deleteMessage(db, "bob", (await post(bob, "Oops", { thread: start.id })).id);
+
+    expect(reply.threadId).toBe(start.id);
+    const page = await listMessages(db, "general");
+    expect(bodies(page)).toEqual(["Question"]);
+    expect(page!.messages[0]!.replyCount).toBe(1);
+
+    const thread = await readThread(db, "general", start.id);
+    expect(thread!.message.body).toBe("Question");
+    expect(thread!.replies.map((r) => r.body)).toEqual(["Answer", ""]);
+  });
+
+  test("have one level and stay in their channel", async () => {
+    const start = await post(alice, "Question");
+    const reply = await post(bob, "Answer", { thread: start.id });
+    const notFound = { outcome: "thread_not_found" };
+
+    expect(await postMessage(db, alice, "general", { body: "Nested", thread: reply.id })).toEqual(notFound);
+    expect(await postMessage(db, alice, "decisions", { body: "Elsewhere", thread: start.id })).toEqual(notFound);
+    expect(await postMessage(db, alice, "general", { body: "Missing", thread: 999_999 })).toEqual(notFound);
+    expect(await readThread(db, "general", reply.id)).toBeNull();
+    expect(await readThread(db, "decisions", start.id)).toBeNull();
+  });
+});
+
+describe("reading", () => {
+  test("starts with the newest page and goes further back", async () => {
+    for (let i = 1; i <= MESSAGE_PAGE + 2; i++) await post(alice, `${i}`);
+    const newest = await listMessages(db, "general");
+    expect(newest!.messages).toHaveLength(MESSAGE_PAGE);
+    expect(newest!.messages.at(-1)!.body).toBe(`${MESSAGE_PAGE + 2}`);
+    expect(bodies(await listMessages(db, "general", newest!.messages[0]!.id))).toEqual(["1", "2"]);
+  });
+
+  test("returns only later changes, with replies and deletions", async () => {
+    const first = await post(alice, "First");
+    const { cursor } = (await listMessages(db, "general"))!;
+    expect(await listChanges(db, "general", cursor)).toEqual({ messages: [], cursor });
+
+    await post(bob, "Reply", { thread: first.id });
+    await post(bob, "Other channel", { channel: "decisions" });
+    await deleteMessage(db, "alice", first.id);
+
+    const changes = (await listChanges(db, "general", cursor))!;
+    expect(changes.messages.map((m) => [m.body, m.deletedAt !== null])).toEqual([["Reply", false], ["", true]]);
+    expect(await listChanges(db, "general", changes.cursor)).toEqual({ messages: [], cursor: changes.cursor });
+    expect((await listChannels(db, "alice")).find((c) => c.name === "general")!.cursor).toBe(changes.cursor);
+  });
+
+  test("reaches every change when there is more than one page", async () => {
+    for (let i = 1; i <= MESSAGE_PAGE + 1; i++) await post(alice, `${i}`);
+    const first = (await listChanges(db, "general", 0))!;
+    expect(first.messages).toHaveLength(MESSAGE_PAGE);
+    expect(bodies(await listChanges(db, "general", first.cursor))).toEqual([`${MESSAGE_PAGE + 1}`]);
+  });
+
+  test("says when the channel does not exist", async () => {
+    expect(await listMessages(db, "nowhere")).toBeNull();
+    expect(await listChanges(db, "nowhere", 0)).toBeNull();
+  });
+});
+
+describe("deleting", () => {
+  test("erases the text and keeps the place", async () => {
+    const message = await post(alice, "Regret");
+    expect(await deleteMessage(db, "alice", message.id)).toBe(true);
+    expect((await listMessages(db, "general"))!.messages).toMatchObject([{ id: message.id, body: "", author: "Alice" }]);
+    expect(await db.prepare("SELECT COUNT(*) AS n FROM messages WHERE body = 'Regret'").first("n")).toBe(0);
+    expect(await deleteMessage(db, "alice", message.id)).toBe(false);
+  });
+
+  test("is only for the member behind the message", async () => {
+    const own = await post(alice, "Mine");
+    const agents = await post(await agentOf("alice"), "My agent's");
+
+    expect(await deleteMessage(db, "bob", own.id)).toBe(false);
+    expect(await deleteMessage(db, "bob", agents.id)).toBe(false);
+    expect(await deleteMessage(db, "alice", agents.id)).toBe(true);
+  });
+});
+
+describe("unread marks", () => {
+  test("belong to each member and skip their own messages", async () => {
+    const message = await post(alice, "News");
+    expect(await isUnread("alice")).toBe(false);
+    expect(await isUnread("bob")).toBe(true);
+    expect(await isUnread("bob", "decisions")).toBe(false);
+
+    expect(await markRead(db, "bob", "general", message.id)).toBe(true);
+    expect(await isUnread("bob")).toBe(false);
+
+    await post(await agentOf("alice"), "From an agent");
+    expect(await isUnread("alice")).toBe(true);
+    expect(await isUnread("bob")).toBe(true);
+  });
+
+  test("never move back, and ignore deleted messages", async () => {
+    const first = await post(alice, "One");
+    const second = await post(alice, "Two");
+    await markRead(db, "bob", "general", second.id);
+    await markRead(db, "bob", "general", first.id);
+    expect(await isUnread("bob")).toBe(false);
+
+    const third = await post(alice, "Three");
+    await deleteMessage(db, "alice", third.id);
+    expect(await isUnread("bob")).toBe(false);
+  });
+
+  test("need a message from that channel", async () => {
+    const message = await post(alice, "Here");
+    expect(await markRead(db, "bob", "decisions", message.id)).toBe(false);
+    expect(await isUnread("bob")).toBe(true);
+  });
+});
+
+describe("the database itself", () => {
+  test.each([
+    ["edits", "UPDATE messages SET body = 'changed'", "cannot be edited"],
+    ["a new author", "UPDATE messages SET author_id = 'bob', body = '', deleted_at = 'now'", "keep their origin"],
+    ["removing a row", "DELETE FROM messages", "keep their place"],
+  ])("refuses %s", async (_, sql, reason) => {
+    await post(alice, "Original");
+    await expect(db.prepare(sql).run()).rejects.toThrow(reason);
+  });
+
+  test("refuses a reply to a reply", async () => {
+    const start = await post(alice, "Question");
+    const reply = await post(bob, "Answer", { thread: start.id });
+    const nested = db
+      .prepare(
+        `INSERT INTO messages (channel_id, thread_id, author_id, body, created_at, change_order)
+        SELECT id, ?1, 'alice', 'Nested', 'now', 999 FROM channels WHERE name = 'general'`,
+      )
+      .bind(reply.id);
+    await expect(nested.run()).rejects.toThrow("same channel");
+  });
+});

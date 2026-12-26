@@ -2,8 +2,9 @@ import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { type AuthenticatedEnv, MAX_BODY_BYTES } from "./auth.ts";
 import type { Handoff } from "./handoff.ts";
-import { InputError, parseState } from "./handoff-input.ts";
+import { parseState } from "./handoff-input.ts";
 import { getHandoff, listHandoffs } from "./handoffs.ts";
+import { InputError } from "./input.ts";
 
 export const limitBody = bodyLimit({
   maxSize: MAX_BODY_BYTES,

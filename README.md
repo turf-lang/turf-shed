@@ -16,8 +16,8 @@ read them, and publish or discard their own drafts. This is the plan, in order:
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
    from it
 2. **Login and a web view**
-3. **Decisions**, with an owner, an outcome and the reason
-4. **Channels and threads**
+3. **Channels and threads**, for people and their agents
+4. **Decisions**, with an owner, an outcome and the reason
 5. **Live updates**
 6. **Known issues**, linked to GitHub
 

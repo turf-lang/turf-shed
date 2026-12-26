@@ -6,8 +6,8 @@ import { db, resetDatabase } from "./database.ts";
 
 const ORIGIN = "http://localhost:8787";
 
-const alice = { memberId: "alice", agent: "Claude" };
-const bob = { memberId: "bob", agent: "Claude" };
+const alice = { memberId: "alice", agent: "Claude", tokenId: null };
+const bob = { memberId: "bob", agent: "Claude", tokenId: null };
 
 const content = {
   repo: "example/compiler",
