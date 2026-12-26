@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { branchHistory, groupByRepo } from "../app/_lib/history.ts";
+import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
 import { formatAge } from "../app/_lib/time.ts";
 import type { Handoff, HandoffState } from "../src/handoff.ts";
 
@@ -49,6 +49,12 @@ test("handoffs are grouped by repo in the order they arrive, ignoring case", () 
     { repo: "example/compiler", handoffs: [current, sameRepo] },
     { repo: "example/docs", handoffs: [other] },
   ]);
+});
+
+test("the fields an agent changed are listed, but not details such as the time it was saved", () => {
+  const edited = { ...draft, next: "Something else.", pushed: false, revision: 2, updatedAt: "later" };
+  expect(changedFields(draft, edited)).toEqual(["pushed", "next"]);
+  expect(changedFields(draft, { ...edited, next: draft.next, pushed: draft.pushed })).toEqual([]);
 });
 
 const now = new Date(2026, 5, 15, 9, 30);

@@ -39,8 +39,8 @@ Piece 2 is built in steps, with a review after each:
 2. The browser API, publishing the version that was read, and discarding drafts (done)
 3. Screen research and design, approved before any screen is built (done)
 4. Read-only screens (done)
-5. Review and publish
-6. Access setup and deployment, once a payment card has been added
+5. Review and publish (done)
+6. Access setup and deployment (current)
 7. Remove publishing from agents, once approval in the browser works on the deployed copy
 
 ## Architecture
@@ -88,7 +88,10 @@ Piece 2 is built in steps, with a review after each:
   would be a way around approval. Saving a draft returns a link where its author can review it. This stops an agent that
   has only a token, not one that controls its maintainer's browser or Cloudflare account.
 - **Publishing in the browser names the version that was read.** If the draft has changed since, the server refuses, so
-  nobody approves text they have not seen.
+  nobody approves text they have not seen. The page then marks what changed, and Publish pauses briefly so that a
+  double click cannot approve the new text.
+- **Publishing takes one click, and discarding asks once.** The review page is itself the check before publishing, and a
+  second question would soon be clicked without reading.
 - **An author can discard a draft in the browser**, so unapproved drafts do not pile up. Editing stays with the agent for
   now.
 
@@ -102,6 +105,7 @@ Piece 2 is built in steps, with a review after each:
   static files.
 - **A login is linked to a member by email**, which an admin sets. A signed-in person whose email belongs to no member is
   refused, and clearing the email locks them out at once. The API never returns emails.
+- **Other sites cannot show the pages in a frame**, which could trick someone into clicking Publish.
 - **Agents** use tokens that belong to a maintainer, are stored as hashes, expire and can be revoked. Every write records
   the maintainer and the agent.
 - **Agents may propose a decision; only a signed-in person can mark it decided.**

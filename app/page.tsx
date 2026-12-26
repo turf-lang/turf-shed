@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { type Handoff, LIST_LIMIT } from "../src/handoff.ts";
+import { getJson } from "./_lib/api.ts";
 import { groupByRepo } from "./_lib/history.ts";
 import { formatAge } from "./_lib/time.ts";
-import { getJson, useApi } from "./_lib/use-api.ts";
+import { useApi } from "./_lib/use-api.ts";
 import { HandoffList } from "./_ui/handoff-list.tsx";
 import { LoadResult } from "./_ui/load-result.tsx";
 import { Message } from "./_ui/message.tsx";
@@ -61,7 +62,7 @@ function DraftPanel({ draft }: { draft: Handoff }) {
         </p>
       </div>
       <Link className="button" href={`/handoffs/${draft.id}`}>
-        Read draft
+        Review draft
       </Link>
     </div>
   );
@@ -72,7 +73,7 @@ function NoHandoffs() {
     <Message title="No handoffs yet">
       <p>At the end of a session, tell your agent:</p>
       <p className="say">Hand off this work</p>
-      <p className="quiet">The draft waits here until you’ve read it. Nobody else sees it before it’s published.</p>
+      <p className="quiet">The draft waits here until you’ve read it. Nobody else sees it before you publish.</p>
     </Message>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { getJson, useApi } from "../_lib/use-api.ts";
+import { getJson } from "../_lib/api.ts";
+import { useApi } from "../_lib/use-api.ts";
 import { Avatar } from "./avatar.tsx";
 
 const loadMe = (signal: AbortSignal) => getJson<{ name: string }>("/me", signal);

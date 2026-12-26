@@ -10,8 +10,9 @@ It is made for the maintainers of [TurfLang](https://github.com/turf-lang), and 
 
 ## Status
 
-**Early development.** Handoffs work, through an MCP server and an HTTP API. Web pages for reading them work locally, but
-signing in to a deployed copy is not ready yet. This is the plan, in order:
+**Early development.** Handoffs work, through an MCP server and an HTTP API. Web pages for reading them, and for
+publishing or discarding your drafts, work locally, but signing in to a deployed copy is not ready yet. This is the plan,
+in order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
    from it

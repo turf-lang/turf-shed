@@ -4,6 +4,18 @@ import { formatAge } from "../_lib/time.ts";
 import { Avatar } from "./avatar.tsx";
 import { Chevron } from "./chevron.tsx";
 
+export function HandoffSection({ title, handoffs }: { title: string; handoffs: Handoff[] }) {
+  if (handoffs.length === 0) return null;
+  return (
+    <section className="stack">
+      <h2>{title}</h2>
+      <div className="sheet">
+        <HandoffList handoffs={handoffs} />
+      </div>
+    </section>
+  );
+}
+
 export function HandoffList({ handoffs }: { handoffs: Handoff[] }) {
   return (
     <ul>

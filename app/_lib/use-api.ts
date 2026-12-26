@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ApiError } from "./api.ts";
 
 export type ApiState<T> =
   | { status: "loading" }
@@ -28,23 +29,4 @@ export function useApi<T>(load: (signal: AbortSignal) => Promise<T>): ApiState<T
   }, [load]);
 
   return state;
-}
-
-export async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
-  const response = await fetch(`/api${path}`, {
-    signal,
-    // With this header, Cloudflare Access answers an ended session with 401 instead of a redirect.
-    headers: { "X-Requested-With": "XMLHttpRequest" },
-  });
-  if (!response.ok) throw new ApiError(response.status);
-  return response.json();
-}
-
-class ApiError extends Error {
-  readonly status: number;
-
-  constructor(status: number) {
-    super(`The API answered ${status}`);
-    this.status = status;
-  }
 }

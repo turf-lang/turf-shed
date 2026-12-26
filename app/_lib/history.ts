@@ -1,4 +1,16 @@
-import type { Handoff } from "../../src/handoff.ts";
+import type { Handoff, HandoffContent } from "../../src/handoff.ts";
+
+const CONTENT_FIELDS = [
+  "repo",
+  "branch",
+  "commit",
+  "pushed",
+  "done",
+  "inProgress",
+  "next",
+  "blockers",
+  "gotchas",
+] as const satisfies (keyof HandoffContent)[];
 
 export function groupByRepo(handoffs: Handoff[]): { repo: string; handoffs: Handoff[] }[] {
   const groups = new Map<string, { repo: string; handoffs: Handoff[] }>();
@@ -19,4 +31,8 @@ export function branchHistory(handoff: Handoff, sameBranch: Handoff[]): { curren
 
   const position = published.findIndex((other) => other.id === handoff.id);
   return { current, earlier: position === -1 ? [] : published.slice(position + 1) };
+}
+
+export function changedFields(before: HandoffContent, after: HandoffContent): (keyof HandoffContent)[] {
+  return CONTENT_FIELDS.filter((field) => before[field] !== after[field]);
 }
