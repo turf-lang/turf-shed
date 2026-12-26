@@ -28,10 +28,13 @@ maintainer has approved that exact command.
   from the Next.js dev server. Tests use neither.
 - `app/`: the web pages (Next.js App Router), with their own `tsconfig.json`. They get data only from `/api`. `_ui/` holds
   shared components, and `_lib/` the data loading and the logic that tests cover.
+- `app/channels/`: chat. Its layout stays in place between channels, and `use-chat.ts` loads and polls the messages.
+- `app/handoffs/`: the handoff list, and a handoff's page or review.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
 - `src/mcp.ts`: the MCP server at `/mcp`: its tools, and the instructions agents receive.
-- `src/web-api.ts`: the browser's API under `/api`, for signed-in people. Publishing and discarding exist only here.
-- `src/http.ts`: what `/v1` and `/api` share: the read routes, request parsing and error responses.
+- `src/web-api.ts`: the browser's API under `/api`, for signed-in people. Publishing, discarding, creating
+  channels and deleting messages exist only here.
+- `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel routes, request parsing and error responses.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
 - `src/login.ts`: verifying a Cloudflare Access login. `src/members.ts`: finding the member it belongs to.
 - `src/local.ts`: whether a request is to the developer's own computer.

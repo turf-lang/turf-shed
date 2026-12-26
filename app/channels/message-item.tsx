@@ -1,0 +1,116 @@
+import Link from "next/link";
+import { useState } from "react";
+import type { Message } from "../../src/message.ts";
+import { type Entry, type Part, parseBody } from "../_lib/chat.ts";
+import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
+import { Avatar } from "../_ui/avatar.tsx";
+import { countReplies } from "./thread.tsx";
+
+type Props = { entry: Entry; viewer: string; remove: (message: Message) => Promise<void>; isInThread?: boolean };
+
+export function MessageItem({ entry, viewer, remove, isInThread = false }: Props) {
+  const { message, startsDay, startsNew, isGrouped } = entry;
+  const { id, author, agent, body, createdAt, deletedAt } = message;
+  const threadHref = `/channels/${message.channel}/${id}`;
+  const canReply = !isInThread && !deletedAt && message.replyCount === 0;
+  const canDelete = !deletedAt && author === viewer;
+  return (
+    <>
+      {(startsDay || startsNew) && (
+        <p className="rule" data-new={startsNew || undefined}>
+          {startsDay && formatDay(createdAt)}
+          {startsDay && startsNew && ", "}
+          {startsNew && (startsDay ? "new" : "New")}
+        </p>
+      )}
+      <article className="post" data-grouped={isGrouped || undefined}>
+        {!isGrouped && <Avatar name={agent ?? author} isAgent={agent !== null} />}
+        <div className="post-content">
+          <p className={isGrouped ? "visually-hidden" : "post-by"}>
+            <strong>{agent ?? author}</strong>
+            {agent !== null && <span className="quiet"> via {author}</span>}{" "}
+            <time className="quiet" dateTime={createdAt} title={formatMoment(createdAt)}>
+              {formatTime(createdAt)}
+            </time>
+          </p>
+          {deletedAt ? <p className="post-deleted quiet">Message deleted</p> : <Body text={body} />}
+          {!isInThread && message.replyCount > 0 && (
+            <Link className="post-thread" href={threadHref}>
+              {countReplies(message.replyCount)}
+              {message.lastReplyAt && `, last ${formatLast(message.lastReplyAt)}`}
+            </Link>
+          )}
+        </div>
+        {(canReply || canDelete) && (
+          <div className="post-actions">
+            {canReply && (
+              <Link className="post-action" href={threadHref}>
+                Reply
+              </Link>
+            )}
+            {canDelete && <DeleteButton remove={() => remove(message)} />}
+          </div>
+        )}
+      </article>
+    </>
+  );
+}
+
+function Body({ text }: { text: string }) {
+  return parseBody(text).map((block, index) =>
+    block.kind === "code" ? (
+      <pre key={index} className="post-code" tabIndex={0}>
+        <code>{block.text}</code>
+      </pre>
+    ) : (
+      <p key={index} className="post-body">
+        {block.parts.map(renderPart)}
+      </p>
+    ),
+  );
+}
+
+function renderPart({ kind, text }: Part, index: number) {
+  if (kind === "code") return <code key={index}>{text}</code>;
+  if (kind === "text") return text;
+  return (
+    <a key={index} href={text} target="_blank" rel="noreferrer">
+      {text}
+    </a>
+  );
+}
+
+function DeleteButton({ remove }: { remove: () => Promise<void> }) {
+  const [phase, setPhase] = useState<"idle" | "asking" | "deleting" | "failed">("idle");
+  if (phase === "idle") {
+    return (
+      <button className="post-action" onClick={() => setPhase("asking")}>
+        Delete
+      </button>
+    );
+  }
+  return (
+    <span className="post-confirm" role="group" aria-label="Delete this message">
+      <span role="status">{phase === "failed" ? "That didn’t work." : "Delete for everyone?"}</span>
+      <button
+        className="post-action danger"
+        disabled={phase === "deleting"}
+        onClick={() => {
+          setPhase("deleting");
+          remove().catch(() => setPhase("failed"));
+        }}
+      >
+        {phase === "failed" ? "Try again" : "Delete"}
+      </button>
+      <button className="post-action" autoFocus disabled={phase === "deleting"} onClick={() => setPhase("idle")}>
+        Keep
+      </button>
+    </span>
+  );
+}
+
+function formatLast(iso: string): string {
+  const day = formatDay(iso);
+  if (day === "Today") return `at ${formatTime(iso)}`;
+  return day === "Yesterday" ? "yesterday" : `on ${day}`;
+}

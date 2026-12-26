@@ -18,6 +18,18 @@ export function formatMoment(iso: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 }
 
+export function formatTime(iso: string, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(iso));
+}
+
+export function formatDay(iso: string, now = new Date(), locale?: string): string {
+  const then = new Date(iso);
+  const days = calendarDay(now) - calendarDay(then);
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(then);
+}
+
 function calendarDay(date: Date): number {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / (24 * HOUR);
 }

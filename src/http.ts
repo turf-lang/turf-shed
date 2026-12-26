@@ -5,6 +5,7 @@ import type { Handoff } from "./handoff.ts";
 import { parseState } from "./handoff-input.ts";
 import { getHandoff, listHandoffs } from "./handoffs.ts";
 import { InputError } from "./input.ts";
+import { listChannels, NO_SUCH_MESSAGES, POST_ERRORS, postMessage, readMessages } from "./messages.ts";
 
 export const limitBody = bodyLimit({
   maxSize: MAX_BODY_BYTES,
@@ -22,6 +23,23 @@ readRoutes.get("/handoffs", async (c) => {
 readRoutes.get("/handoffs/:id", async (c) => {
   const handoff = await getHandoff(c.env.DB, c.var.actor.memberId, c.req.param("id"));
   return handoff ? c.json({ handoff }) : c.json({ error: "Handoff not found" }, 404);
+});
+
+export const channelRoutes = new Hono<AuthenticatedEnv>();
+
+channelRoutes.get("/channels", async (c) =>
+  c.json({ channels: await listChannels(c.env.DB, c.var.actor.memberId) }),
+);
+
+channelRoutes.get("/channels/:name/messages", async (c) => {
+  const result = await readMessages(c.env.DB, c.req.param("name"), c.req.query());
+  return result ? c.json(result) : c.json({ error: NO_SUCH_MESSAGES }, 404);
+});
+
+channelRoutes.post("/channels/:name/messages", async (c) => {
+  const result = await postMessage(c.env.DB, c.var.actor, c.req.param("name"), await readJson(c.req.raw));
+  if (result.outcome === "posted") return c.json({ message: result.message }, 201);
+  return c.json({ error: POST_ERRORS[result.outcome] }, result.outcome === "too_many" ? 429 : 404);
 });
 
 export async function readJson(request: Request): Promise<unknown> {

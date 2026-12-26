@@ -114,7 +114,7 @@ export function useDraftReview(loaded: LoadedHandoff) {
       return attempt(
         "discarding",
         () => discard(id),
-        () => router.replace("/"),
+        () => router.replace("/handoffs"),
       );
     },
   };

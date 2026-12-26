@@ -26,7 +26,11 @@ export type MessagePage = { messages: Message[]; cursor: number };
 const SELECT_MESSAGES = `
   SELECT
     m.id, c.name AS channel, m.thread_id AS threadId, a.name AS author, m.agent, m.body,
-    (SELECT COUNT(*) FROM messages r WHERE r.thread_id = m.id AND r.deleted_at IS NULL) AS replyCount,
+    (SELECT COUNT(*) FROM messages r
+      WHERE r.thread_id = COALESCE(m.thread_id, m.id) AND r.deleted_at IS NULL) AS replyCount,
+    (SELECT r.created_at FROM messages r
+      WHERE r.thread_id = COALESCE(m.thread_id, m.id) AND r.deleted_at IS NULL
+      ORDER BY r.id DESC LIMIT 1) AS lastReplyAt,
     m.created_at AS createdAt, m.deleted_at AS deletedAt, m.change_order AS changeOrder
   FROM messages m
   JOIN channels c ON c.id = m.channel_id
@@ -56,7 +60,8 @@ export async function listChannels(db: D1Database, memberId: string): Promise<Ch
           SELECT 1 FROM messages m
           WHERE m.channel_id = c.id AND m.id > COALESCE(r.last_read_id, 0) AND m.deleted_at IS NULL
             AND NOT (m.author_id = ?1 AND m.agent IS NULL)
-        ) AS unread
+        ) AS unread,
+        COALESCE(r.last_read_id, 0) AS lastReadId
       FROM channels c
       LEFT JOIN channel_reads r ON r.channel_id = c.id AND r.member_id = ?1
       ORDER BY c.id`,
@@ -188,17 +193,18 @@ export async function deleteMessage(db: D1Database, memberId: string, id: number
   return meta.changes > 0;
 }
 
-/** Marks the channel as read up to a message, and never moves the mark back. Returns false when the message is not in
- * the channel. */
-export async function markRead(db: D1Database, memberId: string, channel: string, messageId: number): Promise<boolean> {
+/** Marks everything a reader had seen at `cursor` as read, and never moves the mark back. Returns false when there was
+ * nothing in the channel to read. */
+export async function markRead(db: D1Database, memberId: string, channel: string, cursor: number): Promise<boolean> {
   const { meta } = await db
     .prepare(
       `INSERT INTO channel_reads (member_id, channel_id, last_read_id)
       SELECT ?1, c.id, m.id FROM channels c JOIN messages m ON m.channel_id = c.id
-      WHERE c.name = ?2 AND m.id = ?3
+      WHERE c.name = ?2 AND m.change_order <= ?3
+      ORDER BY m.id DESC LIMIT 1
       ON CONFLICT (member_id, channel_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)`,
     )
-    .bind(memberId, channel, messageId)
+    .bind(memberId, channel, cursor)
     .run();
   return meta.changes > 0;
 }

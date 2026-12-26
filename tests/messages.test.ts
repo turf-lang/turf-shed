@@ -28,6 +28,7 @@ async function post(actor: Actor, body: string, { channel = "general", thread = 
 }
 
 const bodies = (page: { messages: { body: string }[] } | null) => page?.messages.map((m) => m.body);
+const cursorOf = async (channel = "general") => (await listMessages(db, channel))!.cursor;
 const isUnread = async (member: string, name = "general") =>
   (await listChannels(db, member)).find((c) => c.name === name)?.unread;
 
@@ -123,7 +124,7 @@ describe("threads", () => {
     expect(reply.threadId).toBe(start.id);
     const page = await listMessages(db, "general");
     expect(bodies(page)).toEqual(["Question"]);
-    expect(page!.messages[0]!.replyCount).toBe(1);
+    expect(page!.messages[0]).toMatchObject({ replyCount: 1, lastReplyAt: reply.createdAt });
 
     const thread = await readThread(db, "general", start.id);
     expect(thread!.message.body).toBe("Question");
@@ -201,12 +202,12 @@ describe("deleting", () => {
 
 describe("unread marks", () => {
   test("belong to each member and skip their own messages", async () => {
-    const message = await post(alice, "News");
+    await post(alice, "News");
     expect(await isUnread("alice")).toBe(false);
     expect(await isUnread("bob")).toBe(true);
     expect(await isUnread("bob", "decisions")).toBe(false);
 
-    expect(await markRead(db, "bob", "general", message.id)).toBe(true);
+    expect(await markRead(db, "bob", "general", await cursorOf())).toBe(true);
     expect(await isUnread("bob")).toBe(false);
 
     await post(await agentOf("alice"), "From an agent");
@@ -215,10 +216,11 @@ describe("unread marks", () => {
   });
 
   test("never move back, and ignore deleted messages", async () => {
-    const first = await post(alice, "One");
-    const second = await post(alice, "Two");
-    await markRead(db, "bob", "general", second.id);
-    await markRead(db, "bob", "general", first.id);
+    await post(alice, "One");
+    const early = await cursorOf();
+    await post(alice, "Two");
+    await markRead(db, "bob", "general", await cursorOf());
+    await markRead(db, "bob", "general", early);
     expect(await isUnread("bob")).toBe(false);
 
     const third = await post(alice, "Three");
@@ -226,9 +228,22 @@ describe("unread marks", () => {
     expect(await isUnread("bob")).toBe(false);
   });
 
-  test("need a message from that channel", async () => {
-    const message = await post(alice, "Here");
-    expect(await markRead(db, "bob", "decisions", message.id)).toBe(false);
+  test("cover replies, but not what arrived after the cursor", async () => {
+    const start = await post(alice, "Question");
+    await post(alice, "Reply", { thread: start.id });
+    const seen = await cursorOf();
+    await post(alice, "Later");
+
+    await markRead(db, "bob", "general", seen);
+    expect(await isUnread("bob")).toBe(true);
+    expect((await listChannels(db, "bob"))[0]!.lastReadId).toBe(start.id + 1);
+    await markRead(db, "bob", "general", await cursorOf());
+    expect(await isUnread("bob")).toBe(false);
+  });
+
+  test("belong to one channel", async () => {
+    await post(alice, "Here");
+    expect(await markRead(db, "bob", "decisions", await cursorOf())).toBe(false);
     expect(await isUnread("bob")).toBe(true);
   });
 });

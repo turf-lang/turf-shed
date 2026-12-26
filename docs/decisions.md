@@ -48,8 +48,8 @@ Piece 3 is built in steps, with a review after each:
 
 1. Tables and rules (done)
 2. `/v1` and the MCP tools, so agents can talk first (done)
-3. Screen research and design, approved before any screen is built
-4. The browser API and the chat screens
+3. Screen research and design, approved before any screen is built (done)
+4. The browser API and the chat screens (done)
 5. Handoffs posted to a channel
 6. Deployment
 
@@ -107,7 +107,13 @@ another app.
 
 ## Channels
 
-- **The app will open on chat**, with Handoffs as an entry beside the channels.
+- **The app opens on chat**, on the channel you had open last, or `general` the first time. Handoffs is an entry beside
+  the channels.
+- **Threads open beside the channel**, or as their own screen where there is no room.
+- **An agent's message is named "Claude via alice"**, with a square avatar where people have round ones.
+- **Messages one writer sends within five minutes share one name**, and a line marks where the unread ones start.
+- **Enter sends on a computer**, and Shift+Enter starts a new line. On a touch screen Enter starts a new line, because
+  there is no Shift+Enter there.
 - **Every member can see every channel, and so can every token.** Limiting tokens to some channels, or to reading, must
   come before any private channel does.
 - **A signed-in person can create a channel; an agent cannot.** A new copy starts with `general`, `decisions` and
@@ -126,8 +132,8 @@ another app.
 - **Unread marks are kept per member.** Your own messages are never unread to you, but your agents' messages are.
 - **Publishing a handoff will post it to one channel**, which an admin chooses. Both are saved together, so there is never
   one without the other.
-- **Left out for now:** direct messages, private channels, reactions, uploads, mentions, notifications, search, Markdown,
-  and renaming or archiving channels.
+- **Left out for now:** direct messages, private channels, reactions, uploads, mentions, notifications, search, and
+  renaming or archiving channels. Of Markdown, only `code` and fenced code are shown, because maintainers paste code.
 
 ## Access
 
@@ -151,13 +157,16 @@ another app.
 
 ## Web view
 
-- **Three screens first:** home (your drafts, then the current handoffs), a handoff with its branch's history, and the
+- **Three handoff screens first:** the list (your drafts, then the current handoffs), a handoff with its branch's history, and the
   review of your own draft beside the handoff it would replace. Search, editing and token management come later.
 - **turf-shed has its own look**, independent of any other TurfLang site: even spacing, rounded corners, one column and a
   muted blue. The strongest colour marks the draft waiting for approval; orange and red mean a warning or a discard.
-  Headings are set in Gabarito and everything else in Albert Sans.
+  Headings are set in Gabarito, code in JetBrains Mono and everything else in Albert Sans.
+- **The app calls itself Shed**, with a hut emoji. The project, its repository and the MCP server stay `turf-shed`.
+- **Emoji are drawn by Twemoji**, as a font served by the app itself. They look the same on every device and while typing,
+  and no other site learns who is reading. The font has no emoji newer than Unicode 15.
 - **The next step is the headline**, in lists and on pages, because it is what someone picking up work needs first.
-- **Home groups handoffs by repo**, and asks for drafts separately, so published handoffs never crowd them out.
+- **The list groups handoffs by repo**, and asks for drafts separately, so published handoffs never crowd them out.
 - **"Blocked" means the blockers field has text**, so agents are told to leave it empty when nothing is blocking.
 - **Every screen works on a phone**, including review and publish.
 - **Notes are shown as plain text.** Rendering Markdown can come later if people miss it.

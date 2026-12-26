@@ -137,3 +137,46 @@ test("drafts can be listed on their own, so published handoffs never crowd them 
   expect((await call("bob", "GET", "/handoffs?state=draft")).body.handoffs).toEqual([]);
   expect((await call("alice", "GET", "/handoffs?state=anything")).status).toBe(400);
 });
+
+test("a person talks in a channel, catches up and marks it as read", async () => {
+  const posted = await call("alice", "POST", "/channels/general/messages", { body: "Hello" });
+  expect(posted.status).toBe(201);
+  expect(posted.body.message).toMatchObject({ author: "Alice", agent: null });
+
+  const updates = await call("bob", "GET", "/channels/general/updates?after=0");
+  expect(updates.body.messages).toEqual([posted.body.message]);
+  expect(updates.body.channels[0]).toMatchObject({ name: "general", unread: true, lastReadId: 0 });
+
+  const { cursor } = updates.body;
+  expect((await call("bob", "POST", "/channels/general/read", { cursor })).status).toBe(204);
+  const next = (await call("bob", "GET", `/channels/general/updates?after=${cursor}`)).body;
+  expect(next).toMatchObject({ messages: [], cursor });
+  expect(next.channels[0]).toMatchObject({ unread: false, lastReadId: posted.body.message.id });
+
+  expect((await call("bob", "POST", "/channels/general/read", { cursor: "all" })).status).toBe(400);
+  expect((await call("bob", "GET", "/channels/nowhere/updates?after=0")).status).toBe(404);
+});
+
+test("a person creates a channel, once and with a valid name", async () => {
+  expect(await call("alice", "POST", "/channels", { name: "compiler" })).toEqual({ status: 201, body: { name: "compiler" } });
+  expect((await call("bob", "POST", "/channels", { name: "compiler" })).status).toBe(409);
+  expect((await call("bob", "POST", "/channels", { name: "Two Words" })).status).toBe(400);
+});
+
+test("a person deletes only their own messages", async () => {
+  const { id } = (await call("alice", "POST", "/channels/general/messages", { body: "Oops" })).body.message;
+  expect((await call("bob", "DELETE", `/messages/${id}`)).status).toBe(404);
+  expect((await call("alice", "DELETE", `/messages/${id}`)).status).toBe(204);
+  expect((await call("alice", "DELETE", "/messages/x")).status).toBe(404);
+});
+
+test("another site cannot post, create or delete in channels", async () => {
+  const { id } = (await call("alice", "POST", "/channels/general/messages", { body: "Safe" })).body.message;
+  for (const [method, path, body] of [
+    ["POST", "/channels/general/messages", { body: "Forged" }],
+    ["POST", "/channels", { name: "forged" }],
+    ["DELETE", `/messages/${id}`, undefined],
+  ] as const) {
+    expect((await call("alice", method, path, body, "https://evil.example")).status).toBe(403);
+  }
+});

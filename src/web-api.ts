@@ -1,8 +1,10 @@
 import { Hono } from "hono";
 import { type LoggedInEnv, requireLogin } from "./auth.ts";
 import { discardDraft, publishDraft } from "./handoffs.ts";
-import { draftNotFound, handleError, limitBody, readJson, readRoutes } from "./http.ts";
-import { InputError } from "./input.ts";
+import { channelRoutes, draftNotFound, handleError, limitBody, readJson, readRoutes } from "./http.ts";
+import { asObject, InputError } from "./input.ts";
+import { parseRange } from "./message-input.ts";
+import { createChannel, deleteMessage, listChanges, listChannels, markRead } from "./messages.ts";
 
 export const webApi = new Hono<LoggedInEnv>();
 
@@ -21,6 +23,7 @@ webApi.onError(handleError);
 webApi.get("/me", (c) => c.json({ name: c.var.memberName }));
 
 webApi.route("/", readRoutes);
+webApi.route("/", channelRoutes);
 
 webApi.post("/handoffs/:id/publish", async (c) => {
   const { replaces, revision } = parsePublish(await readJson(c.req.raw));
@@ -40,6 +43,33 @@ webApi.post("/handoffs/:id/publish", async (c) => {
 webApi.delete("/handoffs/:id", async (c) => {
   const discarded = await discardDraft(c.env.DB, c.var.actor.memberId, c.req.param("id"));
   return discarded ? c.body(null, 204) : draftNotFound(c);
+});
+
+webApi.post("/channels", async (c) => {
+  const name = await createChannel(c.env.DB, asObject(await readJson(c.req.raw)).name);
+  return name ? c.json({ name }, 201) : c.json({ error: "There is already a channel with this name" }, 409);
+});
+
+// An open page asks for this every few seconds, so one request covers both its channel and the list beside it.
+webApi.get("/channels/:name/updates", async (c) => {
+  const { after = 0 } = parseRange({ after: c.req.query("after") });
+  const [channels, changes] = await Promise.all([
+    listChannels(c.env.DB, c.var.actor.memberId),
+    listChanges(c.env.DB, c.req.param("name"), after),
+  ]);
+  return changes ? c.json({ channels, ...changes }) : c.json({ error: "There is no such channel" }, 404);
+});
+
+webApi.post("/channels/:name/read", async (c) => {
+  const { cursor } = asObject(await readJson(c.req.raw));
+  if (!Number.isSafeInteger(cursor)) throw new InputError(["cursor must be a cursor from an earlier read"]);
+  await markRead(c.env.DB, c.var.actor.memberId, c.req.param("name"), cursor as number);
+  return c.body(null, 204);
+});
+
+webApi.delete("/messages/:id", async (c) => {
+  const deleted = await deleteMessage(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")));
+  return deleted ? c.body(null, 204) : c.json({ error: "You have no message with this id" }, 404);
 });
 
 function parsePublish(body: unknown): { replaces: string | null; revision: number } {

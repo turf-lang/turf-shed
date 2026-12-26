@@ -81,7 +81,7 @@ const PROBLEMS: Record<Problem, { title: string; advice?: string }> = {
   failed: { title: "That didn’t work", advice: "Nothing was published or discarded. Try again." },
   unknown: {
     title: "The connection was lost",
-    advice: "turf-shed can’t tell whether that went through. Reload this page to check before you try again.",
+    advice: "Shed can’t tell whether that went through. Reload this page to check before you try again.",
   },
   "signed-out": {
     title: "You’re signed out",
@@ -101,7 +101,7 @@ function ActionBar({ review, hasChanges }: ActionBarProps) {
     return (
       <div className="action-bar" role="status">
         <strong>Published to the team</strong>
-        <Link className="button primary" href="/">
+        <Link className="button primary" href="/handoffs">
           All handoffs
         </Link>
       </div>

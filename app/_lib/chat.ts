@@ -1,0 +1,107 @@
+import type { Message } from "../../src/message.ts";
+
+const GROUP_MS = 5 * 60 * 1000;
+
+export type Messages = ReadonlyMap<number, Message>;
+
+export type Entry = {
+  message: Message;
+  /** The day to announce above the message, when it is the first of that day. */
+  startsDay: boolean;
+  startsNew: boolean;
+  /** Whether the message follows closely enough on the same writer's last one to share its name. */
+  isGrouped: boolean;
+};
+
+/** Later news wins, except that a slow answer never brings a deleted message back. */
+export function mergeMessages(known: Messages, incoming: Message[]): Messages {
+  const merged = new Map(known);
+  for (const message of incoming) {
+    if (merged.get(message.id)?.deletedAt && !message.deletedAt) continue;
+    merged.set(message.id, message);
+
+    const start = message.threadId === null ? undefined : merged.get(message.threadId);
+    if (start) merged.set(start.id, { ...start, replyCount: message.replyCount, lastReplyAt: message.lastReplyAt });
+  }
+  return merged;
+}
+
+/** The channel's own messages when `thread` is null, or one thread's replies, from `oldestId` on. */
+export function selectMessages(messages: Messages, thread: number | null, oldestId: number): Message[] {
+  return [...messages.values()]
+    .filter((message) => message.threadId === thread && message.id >= oldestId)
+    .sort((a, b) => a.id - b.id);
+}
+
+export function newestId(messages: Messages): number {
+  return Math.max(0, ...messages.keys());
+}
+
+/** `readThrough` is the last message the viewer had seen, or 0 to mark nothing as new. */
+export function arrange(messages: Message[], viewer: string, readThrough: number): Entry[] {
+  const isNews = (message: Message) =>
+    readThrough > 0 && message.id > readThrough && !message.deletedAt && !(message.author === viewer && !message.agent);
+  const firstNew = messages.find(isNews);
+
+  return messages.map((message, index) => {
+    const previous = messages[index - 1];
+    const startsDay = !previous || !isSameDay(previous.createdAt, message.createdAt);
+    const startsNew = message === firstNew;
+    const isGrouped =
+      !startsDay &&
+      !startsNew &&
+      previous.author === message.author &&
+      previous.agent === message.agent &&
+      Date.parse(message.createdAt) - Date.parse(previous.createdAt) < GROUP_MS;
+    return { message, startsDay, startsNew, isGrouped };
+  });
+}
+
+/** Arranges the replies only. A line already separates them from `start`, so the first one always shows its name. */
+export function arrangeThread(start: Message, replies: Message[], viewer: string, readThrough: number): Entry[] {
+  return arrange([start, ...replies], viewer, readThrough)
+    .slice(1)
+    .map((entry, index) => (index === 0 ? { ...entry, isGrouped: false } : entry));
+}
+
+export type Part = { kind: "text" | "code" | "link"; text: string };
+export type Block = { kind: "code"; text: string } | { kind: "text"; parts: Part[] };
+
+/** Finds fenced code, inline code and links. Everything else stays as it was typed. */
+export function parseBody(body: string): Block[] {
+  const blocks: Block[] = [];
+  const addText = (text: string) => text.trim() && blocks.push({ kind: "text", parts: splitText(text) });
+  let end = 0;
+  for (const match of body.matchAll(/^```[^`\n]*\n([\s\S]*?)\n?```[ \t]*$/gm)) {
+    addText(body.slice(end, match.index).replace(/\n$/, ""));
+    blocks.push({ kind: "code", text: match[1]! });
+    end = match.index + match[0].length;
+  }
+  const rest = body.slice(end);
+  addText(end > 0 ? rest.replace(/^\n/, "") : rest);
+  return blocks;
+}
+
+function splitText(text: string): Part[] {
+  const parts: Part[] = [];
+  let end = 0;
+  for (const match of text.matchAll(/`([^`\n]+)`|https?:\/\/[^\s<>"`]+/g)) {
+    const code = match[1];
+    const shown = code ?? withoutTrailingPunctuation(match[0]);
+    if (match.index > end) parts.push({ kind: "text", text: text.slice(end, match.index) });
+    parts.push({ kind: code === undefined ? "link" : "code", text: shown });
+    end = match.index + (code === undefined ? shown.length : match[0].length);
+  }
+  if (end < text.length) parts.push({ kind: "text", text: text.slice(end) });
+  return parts;
+}
+
+function withoutTrailingPunctuation(link: string): string {
+  const trimmed = link.replace(/[.,;:!?'*]+$/, "");
+  const hasStrayBracket = trimmed.endsWith(")") && !trimmed.includes("(");
+  return hasStrayBracket ? withoutTrailingPunctuation(trimmed.slice(0, -1)) : trimmed;
+}
+
+function isSameDay(a: string, b: string): boolean {
+  return new Date(a).toDateString() === new Date(b).toDateString();
+}

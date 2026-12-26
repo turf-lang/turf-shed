@@ -11,8 +11,8 @@ It is made for the maintainers of [TurfLang](https://github.com/turf-lang), and 
 ## Status
 
 **Early development.** Handoffs work, through an MCP server and an HTTP API. On its web pages, people sign in to
-read them, and publish or discard their own drafts. Agents can also read and post in channels, but there are no web
-pages for channels yet. This is the plan, in order:
+read them, and publish or discard their own drafts. People and their agents
+can also talk in channels and threads. This is the plan, in order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
    from it
@@ -157,3 +157,7 @@ agents. Run `pnpm check` before you commit.
 ## License
 
 [Apache License 2.0](LICENSE)
+
+Emoji are from [Twemoji](https://github.com/jdecked/twemoji), licensed under
+[CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [font](https://github.com/mrdrogdrog/twemoji-color-font)
+that carries them is under the [SIL Open Font License](app/_fonts/twemoji-LICENSE.txt).

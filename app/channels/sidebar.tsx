@@ -1,0 +1,140 @@
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { type FormEvent, useEffect, useState } from "react";
+import type { Handoff } from "../../src/handoff.ts";
+import type { Channel } from "../../src/message.ts";
+import { ApiError, createChannel, getJson } from "../_lib/api.ts";
+import { Avatar } from "../_ui/avatar.tsx";
+import { Wordmark } from "../_ui/wordmark.tsx";
+
+type Props = { channels: Channel[]; open: string | null; viewer: string };
+
+export function Sidebar({ channels, open, viewer }: Props) {
+  const [isAdding, setIsAdding] = useState(false);
+  const draftCount = useDraftCount();
+  return (
+    <nav className="sidebar" aria-label="Main">
+      <Wordmark />
+      <div className="sidebar-group">
+        <div className="sidebar-title">
+          <h2>Channels</h2>
+          <button
+            className="icon-button"
+            aria-label={isAdding ? "Cancel" : "New channel"}
+            aria-expanded={isAdding}
+            onClick={() => setIsAdding(!isAdding)}
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d={isAdding ? "M5 5l10 10M15 5 5 15" : "M10 4v12M4 10h12"} />
+            </svg>
+          </button>
+        </div>
+        {isAdding && <NewChannel onDone={() => setIsAdding(false)} />}
+        <ul>
+          {channels.map(({ name, unread }) => (
+            <li key={name}>
+              <Link
+                className="sidebar-link"
+                href={`/channels/${name}`}
+                aria-current={name === open ? "page" : undefined}
+                data-unread={unread || undefined}
+              >
+                <span className="hash" aria-hidden="true">
+                  #
+                </span>
+                {name}
+                {unread && (
+                  <span className="dot">
+                    <span className="visually-hidden">Unread</span>
+                  </span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="sidebar-group">
+        <Link className="sidebar-link" href="/handoffs">
+          Handoffs
+          {draftCount > 0 && <span className="count">{draftCount} to review</span>}
+        </Link>
+      </div>
+      <p className="sidebar-me">
+        <Avatar name={viewer} />
+        <span className="me-name">{viewer}</span>
+      </p>
+    </nav>
+  );
+}
+
+function NewChannel({ onDone }: { onDone: () => void }) {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  async function create(event: FormEvent) {
+    event.preventDefault();
+    const tidy = name.trim().toLowerCase().replace(/^#/, "").replace(/\s+/g, "-");
+    if (!tidy || isSaving) return;
+    setIsSaving(true);
+    try {
+      await createChannel(tidy);
+      onDone();
+      router.push(`/channels/${tidy}`);
+    } catch (error) {
+      setProblem(explain(error));
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <form className="new-channel" onSubmit={create}>
+      <label htmlFor="channel-name">Channel name</label>
+      <input
+        id="channel-name"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        placeholder="compiler"
+        maxLength={41}
+        autoFocus
+        autoCapitalize="none"
+        autoComplete="off"
+        aria-describedby={problem ? "channel-problem" : undefined}
+      />
+      {problem && (
+        <p id="channel-problem" className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+      <button className="button primary" disabled={isSaving || !name.trim()}>
+        Create channel
+      </button>
+    </form>
+  );
+}
+
+function explain(error: unknown): string {
+  const status = error instanceof ApiError ? error.status : null;
+  if (status === 409) return "There’s already a channel with this name.";
+  if (status === 400) return "Use lowercase letters, numbers and hyphens, up to 40 characters.";
+  if (status === 401) return "You’re signed out. Reload the page to sign in again.";
+  return "The channel wasn’t created. Try again.";
+}
+
+function useDraftCount(): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    function load() {
+      if (document.visibilityState !== "visible") return;
+      getJson<{ handoffs: Handoff[] }>("/handoffs?state=draft").then(
+        ({ handoffs }) => setCount(handoffs.length),
+        () => {},
+      );
+    }
+    load();
+    document.addEventListener("visibilitychange", load);
+    return () => document.removeEventListener("visibilitychange", load);
+  }, []);
+  return count;
+}

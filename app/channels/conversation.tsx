@@ -1,0 +1,93 @@
+import Link from "next/link";
+import { useMemo } from "react";
+import { arrange, selectMessages } from "../_lib/chat.ts";
+import { Chevron } from "../_ui/chevron.tsx";
+import { MissingPane } from "./chat-shell.tsx";
+import { Composer } from "./composer.tsx";
+import { MessageItem } from "./message-item.tsx";
+import { MessageLog } from "./message-log.tsx";
+import type { Chat, Conversation as Loaded } from "./use-chat.ts";
+
+type Props = { channel: string; conversation: Loaded | null; chat: Chat; viewer: string };
+
+export function Conversation({ channel, conversation, chat, viewer }: Props) {
+  const entries = useMemo(
+    () =>
+      conversation
+        ? arrange(selectMessages(conversation.messages, null, conversation.oldestId), viewer, conversation.readThrough)
+        : [],
+    [conversation, viewer],
+  );
+  return (
+    <main className="pane chat-main">
+      <title>{`#${channel} | Shed`}</title>
+      <header className="pane-header">
+        <Link className="icon-button pane-back" href="/channels" aria-label="All channels">
+          <Chevron direction="left" />
+        </Link>
+        <h1>
+          <span aria-hidden="true"># </span>
+          {channel}
+        </h1>
+      </header>
+      {!conversation && chat.problem === "not-found" && (
+        <MissingPane href="/channels">There’s no channel with this name.</MissingPane>
+      )}
+      {!conversation && chat.problem !== "not-found" && (
+        <p className="pane-empty quiet" role="status">
+          {chat.problem ? "This channel didn’t load. Trying again…" : "Loading"}
+        </p>
+      )}
+      {conversation && (
+        <>
+          <MessageLog
+            label={`Messages in ${channel}`}
+            newestId={entries.at(-1)?.message.id ?? 0}
+            oldestId={conversation.oldestId}
+            loadEarlier={(before) => chat.loadEarlier(channel, before)}
+          >
+            {entries.length === 0 && <EmptyChannel channel={channel} />}
+            {entries.map((entry) => (
+              <MessageItem key={entry.message.id} entry={entry} viewer={viewer} remove={chat.remove} />
+            ))}
+          </MessageLog>
+          <ConnectionNotice problem={chat.problem} />
+          <Composer
+            draftKey={channel}
+            label={`Message #${channel}`}
+            send={(body) => chat.post(channel, body)}
+          />
+        </>
+      )}
+    </main>
+  );
+}
+
+function EmptyChannel({ channel }: { channel: string }) {
+  return (
+    <div className="empty-channel">
+      <h2>No messages yet</h2>
+      <p className="quiet">Write the first one, or tell your agent:</p>
+      <p className="say">Say hello in #{channel}</p>
+    </div>
+  );
+}
+
+function ConnectionNotice({ problem }: { problem: Chat["problem"] }) {
+  if (!problem) return null;
+  if (problem === "unavailable") {
+    return (
+      <p className="connection" role="status">
+        Can’t reach Shed. Trying again…
+      </p>
+    );
+  }
+  return (
+    <p className="connection" role="alert">
+      You’re signed out.{" "}
+      <button className="link-button" onClick={() => location.reload()}>
+        Sign in again
+      </button>
+    </p>
+  );
+}

@@ -22,7 +22,7 @@ export function HandoffSheet({ handoff, before = handoff, headingLevel: Heading 
 
   return (
     <article className="sheet">
-      <title>{`${repo} on ${branch} | turf-shed`}</title>
+      <title>{`${repo} on ${branch} | Shed`}</title>
       <div className="sheet-top">
         <div className="byline">
           <Avatar name={author} />

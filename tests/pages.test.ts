@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
+import { arrange, arrangeThread, mergeMessages, parseBody, selectMessages } from "../app/_lib/chat.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
-import { formatAge } from "../app/_lib/time.ts";
+import { formatAge, formatDay } from "../app/_lib/time.ts";
 import type { Handoff, HandoffState } from "../src/handoff.ts";
+import type { Message } from "../src/message.ts";
 
 function handoff(id: string, state: HandoffState, repo = "example/compiler"): Handoff {
   return {
@@ -70,4 +72,100 @@ test.each([
   [new Date(2026, 5, 8, 9, 0), "Jun 8, 2026"],
 ])("%s is shown as %s", (then, expected) => {
   expect(formatAge(then.toISOString(), now, "en-US")).toBe(expected);
+});
+
+test.each([
+  [new Date(2026, 5, 15, 0, 1), "Today"],
+  [new Date(2026, 5, 14, 23, 59), "Yesterday"],
+  [new Date(2026, 5, 13, 12, 0), "Jun 13, 2026"],
+])("%s is on the day %s", (then, expected) => {
+  expect(formatDay(then.toISOString(), now, "en-US")).toBe(expected);
+});
+
+function message(id: number, changes: Partial<Message> = {}): Message {
+  return {
+    id,
+    channel: "general",
+    threadId: null,
+    author: "Alice",
+    agent: null,
+    body: `${id}`,
+    replyCount: 0,
+    lastReplyAt: null,
+    createdAt: new Date(2026, 5, 15, 9, id).toISOString(),
+    deletedAt: null,
+    ...changes,
+  };
+}
+
+test("a reply updates the count on the message it answers", () => {
+  const reply = message(2, { threadId: 1, replyCount: 1, lastReplyAt: "now" });
+  const merged = mergeMessages(new Map(), [message(1), reply]);
+  expect(merged.get(1)).toMatchObject({ body: "1", replyCount: 1, lastReplyAt: "now" });
+  expect(selectMessages(merged, null, 0).map((m) => m.id)).toEqual([1]);
+  expect(selectMessages(merged, 1, 0)).toEqual([reply]);
+});
+
+test("a slow answer does not bring a deleted message back", () => {
+  const deleted = message(1, { body: "", deletedAt: "now" });
+  expect(mergeMessages(new Map([[1, deleted]]), [message(1)]).get(1)).toBe(deleted);
+});
+
+test("messages older than the loaded stretch stay out, so no gap is hidden", () => {
+  const merged = mergeMessages(new Map(), [message(9), message(3), message(8)]);
+  expect(selectMessages(merged, null, 8).map((m) => m.id)).toEqual([8, 9]);
+});
+
+test("messages share a name only when the same writer continues within five minutes", () => {
+  const list = [
+    message(1),
+    message(4),
+    message(5, { agent: "Claude" }),
+    message(6, { agent: "Claude", author: "Bob" }),
+    message(30, { agent: "Claude", author: "Bob" }),
+  ];
+  expect(arrange(list, "Alice", 0).map((entry) => entry.isGrouped)).toEqual([false, true, false, false, false]);
+});
+
+test("a thread announces a day only when it differs from the message that started it", () => {
+  const nextDay = message(4, { createdAt: new Date(2026, 5, 16, 9, 0).toISOString() });
+  const entries = arrangeThread(message(1), [message(2), message(3), nextDay], "Alice", 0);
+  expect(entries.map((entry) => [entry.startsDay, entry.isGrouped])).toEqual([[false, false], [false, true], [true, false]]);
+});
+
+test("the new line comes before the first unseen message that the viewer did not write", () => {
+  const list = [message(1), message(2), message(3, { author: "Bob" }), message(4, { author: "Bob" })];
+  const startsNew = (readThrough: number) =>
+    arrange(list, "Alice", readThrough).filter((entry) => entry.startsNew).map((entry) => entry.message.id);
+  expect(startsNew(1)).toEqual([3]);
+  expect(startsNew(4)).toEqual([]);
+  expect(startsNew(0)).toEqual([]);
+  expect(arrange([message(5, { agent: "Claude" })], "Alice", 4)[0]!.startsNew).toBe(true);
+});
+
+const textOf = (body: string) =>
+  parseBody(body).flatMap((block) => (block.kind === "text" ? block.parts.map((part) => [part.kind, part.text]) : []));
+
+test.each([
+  ["no links", [["text", "no links"]]],
+  ["see https://a.example/x.", [["text", "see "], ["link", "https://a.example/x"], ["text", "."]]],
+  ["(https://a.example)", [["text", "("], ["link", "https://a.example"], ["text", ")"]]],
+  ["https://a.example/b_(c)", [["link", "https://a.example/b_(c)"]]],
+  ["javascript:alert(1)", [["text", "javascript:alert(1)"]]],
+  ["run `pnpm check` now", [["text", "run "], ["code", "pnpm check"], ["text", " now"]]],
+  ["`https://a.example`", [["code", "https://a.example"]]],
+  ["a lone ` stays", [["text", "a lone ` stays"]]],
+])("links and code are found in %j", (text, expected) => {
+  expect(textOf(text)).toEqual(expected);
+});
+
+test("fenced code is kept exactly, apart from the text around it", () => {
+  expect(parseBody("Before\n```rust\nlet a = 1;\n\n  b\n```\nAfter")).toEqual([
+    { kind: "text", parts: [{ kind: "text", text: "Before" }] },
+    { kind: "code", text: "let a = 1;\n\n  b" },
+    { kind: "text", parts: [{ kind: "text", text: "After" }] },
+  ]);
+  expect(parseBody("```\nnever closed")).toEqual([
+    { kind: "text", parts: [{ kind: "text", text: "```\nnever closed" }] },
+  ]);
 });
