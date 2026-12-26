@@ -22,7 +22,7 @@ let bob: Client;
 async function connect(token: string) {
   const client = new Client({ name: "test", version: "1.0.0" });
   await client.connect(
-    new StreamableHTTPClientTransport(new URL("http://shed.test/mcp"), {
+    new StreamableHTTPClientTransport(new URL("https://shed.test/mcp"), {
       requestInit: { headers: { Authorization: `Bearer ${token}` } },
       fetch: async (url, init) => app.request(url.toString(), init, env),
     }),
