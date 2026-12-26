@@ -25,8 +25,8 @@ Piece 1 is built in steps, with a review after each:
 1. Skeleton (done): Worker, local D1, health check, tests
 2. Handoffs (done): tables and the draft, publish and replace rules
 3. Tokens and API (done), including the secret check
-4. **MCP tools** (current)
-5. Dry run with real notes from the TurfLang compiler
+4. MCP tools (done)
+5. Dry run (done) with real notes from the TurfLang compiler
 
 Piece 1 is done when another maintainer resumes work from a handoff alone, without messaging its author.
 
