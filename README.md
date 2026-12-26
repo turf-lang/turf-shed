@@ -10,7 +10,8 @@ It is made for the maintainers of [TurfLang](https://github.com/turf-lang), and 
 
 ## Status
 
-**Early development.** Handoffs work, through an MCP server and an HTTP API. There is no web page yet. This is the plan, in order:
+**Early development.** Handoffs work, through an MCP server and an HTTP API. Web pages for reading them work locally, but
+signing in to a deployed copy is not ready yet. This is the plan, in order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
    from it
@@ -42,6 +43,15 @@ pnpm admin add-member alice
 pnpm admin create-token alice "Claude Code"   # prints the token once
 pnpm dev
 ```
+
+To see the web pages, choose which member you are on your own computer:
+
+```sh
+pnpm admin set-email alice alice@example.com
+echo 'LOCAL_LOGIN_EMAIL=alice@example.com' >> .dev.vars
+```
+
+Restart `pnpm dev`, then open http://localhost:8787. This sign-in works only on localhost.
 
 ## Connect an agent
 
@@ -105,7 +115,7 @@ Every request needs a token. A draft is visible only to the member who owns it.
 
 | Request | What it does |
 |---|---|
-| `GET /v1/handoffs?repo=&branch=` | Lists up to 50 handoffs, the current ones first. Both filters are optional. |
+| `GET /v1/handoffs?repo=&branch=&state=` | Lists up to 50 handoffs, the current ones first. Every filter is optional; `state` is `draft`, `current` or `replaced`. |
 | `GET /v1/handoffs/:id` | Reads one handoff. |
 | `POST /v1/handoffs` | Saves a draft. All nine fields are required, but only `next` and the git fields must have a value. |
 | `PATCH /v1/handoffs/:id` | Changes some fields of your own draft. |

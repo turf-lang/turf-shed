@@ -38,7 +38,7 @@ Piece 2 is built in steps, with a review after each:
 1. Member emails and login checking (done)
 2. The browser API, publishing the version that was read, and discarding drafts (done)
 3. Screen research and design, approved before any screen is built (done)
-4. Read-only screens (current), starting with a blank Next.js page beside the APIs
+4. Read-only screens (done)
 5. Review and publish
 6. Access setup and deployment, once a payment card has been added
 7. Remove publishing from agents, once approval in the browser works on the deployed copy
@@ -117,6 +117,7 @@ Piece 2 is built in steps, with a review after each:
   muted blue. The strongest colour marks the draft waiting for approval; orange and red mean a warning or a discard.
   Headings are set in Gabarito and everything else in Albert Sans.
 - **The next step is the headline**, in lists and on pages, because it is what someone picking up work needs first.
-- **Home groups handoffs by repo.**
+- **Home groups handoffs by repo**, and asks for drafts separately, so published handoffs never crowd them out.
+- **"Blocked" means the blockers field has text**, so agents are told to leave it empty when nothing is blocking.
 - **Every screen works on a phone**, including review and publish.
 - **Notes are shown as plain text.** Rendering Markdown can come later if people miss it.

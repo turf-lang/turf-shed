@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, test } from "vitest";
+import type { HandoffContent } from "../src/handoff.ts";
 import { InputError } from "../src/handoff-input.ts";
 import {
   createDraft,
   discardDraft,
   getHandoff,
-  type HandoffContent,
   listHandoffs,
   publishDraft,
   updateDraft,

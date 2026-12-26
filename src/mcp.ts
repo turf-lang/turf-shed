@@ -8,13 +8,12 @@ import {
 import { Hono } from "hono";
 import packageJson from "../package.json";
 import { type AuthenticatedEnv, MAX_BODY_BYTES, requireToken } from "./auth.ts";
+import type { Handoff, HandoffContent } from "./handoff.ts";
 import { InputError } from "./handoff-input.ts";
 import {
   type Actor,
   createDraft,
   getHandoff,
-  type Handoff,
-  type HandoffContent,
   listHandoffs,
   publishDraft,
   updateDraft,
@@ -45,7 +44,7 @@ const FIELDS: Record<keyof HandoffContent, JsonSchemaType> = {
   done: { type: "string", description: "What is finished. May be empty." },
   inProgress: { type: "string", description: "What is started but not finished. May be empty." },
   next: { type: "string", description: "What to do next, concrete enough to start on. Required." },
-  blockers: { type: "string", description: "What is stopping progress, and who can unblock it. May be empty." },
+  blockers: { type: "string", description: "What is stopping progress, and who can unblock it. Leave empty if nothing is." },
   gotchas: { type: "string", description: "Traps that would cost the next person time. May be empty." },
 };
 

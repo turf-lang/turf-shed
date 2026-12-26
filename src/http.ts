@@ -1,7 +1,7 @@
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { type AuthenticatedEnv, MAX_BODY_BYTES } from "./auth.ts";
-import { InputError } from "./handoff-input.ts";
+import { InputError, parseState } from "./handoff-input.ts";
 import { getHandoff, listHandoffs, type PublishResult } from "./handoffs.ts";
 
 export const limitBody = bodyLimit({
@@ -12,8 +12,9 @@ export const limitBody = bodyLimit({
 export const readRoutes = new Hono<AuthenticatedEnv>();
 
 readRoutes.get("/handoffs", async (c) => {
-  const { repo, branch } = c.req.query();
-  return c.json({ handoffs: await listHandoffs(c.env.DB, c.var.actor.memberId, { repo, branch }) });
+  const { repo, branch, state } = c.req.query();
+  const filter = { repo, branch, state: parseState(state) };
+  return c.json({ handoffs: await listHandoffs(c.env.DB, c.var.actor.memberId, filter) });
 });
 
 readRoutes.get("/handoffs/:id", async (c) => {

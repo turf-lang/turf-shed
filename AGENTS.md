@@ -26,7 +26,8 @@ maintainer has approved that exact command.
 - `src/index.ts`: the routes. The APIs own `/health`, `/v1`, `/mcp` and `/api`; every other address is a page.
 - `src/worker.ts`: the deployed entry point, with the built pages. `src/dev-worker.ts`: the local one, which gets pages
   from the Next.js dev server. Tests use neither.
-- `app/`: the web pages (Next.js App Router), with their own `tsconfig.json`.
+- `app/`: the web pages (Next.js App Router), with their own `tsconfig.json`. They get data only from `/api`. `_ui/` holds
+  shared components, and `_lib/` the data loading and the logic that tests cover.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
 - `src/mcp.ts`: the MCP server at `/mcp`: four tools, and the instructions agents receive.
 - `src/web-api.ts`: the browser's API under `/api`, for signed-in people.
@@ -34,6 +35,7 @@ maintainer has approved that exact command.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
 - `src/login.ts`: verifying a Cloudflare Access login. `src/members.ts`: finding the member it belongs to.
 - `src/local.ts`: whether a request is to the developer's own computer.
+- `src/handoff.ts`: the shape of a handoff, shared with the pages.
 - `src/handoffs.ts`: every handoff rule and query. Doors to the app call these functions and add no rules of their own.
 - `src/handoff-input.ts`: what a valid handoff looks like. `src/secrets.ts`: the secrets it must not contain.
 - `src/tokens.ts`: creating, hashing and checking agent tokens.

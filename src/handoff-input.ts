@@ -1,4 +1,4 @@
-import type { HandoffContent } from "./handoffs.ts";
+import type { HandoffContent, HandoffState } from "./handoff.ts";
 import { findSecret } from "./secrets.ts";
 
 const MAX_LENGTH = 10_000;
@@ -36,6 +36,13 @@ export function parseHandoffChanges(input: unknown): Partial<HandoffContent> {
   const fields = asObject(input);
   assertValid(Object.keys(fields).length === 0 ? ["send at least one field to change"] : findProblems(fields));
   return fields as Partial<HandoffContent>;
+}
+
+const STATES: readonly string[] = ["draft", "current", "replaced"] satisfies HandoffState[];
+
+export function parseState(value: string | undefined): HandoffState | undefined {
+  if (value === undefined || STATES.includes(value)) return value as HandoffState | undefined;
+  throw new InputError([`state must be one of: ${STATES.join(", ")}`]);
 }
 
 function findProblems(fields: Record<string, unknown>): string[] {

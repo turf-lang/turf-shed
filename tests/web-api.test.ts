@@ -124,3 +124,16 @@ test("the browser API cannot create or edit drafts", async () => {
   expect((await call("alice", "POST", "/handoffs", content)).status).toBe(404);
   expect((await call("alice", "PATCH", `/handoffs/${id}`, { next: "Changed" })).status).toBe(404);
 });
+
+test("drafts can be listed on their own, so published handoffs never crowd them out", async () => {
+  const published = await createDraft(db, alice, content);
+  await publishDraft(db, "alice", published.id, null);
+  const draft = await createDraft(db, alice, content);
+
+  const ids = async (query: string) =>
+    (await call("alice", "GET", `/handoffs${query}`)).body.handoffs.map((h: { id: string }) => h.id);
+  expect(await ids("?state=draft")).toEqual([draft.id]);
+  expect(await ids("?state=current")).toEqual([published.id]);
+  expect((await call("bob", "GET", "/handoffs?state=draft")).body.handoffs).toEqual([]);
+  expect((await call("alice", "GET", "/handoffs?state=anything")).status).toBe(400);
+});

@@ -1,29 +1,7 @@
+import { type Handoff, type HandoffContent, type HandoffState, LIST_LIMIT } from "./handoff.ts";
 import { parseHandoff, parseHandoffChanges } from "./handoff-input.ts";
 
 export type Actor = { memberId: string; agent: string | null };
-
-export type HandoffContent = {
-  repo: string;
-  branch: string;
-  commit: string;
-  pushed: boolean;
-  done: string;
-  inProgress: string;
-  next: string;
-  blockers: string;
-  gotchas: string;
-};
-
-export type Handoff = HandoffContent & {
-  id: string;
-  author: string;
-  agent: string | null;
-  state: "draft" | "current" | "replaced";
-  revision: number;
-  createdAt: string;
-  updatedAt: string;
-  publishedAt: string | null;
-};
 
 export type PublishResult =
   | { outcome: "published"; handoff: Handoff }
@@ -32,8 +10,6 @@ export type PublishResult =
   | { outcome: "not_found" };
 
 type HandoffRow = Omit<Handoff, "pushed"> & { pushed: number };
-
-const LIST_LIMIT = 50;
 
 const SELECT_VISIBLE = `
   SELECT
@@ -63,17 +39,18 @@ export async function getHandoff(db: D1Database, viewerId: string, id: string): 
 export async function listHandoffs(
   db: D1Database,
   viewerId: string,
-  filter: { repo?: string; branch?: string } = {},
+  filter: { repo?: string; branch?: string; state?: HandoffState } = {},
 ): Promise<Handoff[]> {
   const { results } = await db
     .prepare(
       `${SELECT_VISIBLE}
         AND (?2 IS NULL OR h.repo = ?2)
         AND (?3 IS NULL OR h.branch = ?3)
+        AND (?4 IS NULL OR state = ?4)
       ORDER BY state = 'current' DESC, h.publish_order IS NULL DESC, h.publish_order DESC, h.updated_at DESC
       LIMIT ${LIST_LIMIT}`,
     )
-    .bind(viewerId, filter.repo ?? null, filter.branch ?? null)
+    .bind(viewerId, filter.repo ?? null, filter.branch ?? null, filter.state ?? null)
     .all<HandoffRow>();
   return results.map(toHandoff);
 }
