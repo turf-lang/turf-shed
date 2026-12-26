@@ -52,8 +52,8 @@ export SHED_TOKEN=shed_...
 claude mcp add --scope user --transport http turf-shed http://localhost:8787/mcp --header "Authorization: Bearer $SHED_TOKEN"
 ```
 
-Claude Code keeps the token in its own config file on your computer. Any other agent that supports MCP over HTTP can
-connect with the same URL and header.
+Claude Code keeps the token in its own config file on your computer. It also works in T3 Code. Any other agent
+that supports MCP over HTTP can connect with the same URL and header.
 
 **Then make publishing always ask you.** A published handoff cannot be changed or deleted, and in auto mode Claude Code
 may publish without a prompt. Add this rule to `~/.claude/settings.json`:

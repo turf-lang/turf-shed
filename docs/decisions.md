@@ -13,14 +13,14 @@ It is built for the TurfLang maintainers first, and is open source so that other
 
 A piece starts only when the TurfLang maintainers are really using the one before it.
 
-1. **Handoffs, API and MCP** (current)
+1. **Handoffs, API and MCP** (current; deployed, being tried by the team)
 2. Login and web view
 3. Decisions
 4. Channels and threads
 5. Live updates
 6. Known issues, linked to GitHub
 
-Piece 1 is built in steps, with a review after each:
+Piece 1 was built in steps, with a review after each:
 
 1. Skeleton (done): Worker, local D1, health check, tests
 2. Handoffs (done): tables and the draft, publish and replace rules
@@ -28,9 +28,9 @@ Piece 1 is built in steps, with a review after each:
 4. MCP tools (done)
 5. Dry run (done) with real notes from the TurfLang compiler
 
-After the dry run, piece 1 needs a deployment, tokens only, with no login or web page yet.
+It is deployed with tokens only, with no login or web page yet.
 
-Piece 1 is done when another maintainer resumes work from a handoff alone, without messaging its author.
+Piece 1 is done when another maintainer resumes work from a published handoff alone, without messaging its author.
 
 ## Architecture
 
