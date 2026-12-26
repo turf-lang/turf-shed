@@ -10,7 +10,7 @@ of direction.
 
 - `pnpm dev`: the Worker on http://localhost:8787, with a local D1 database under `.wrangler/`.
 - `pnpm db:migrate`: apply `migrations/` to the local database. Tests apply them to their own.
-- `pnpm admin`: add members, and create, list or revoke tokens.
+- `pnpm admin`: add members, set the email they sign in with, and create, list or revoke tokens.
 - `pnpm backup`: export the database to `backups/`.
 - `pnpm ship`: a dry run of a deployment. With `--remote` it applies migrations and deploys.
 
@@ -25,7 +25,10 @@ maintainer has approved that exact command.
 - `src/index.ts`: the Worker's entry point.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
 - `src/mcp.ts`: the MCP server at `/mcp`: four tools, and the instructions agents receive.
-- `src/auth.ts`: the token check that both doors use.
+- `src/web-api.ts`: the browser's API under `/api`, for signed-in people.
+- `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
+- `src/login.ts`: verifying a Cloudflare Access login. `src/members.ts`: finding the member it belongs to.
+- `src/local.ts`: whether a request is to the developer's own computer.
 - `src/handoffs.ts`: every handoff rule and query. Doors to the app call these functions and add no rules of their own.
 - `src/handoff-input.ts`: what a valid handoff looks like. `src/secrets.ts`: the secrets it must not contain.
 - `src/tokens.ts`: creating, hashing and checking agent tokens.

@@ -12,6 +12,11 @@ const SETTINGS = {
   SHED_DOMAIN: /^([a-z0-9-]+\.)+[a-z]{2,}$/,
 };
 
+const ACCESS_SETTINGS = {
+  ACCESS_TEAM_DOMAIN: /^[a-z0-9-]+\.cloudflareaccess\.com$/,
+  ACCESS_AUD: /^[0-9a-f]{64}$/,
+};
+
 export function fail(message: string): never {
   console.error(message);
   process.exit(1);
@@ -47,7 +52,9 @@ export function remoteConfigArgs(): string[] {
   if (!existsSync(SETTINGS_FILE)) fail(`Copy .env.example to ${SETTINGS_FILE} and fill it in first.`);
   const settings = parseEnv(readFileSync(SETTINGS_FILE, "utf8"));
 
-  for (const [name, format] of Object.entries(SETTINGS)) {
+  const usesAccess = Object.keys(ACCESS_SETTINGS).some((name) => settings[name]);
+  const required = usesAccess ? { ...SETTINGS, ...ACCESS_SETTINGS } : SETTINGS;
+  for (const [name, format] of Object.entries(required)) {
     if (!format.test(settings[name] ?? "")) fail(`${name} in ${SETTINGS_FILE} is missing or malformed.`);
   }
 
@@ -56,6 +63,11 @@ export function remoteConfigArgs(): string[] {
   const config = {
     ...rawConfig,
     account_id: settings.CLOUDFLARE_ACCOUNT_ID,
+    vars: {
+      ACCESS_TEAM_DOMAIN: settings.ACCESS_TEAM_DOMAIN ?? "",
+      ACCESS_AUD: settings.ACCESS_AUD ?? "",
+      LOCAL_LOGIN_EMAIL: "",
+    },
     routes: [{ pattern: settings.SHED_DOMAIN, custom_domain: true }],
     d1_databases: [{ ...database, database_id: settings.SHED_DATABASE_ID }],
   };

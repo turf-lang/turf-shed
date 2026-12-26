@@ -13,7 +13,8 @@ export async function resetDatabase() {
     db.prepare("DELETE FROM tokens"),
     db.prepare("DELETE FROM members"),
     db.prepare(guard!),
-    db.prepare("INSERT INTO members VALUES ('alice', 'Alice', '2026-01-01'), ('bob', 'Bob', '2026-01-01')"),
+    db.prepare(`INSERT INTO members (id, name, created_at, email) VALUES
+        ('alice', 'Alice', '2026-01-01', 'alice@example.com'), ('bob', 'Bob', '2026-01-01', NULL)`),
   ]);
 }
 

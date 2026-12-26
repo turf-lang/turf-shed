@@ -11,10 +11,11 @@ It is built for the TurfLang maintainers first, and is open source so that other
 
 ## Build order
 
-A piece starts only when the TurfLang maintainers are really using the one before it.
+Pieces are built in this order. Planning a piece may start while the team is still trying the one before it, and building
+starts once a maintainer has approved the plan.
 
 1. **Handoffs, API and MCP** (current; deployed, being tried by the team)
-2. Login and web view
+2. Login and web view (being built)
 3. Decisions
 4. Channels and threads
 5. Live updates
@@ -32,6 +33,16 @@ It is deployed with tokens only, with no login or web page yet.
 
 Piece 1 is done when another maintainer resumes work from a published handoff alone, without messaging its author.
 
+Piece 2 is built in steps, with a review after each:
+
+1. Member emails and login checking
+2. The browser API, publishing the version that was read, and discarding drafts
+3. Screen research and design, approved before any screen is built
+4. Read-only screens
+5. Review and publish
+6. Access setup and deployment, once a payment card has been added
+7. Remove publishing from agents, once approval in the browser works on the deployed copy
+
 ## Architecture
 
 - **One Worker, plain Hono, D1 as the only source of truth.** The API comes before any UI. Live updates will be a layer
@@ -44,7 +55,11 @@ Piece 1 is done when another maintainer resumes work from a published handoff al
 - **Deployment settings stay out of git.** The account, database id and domain live in `.env.deploy`, and the deployment
   config is built from them and `wrangler.jsonc`, so the two cannot drift apart.
 - **Scripts are local by default.** Only `--remote` reaches the deployed database.
-- **Cost:** a small team should fit Cloudflare's free plan, and features are designed to keep it that way.
+- **Cost:** a small team should fit Cloudflare's free plan, and features are designed to keep it that way. Access asks for
+  payment details even on its free plan.
+- **The web UI is a small React app served by the same Worker**, built with Vite.
+- **The browser has its own API at `/api`.** `/v1` and `/mcp` accept only tokens, `/api` accepts only logins, and all of
+  them call the same functions.
 
 ## Handoffs
 
@@ -61,17 +76,38 @@ Piece 1 is done when another maintainer resumes work from a published handoff al
   commit.
 - **Every handoff needs a next step.** The other text fields may be empty.
 - **Unpushed work is marked**, because nobody else can resume from a commit they cannot fetch.
-- **Approval is not enforced by the server in piece 1.** It relies on the agent asking and on the permission prompt for
-  `publish_handoff`. Claude Code can skip that prompt in auto mode, so the README tells every member to add an `ask` rule.
-  Browser login in piece 2 can enforce approval.
+- **Until piece 2 ships, approval is not enforced by the server.** It relies on the agent asking and on the permission
+  prompt for `publish_handoff`. Claude Code can skip that prompt in auto mode, so the README tells every member to add an
+  `ask` rule.
+- **In piece 2, only a signed-in person can publish.** Agents lose publishing in both MCP and `/v1`, because either one
+  would be a way around approval. Saving a draft returns a link where its author can review it. This stops an agent that
+  has only a token, not one that controls its maintainer's browser or Cloudflare account.
+- **Publishing in the browser names the version that was read.** If the draft has changed since, the server refuses, so
+  nobody approves text they have not seen.
+- **An author can discard a draft in the browser**, so unapproved drafts do not pile up. Editing stays with the agent for
+  now.
 
 ## Access
 
 - **People** sign in through Cloudflare Access with a one-time code, checked against an explicit list of maintainers.
   The email domain alone is not enough: with a catch-all address, any invented name would pass.
+- **Access protects the whole domain except `/mcp`, `/v1/*` and `/health`**, so a new route is private unless someone
+  exempts it.
+- **The Worker verifies the signed login token itself.** Cloudflare's `ctx.access` does not reach a Worker that also serves
+  static files.
+- **A login is linked to a member by email**, which an admin sets. A signed-in person whose email belongs to no member is
+  refused, and clearing the email locks them out at once. The API never returns emails.
 - **Agents** use tokens that belong to a maintainer, are stored as hashes, expire and can be revoked. Every write records
   the maintainer and the agent.
 - **Agents may propose a decision; only a signed-in person can mark it decided.**
 - **The agent's name comes from its token**, so an agent cannot claim to be another one.
 - **Handoffs that appear to contain a secret are rejected.** The check knows common key formats only. It is a safety net,
   not a guarantee, and the error never repeats the secret.
+
+## Web view
+
+- **Three screens first:** home (your drafts, then the current handoffs), a handoff with its branch's history, and the
+  review of your own draft beside the handoff it would replace. Search, editing and token management come later.
+- **turf-shed has its own look**, independent of any other TurfLang site.
+- **Every screen works on a phone**, including review and publish.
+- **Notes are shown as plain text.** Rendering Markdown can come later if people miss it.

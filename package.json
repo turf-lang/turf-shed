@@ -14,7 +14,7 @@
     "backup": "node scripts/backup.ts",
     "ship": "node scripts/deploy.ts",
     "test": "vitest run",
-    "typecheck": "wrangler types && tsc --noEmit",
+    "typecheck": "wrangler types --strict-vars=false && tsc --noEmit",
     "check:comments": "node scripts/check-comments.ts",
     "check": "pnpm check:comments && pnpm typecheck && pnpm test"
   },

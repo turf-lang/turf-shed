@@ -6,6 +6,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const USAGE = `Usage (add --remote for the deployed database):
   pnpm admin add-member <name>
+  pnpm admin set-email <member> <email>
+  pnpm admin clear-email <member>
   pnpm admin create-token <member> <agent> [days, default ${DEFAULT_DAYS}]
   pnpm admin list-tokens
   pnpm admin revoke-token <token id>`;
@@ -18,8 +20,25 @@ const now = new Date();
 
 if (command === "add-member" && args.length === 1) {
   const [name] = args as [string];
-  query(`INSERT INTO members VALUES (${quote(crypto.randomUUID())}, ${quote(name)}, ${quote(now.toISOString())})`);
+  query(`
+    INSERT INTO members (id, name, created_at)
+    VALUES (${quote(crypto.randomUUID())}, ${quote(name)}, ${quote(now.toISOString())})`);
   console.log(`Added ${name}.`);
+} else if (command === "set-email" && args.length === 2) {
+  const [member, email] = args as [string, string];
+  if (!/^[^\s@]+@[^\s@]+$/.test(email)) fail("That does not look like an email address.");
+
+  const [owner] = query(`SELECT name FROM members WHERE email = ${quote(email)} AND name <> ${quote(member)}`);
+  if (owner) fail(`${owner.name} already has that email.`);
+
+  const updated = query(`UPDATE members SET email = ${quote(email)} WHERE name = ${quote(member)} RETURNING id`);
+  if (updated.length === 0) fail(`There is no member called ${member}.`);
+  console.log(`${member} can sign in with ${email}, once Cloudflare Access allows it too.`);
+} else if (command === "clear-email" && args.length === 1) {
+  const [member] = args as [string];
+  const updated = query(`UPDATE members SET email = NULL WHERE name = ${quote(member)} RETURNING id`);
+  if (updated.length === 0) fail(`There is no member called ${member}.`);
+  console.log(`${member} can no longer sign in. Their agents' tokens still work.`);
 } else if (command === "create-token" && (args.length === 2 || args.length === 3)) {
   const [member, agent, days = DEFAULT_DAYS] = args as [string, string, string?];
   const expires = new Date(now.getTime() + Number(days) * DAY_MS);

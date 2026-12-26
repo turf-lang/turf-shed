@@ -1,13 +1,14 @@
 import { Hono } from "hono";
 import { api } from "./api.ts";
+import { isLocal } from "./local.ts";
 import { mcp } from "./mcp.ts";
+import { webApi } from "./web-api.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
 // Refuse rather than redirect: a client that follows a redirect keeps sending its token unencrypted.
 app.use(async (c, next) => {
-  const { protocol, hostname } = new URL(c.req.url);
-  if (protocol === "http:" && hostname !== "localhost" && hostname !== "127.0.0.1") {
+  if (new URL(c.req.url).protocol === "http:" && !isLocal(c.req.url)) {
     return c.json({ error: "Use https" }, 403);
   }
   await next();
@@ -20,5 +21,6 @@ app.get("/health", async (c) => {
 
 app.route("/v1", api);
 app.route("/mcp", mcp);
+app.route("/api", webApi);
 
 export default app;
