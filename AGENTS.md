@@ -10,13 +10,17 @@ of direction.
 
 - `pnpm dev`: the Worker on http://localhost:8787, with a local D1 database under `.wrangler/`.
 - `pnpm db:migrate`: apply `migrations/` to the local database. Tests apply them to their own.
+- `pnpm admin`: add members and create, list or revoke tokens in the local database.
 - `pnpm check`: comment check, typecheck and tests. Run it before every commit.
 - `pnpm test`, `pnpm typecheck`, `pnpm check:comments`: the same steps one at a time.
 
 ## Layout
 
-- `src/index.ts`: the Worker's entry point and routes.
+- `src/index.ts`: the Worker's entry point.
+- `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
 - `src/handoffs.ts`: every handoff rule and query. Doors to the app call these functions and add no rules of their own.
+- `src/handoff-input.ts`: what a valid handoff looks like. `src/secrets.ts`: the secrets it must not contain.
+- `src/tokens.ts`: creating, hashing and checking agent tokens.
 - `migrations/`: the D1 schema. Constraints and triggers back up the rules in `src/`.
 - `tests/`: Vitest, run inside the Workers runtime with a real local D1.
 - `scripts/`: developer tools that run on Node, never in the Worker.

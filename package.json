@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "wrangler dev",
+    "admin": "node scripts/admin.ts",
     "db:migrate": "wrangler d1 migrations apply turf-shed --local",
     "test": "vitest run",
     "typecheck": "wrangler types && tsc --noEmit",

@@ -10,8 +10,8 @@ It is made for the maintainers of [TurfLang](https://github.com/turf-lang), and 
 
 ## Status
 
-**Early development. It is not usable yet.** Today the repository holds a skeleton: a Worker with a
-health check, and the storage rules for handoffs, which nothing can reach from outside yet. This is the plan, in order:
+**Early development.** Handoffs work through an HTTP API on your own machine. There is no MCP server, web page or
+deployment guide yet. This is the plan, in order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
    from it
@@ -38,16 +38,55 @@ You need Node 24 or later and pnpm. You do not need a Cloudflare account.
 git clone https://github.com/turf-lang/turf-shed.git
 cd turf-shed
 pnpm install
+pnpm db:migrate
+pnpm admin add-member alice
+pnpm admin create-token alice "Claude Code"   # prints the token once
 pnpm dev
 ```
 
-In another terminal:
+In another terminal, save a draft with that token:
 
 ```sh
-curl http://localhost:8787/health
+export SHED_TOKEN=shed_...
+curl http://localhost:8787/v1/handoffs \
+  -H "Authorization: Bearer $SHED_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "repo": "example/compiler",
+    "branch": "main",
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "pushed": true,
+    "done": "The parser handles range patterns.",
+    "inProgress": "",
+    "next": "Add code generation for them.",
+    "blockers": "",
+    "gotchas": ""
+  }'
 ```
 
-It answers `{"status":"ok"}` when the Worker can reach its database.
+Then publish it, using the `id` from the answer:
+
+```sh
+curl http://localhost:8787/v1/handoffs/<id>/publish \
+  -H "Authorization: Bearer $SHED_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"replaces": null}'
+```
+
+## API
+
+Every request needs a token. A draft is visible only to the member who owns it.
+
+| Request | What it does |
+|---|---|
+| `GET /v1/handoffs?repo=&branch=` | Lists up to 50 handoffs, the current ones first. Both filters are optional. |
+| `GET /v1/handoffs/:id` | Reads one handoff. |
+| `POST /v1/handoffs` | Saves a draft. All nine fields are required, but only `next` and the git fields must have a value. |
+| `PATCH /v1/handoffs/:id` | Changes some fields of your own draft. |
+| `POST /v1/handoffs/:id/publish` | Publishes your own draft. |
+
+Publishing needs `replaces`: the id of the current handoff for that repo and branch, or `null` if there is none. If
+that is wrong, the answer is `409` with the real current handoff, so nobody replaces notes they have not read.
 
 Deployment instructions will come with the first piece that is useful to deploy.
 

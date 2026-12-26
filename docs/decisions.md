@@ -23,8 +23,8 @@ A piece starts only when the TurfLang maintainers are really using the one befor
 Piece 1 is built in steps, with a review after each:
 
 1. Skeleton (done): Worker, local D1, health check, tests
-2. **Handoffs** (current): tables and the draft, publish and replace rules
-3. Tokens and API, including the secret check
+2. Handoffs (done): tables and the draft, publish and replace rules
+3. **Tokens and API** (current), including the secret check
 4. MCP tools
 5. Dry run with real notes from the TurfLang compiler
 
@@ -64,4 +64,6 @@ Piece 1 is done when another maintainer resumes work from a handoff alone, witho
 - **Agents** use tokens that belong to a maintainer, are stored as hashes, expire and can be revoked. Every write records
   the maintainer and the agent.
 - **Agents may propose a decision; only a signed-in person can mark it decided.**
-- **Handoffs that appear to contain a secret are rejected.**
+- **The agent's name comes from its token**, so an agent cannot claim to be another one.
+- **Handoffs that appear to contain a secret are rejected.** The check knows common key formats only. It is a safety net,
+  not a guarantee, and the error never repeats the secret.

@@ -1,5 +1,5 @@
-import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, test } from "vitest";
+import { InputError } from "../src/handoff-input.ts";
 import {
   createDraft,
   getHandoff,
@@ -8,8 +8,8 @@ import {
   publishDraft,
   updateDraft,
 } from "../src/handoffs.ts";
+import { db, resetDatabase } from "./database.ts";
 
-const db = env.DB;
 const alice = { memberId: "alice", agent: "Claude" };
 const bob = { memberId: "bob", agent: null };
 
@@ -37,19 +37,7 @@ async function publish(actor: typeof alice | typeof bob, changes: Partial<Handof
 
 const stateOf = async (id: string) => (await getHandoff(db, "bob", id))?.state;
 
-beforeEach(async () => {
-  // Published handoffs cannot be deleted, so each test starts from an empty table by dropping the guard.
-  const guard = await db
-    .prepare("SELECT sql FROM sqlite_master WHERE name = 'published_handoffs_cannot_be_deleted'")
-    .first<string>("sql");
-  await db.batch([
-    db.prepare("DROP TRIGGER published_handoffs_cannot_be_deleted"),
-    db.prepare("DELETE FROM handoffs"),
-    db.prepare("DELETE FROM members"),
-    db.prepare(guard!),
-    db.prepare("INSERT INTO members VALUES ('alice', 'Alice', '2026-01-01'), ('bob', 'Bob', '2026-01-01')"),
-  ]);
-});
+beforeEach(resetDatabase);
 
 describe("drafts", () => {
   test("keep every field and record the member and the agent", async () => {
@@ -98,7 +86,7 @@ describe("drafts", () => {
     ["a commit that is not a hash", { commit: "z".repeat(40) }],
     ["no next step", { next: " " }],
   ])("are refused with %s", async (_, changes) => {
-    await expect(createDraft(db, alice, content(changes))).rejects.toThrow(/CHECK/);
+    await expect(createDraft(db, alice, content(changes))).rejects.toThrow(InputError);
   });
 });
 

@@ -1,3 +1,5 @@
+import { parseHandoff, parseHandoffChanges } from "./handoff-input.ts";
+
 export type Actor = { memberId: string; agent: string | null };
 
 export type HandoffContent = {
@@ -73,7 +75,8 @@ export async function listHandoffs(
   return results.map(toHandoff);
 }
 
-export async function createDraft(db: D1Database, actor: Actor, content: HandoffContent): Promise<Handoff> {
+export async function createDraft(db: D1Database, actor: Actor, input: unknown): Promise<Handoff> {
+  const content = parseHandoff(input);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   await db
@@ -93,16 +96,19 @@ export async function updateDraft(
   db: D1Database,
   actor: Actor,
   id: string,
-  content: HandoffContent,
+  input: unknown,
 ): Promise<Handoff | null> {
+  const changes = parseHandoffChanges(input);
   const { meta } = await db
     .prepare(
       `UPDATE handoffs SET
-        agent = ?3, repo = ?4, branch = ?5, commit_sha = ?6, pushed = ?7, done = ?8, in_progress = ?9, next = ?10,
-        blockers = ?11, gotchas = ?12, updated_at = ?13
+        agent = ?3, repo = COALESCE(?4, repo), branch = COALESCE(?5, branch), commit_sha = COALESCE(?6, commit_sha),
+        pushed = COALESCE(?7, pushed), done = COALESCE(?8, done), in_progress = COALESCE(?9, in_progress),
+        next = COALESCE(?10, next), blockers = COALESCE(?11, blockers), gotchas = COALESCE(?12, gotchas),
+        updated_at = ?13
       WHERE id = ?1 AND author_id = ?2 AND publish_order IS NULL`,
     )
-    .bind(id, actor.memberId, actor.agent, ...contentValues(content), new Date().toISOString())
+    .bind(id, actor.memberId, actor.agent, ...contentValues(changes), new Date().toISOString())
     .run();
   return meta.changes === 0 ? null : getHandoff(db, actor.memberId, id);
 }
@@ -137,16 +143,16 @@ export async function publishDraft(
   return { outcome: "conflict", current: sameBranch.find((h) => h.state === "current") ?? null };
 }
 
-function contentValues(content: HandoffContent) {
+function contentValues(content: Partial<HandoffContent>) {
   return [
     content.repo,
     content.branch,
     content.commit,
-    content.pushed ? 1 : 0,
+    content.pushed === undefined ? undefined : Number(content.pushed),
     content.done,
     content.inProgress,
     content.next,
     content.blockers,
     content.gotchas,
-  ];
+  ].map((value) => value ?? null);
 }
