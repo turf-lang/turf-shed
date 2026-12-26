@@ -1,25 +1,12 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { type AuthenticatedEnv, MAX_BODY_BYTES, requireToken } from "./auth.ts";
 import { InputError } from "./handoff-input.ts";
-import { type Actor, createDraft, getHandoff, listHandoffs, publishDraft, updateDraft } from "./handoffs.ts";
-import { authenticate } from "./tokens.ts";
+import { createDraft, getHandoff, listHandoffs, publishDraft, updateDraft } from "./handoffs.ts";
 
-const MAX_BODY_BYTES = 256 * 1024;
+export const api = new Hono<AuthenticatedEnv>();
 
-export const api = new Hono<{ Bindings: Env; Variables: { actor: Actor } }>();
-
-api.use(async (c, next) => {
-  const token = c.req.header("Authorization")?.match(/^Bearer (\S+)$/i)?.[1];
-  const actor = token ? await authenticate(c.env.DB, token) : null;
-  if (!actor) {
-    return c.json({ error: "Send a valid token as: Authorization: Bearer <token>" }, 401, {
-      "WWW-Authenticate": "Bearer",
-    });
-  }
-  c.set("actor", actor);
-  await next();
-});
-
+api.use(requireToken);
 api.use(bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "The request is too large" }, 413) }));
 
 api.get("/handoffs", async (c) => {

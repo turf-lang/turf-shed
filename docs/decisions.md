@@ -24,8 +24,8 @@ Piece 1 is built in steps, with a review after each:
 
 1. Skeleton (done): Worker, local D1, health check, tests
 2. Handoffs (done): tables and the draft, publish and replace rules
-3. **Tokens and API** (current), including the secret check
-4. MCP tools
+3. Tokens and API (done), including the secret check
+4. **MCP tools** (current)
 5. Dry run with real notes from the TurfLang compiler
 
 Piece 1 is done when another maintainer resumes work from a handoff alone, without messaging its author.
@@ -34,6 +34,8 @@ Piece 1 is done when another maintainer resumes work from a handoff alone, witho
 
 - **One Worker, plain Hono, D1 as the only source of truth.** The API comes before any UI. Live updates will be a layer
   on top of D1.
+- **The MCP server is part of the Worker**, so members add a URL and a token and install nothing. It uses the official
+  `@modelcontextprotocol/server` package and keeps no sessions.
 - **Wrangler for tooling**, the same as TurfLang's other Workers.
 - **One deployment per team.** Each team runs its own copy in its own Cloudflare account. There is no multi-team
   hosting, so one team's data can never reach another's.
@@ -55,7 +57,8 @@ Piece 1 is done when another maintainer resumes work from a handoff alone, witho
 - **Every handoff needs a next step.** The other text fields may be empty.
 - **Unpushed work is marked**, because nobody else can resume from a commit they cannot fetch.
 - **Approval is not enforced by the server in piece 1.** It relies on the agent asking and on the permission prompt for
-  `publish_handoff`. Browser login in piece 2 can enforce it.
+  `publish_handoff`. Claude Code can skip that prompt in auto mode, so the README tells every member to add an `ask` rule.
+  Browser login in piece 2 can enforce approval.
 
 ## Access
 

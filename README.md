@@ -10,7 +10,7 @@ It is made for the maintainers of [TurfLang](https://github.com/turf-lang), and 
 
 ## Status
 
-**Early development.** Handoffs work through an HTTP API on your own machine. There is no MCP server, web page or
+**Early development.** Handoffs work on your own machine, through an MCP server and an HTTP API. There is no web page or
 deployment guide yet. This is the plan, in order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
@@ -44,10 +44,37 @@ pnpm admin create-token alice "Claude Code"   # prints the token once
 pnpm dev
 ```
 
-In another terminal, save a draft with that token:
+## Connect an agent
+
+With the Worker running, add it to Claude Code for all your projects:
 
 ```sh
 export SHED_TOKEN=shed_...
+claude mcp add --scope user --transport http turf-shed http://localhost:8787/mcp --header "Authorization: Bearer $SHED_TOKEN"
+```
+
+Claude Code keeps the token in its own config file on your computer. Any other agent that supports MCP over HTTP can
+connect with the same URL and header.
+
+**Then make publishing always ask you.** A published handoff cannot be changed or deleted, and in auto mode Claude Code
+may publish without a prompt. Add this rule to `~/.claude/settings.json`:
+
+```json
+{
+  "permissions": {
+    "ask": ["mcp__turf-shed__publish_handoff"]
+  }
+}
+```
+
+Now you can say "hand off this work" at the end of a session. Your agent drafts the handoff, shows it to you, and
+publishes it once you approve. A teammate can say "resume the work on this branch" and their agent reads it.
+
+## Use the API directly
+
+Save a draft:
+
+```sh
 curl http://localhost:8787/v1/handoffs \
   -H "Authorization: Bearer $SHED_TOKEN" \
   -H "Content-Type: application/json" \
@@ -73,7 +100,7 @@ curl http://localhost:8787/v1/handoffs/<id>/publish \
   -d '{"replaces": null}'
 ```
 
-## API
+### Requests
 
 Every request needs a token. A draft is visible only to the member who owns it.
 

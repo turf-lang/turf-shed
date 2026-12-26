@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { api } from "./api.ts";
+import { mcp } from "./mcp.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -9,5 +10,6 @@ app.get("/health", async (c) => {
 });
 
 app.route("/v1", api);
+app.route("/mcp", mcp);
 
 export default app;

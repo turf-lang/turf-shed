@@ -18,6 +18,8 @@ of direction.
 
 - `src/index.ts`: the Worker's entry point.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
+- `src/mcp.ts`: the MCP server at `/mcp`: four tools, and the instructions agents receive.
+- `src/auth.ts`: the token check that both doors use.
 - `src/handoffs.ts`: every handoff rule and query. Doors to the app call these functions and add no rules of their own.
 - `src/handoff-input.ts`: what a valid handoff looks like. `src/secrets.ts`: the secrets it must not contain.
 - `src/tokens.ts`: creating, hashing and checking agent tokens.

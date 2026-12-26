@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { generateToken, hashToken } from "../src/tokens.ts";
 
 export const db = env.DB;
 
@@ -14,4 +15,13 @@ export async function resetDatabase() {
     db.prepare(guard!),
     db.prepare("INSERT INTO members VALUES ('alice', 'Alice', '2026-01-01'), ('bob', 'Bob', '2026-01-01')"),
   ]);
+}
+
+export async function addToken(member: string, { expires = "2999-01-01T00:00:00.000Z", revoked = null as string | null } = {}) {
+  const token = generateToken();
+  await db
+    .prepare("INSERT INTO tokens VALUES (?, ?, 'Claude', ?, ?, ?, ?)")
+    .bind(crypto.randomUUID(), member, await hashToken(token), "2026-01-01T00:00:00.000Z", expires, revoked)
+    .run();
+  return token;
 }

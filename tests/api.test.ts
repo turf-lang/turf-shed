@@ -1,10 +1,9 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, test } from "vitest";
 import app from "../src/index.ts";
-import { generateToken, hashToken } from "../src/tokens.ts";
-import { db, resetDatabase } from "./database.ts";
+import { generateToken } from "../src/tokens.ts";
+import { addToken, db, resetDatabase } from "./database.ts";
 
-const FUTURE = "2999-01-01T00:00:00.000Z";
 const PAST = "2020-01-01T00:00:00.000Z";
 
 const content = {
@@ -21,15 +20,6 @@ const content = {
 
 let alice: string;
 let bob: string;
-
-async function addToken(member: string, { expires = FUTURE, revoked = null as string | null } = {}) {
-  const token = generateToken();
-  await db
-    .prepare("INSERT INTO tokens VALUES (?, ?, 'Claude', ?, ?, ?, ?)")
-    .bind(crypto.randomUUID(), member, await hashToken(token), PAST, expires, revoked)
-    .run();
-  return token;
-}
 
 async function call(token: string | null, method: string, path: string, body?: unknown) {
   const response = await app.request(
