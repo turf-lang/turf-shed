@@ -214,6 +214,15 @@ main {
   color: light-dark(oklch(0.98 0.01 var(--person-hue)), oklch(0.22 0.04 var(--person-hue)));
 }
 
+.avatar :is(img, canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
 .avatar svg {
   width: 60%;
   height: 60%;
@@ -286,7 +295,24 @@ main {
 }
 
 .profile-facts h2 {
+  overflow-wrap: anywhere;
   font-size: 1.125rem;
+}
+
+.profile-github {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  min-height: 32px;
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+
+.profile-github svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
 }
 
 .profile-agents {
@@ -1276,6 +1302,10 @@ button.sidebar-link {
   font-size: 0.875rem;
 }
 
+.user-card .icon-button {
+  margin-right: 3px;
+}
+
 .user-card .icon-button svg {
   width: 20px;
   height: 20px;
@@ -1467,9 +1497,322 @@ button.sidebar-link {
   background: rgb(0 0 0 / 0.3);
 }
 
+.settings-wide {
+  width: min(780px, calc(100vw - 32px));
+  height: min(640px, calc(100dvh - 32px));
+  overflow: hidden;
+}
+
 .settings-body {
   display: grid;
+  grid-template: minmax(0, 1fr) / 216px minmax(0, 1fr);
+  height: 100%;
+}
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 8px 8px;
+  background: var(--side);
+  overflow-y: auto;
+}
+
+.settings-list > .pane-header {
+  height: 56px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+}
+
+.settings-list h2 {
+  font-size: 1.125rem;
+}
+
+.settings-list .pane-end,
+.settings-go {
+  display: none;
+}
+
+.settings-link {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--quiet);
+  font: 500 0.9375rem / 1.4 var(--text);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.settings-link svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.settings-link[aria-current] {
+  background: var(--soft);
+  color: var(--ink);
+}
+
+a.settings-link {
+  margin-top: auto;
+}
+
+.settings-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.settings-content {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  padding-block: 20px max(20px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.settings-content[hidden] {
+  display: none;
+}
+
+.profile-editor {
+  display: grid;
   gap: 20px;
+  padding-inline: var(--gutter);
+}
+
+.profile-preview {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.profile-preview .avatar {
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 16px;
+  outline: 4px solid var(--page);
+  font-size: 1.625rem;
+}
+
+.profile-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 14px;
+}
+
+.profile-names {
+  flex: 1 1 140px;
+  display: grid;
+  min-width: 0;
+}
+
+.profile-names .quiet {
+  font-size: 0.875rem;
+}
+
+.profile-preview-row strong {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.profile-picture-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.profile-save .button {
+  flex: none;
+}
+
+.profile-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 16px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.hue-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.hue-title .link-button {
+  position: relative;
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
+/* A larger place to tap. */
+.hue-title .link-button::before {
+  content: "";
+  position: absolute;
+  inset: -16px -8px -6px;
+}
+
+.hues {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hue {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border-radius: var(--radius-small);
+  background: light-dark(oklch(0.78 0.09 var(--person-hue)), oklch(0.45 0.085 var(--person-hue)));
+  color: light-dark(oklch(0.25 0.05 var(--person-hue)), oklch(0.96 0.02 var(--person-hue)));
+  cursor: pointer;
+}
+
+.hue svg {
+  width: 18px;
+  height: 18px;
+}
+
+.hue:has(:checked) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hue:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.github-field {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding-left: 10px;
+  border: 1px solid var(--quiet);
+  border-radius: var(--radius-small);
+  background: var(--page);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.github-field .quiet {
+  font-size: inherit;
+}
+
+.github-field:focus-within {
+  border-color: var(--accent);
+}
+
+.github-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 10px 0 1px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+
+.profile-save {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.profile-save p {
+  font-size: 0.875rem;
+}
+
+.picture-box {
+  display: grid;
+  gap: 16px;
+  padding: 16px var(--gutter);
+}
+
+.picture-box .quiet {
+  font-size: 0.875rem;
+}
+
+.picture-frame {
+  position: relative;
+  aspect-ratio: 16 / 11;
+  max-width: 100%;
+  border-radius: var(--radius-small);
+  background: var(--soft);
+  overflow: hidden;
+}
+
+.picture-frame canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.picture-frame canvas:active {
+  cursor: grabbing;
+}
+
+.picture-frame::after {
+  content: "";
+  position: absolute;
+  inset: 12px 0;
+  height: calc(100% - 24px);
+  aspect-ratio: 1;
+  margin: auto;
+  border-radius: 50%;
+  outline: 2px solid #fff;
+  box-shadow: 0 0 0 999px rgb(0 0 0 / 0.55);
+  pointer-events: none;
+}
+
+.picture-frame:has(:focus-visible)::after {
+  outline: 4px solid var(--accent);
+}
+
+.picture-size {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.picture-size input {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.picture-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .settings-group {
@@ -1485,17 +1828,7 @@ button.sidebar-link {
   font-weight: 600;
 }
 
-.about {
-  display: flex;
-  gap: 8px;
-}
-
-.about input {
-  flex: 1;
-}
-
-.settings-group .quiet,
-.settings-footer .quiet {
+.settings-group .quiet {
   font-size: 0.875rem;
 }
 
@@ -1585,7 +1918,6 @@ button.sidebar-link {
   outline-offset: 2px;
 }
 
-.settings-footer .button,
 .device-line .button {
   flex: none;
 }
@@ -1651,22 +1983,23 @@ button.sidebar-link {
   gap: 8px;
 }
 
-.settings-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px var(--gutter);
-  border-top: 1px solid var(--line);
-}
-
 @media (pointer: coarse) {
   .desktop-only {
     display: none;
   }
 
-  .device-line .button {
+  .device-line .button,
+  .profile-preview-row .button {
     min-height: 44px;
+  }
+
+  .hues {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .hue {
+    height: 44px;
   }
 }
 
@@ -1681,7 +2014,7 @@ button.sidebar-link {
 }
 
 .new-channel input,
-.about input {
+.text-field {
   width: 100%;
   height: 44px;
   padding: 0 10px;
@@ -1693,7 +2026,7 @@ button.sidebar-link {
 }
 
 .new-channel input:focus,
-.about input:focus {
+.text-field:focus {
   border-color: var(--accent);
   outline: none;
 }
@@ -3287,9 +3620,25 @@ code .removed {
     min-height: 34px;
   }
 
+  .settings-link {
+    min-height: 36px;
+  }
+
+  .settings-link:hover {
+    color: var(--ink);
+  }
+
+  .settings-link:not([aria-current]):hover {
+    background: var(--side-hover);
+  }
+
   .icon-button {
     width: 32px;
     height: 32px;
+  }
+
+  .user-card .icon-button {
+    margin-right: 9px;
   }
 
   .button {
@@ -3419,6 +3768,61 @@ code .removed {
 
   .icon-button.pane-close {
     display: none;
+  }
+
+  .settings-wide {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .settings-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-body[data-open] .settings-list,
+  .settings-body:not([data-open]) .settings-pane {
+    display: none;
+  }
+
+  .settings-list {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    background: var(--page);
+  }
+
+  .settings-list > .pane-header {
+    flex: none;
+    margin: 0 -8px 8px;
+    padding: 0 8px 0 var(--gutter);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .settings-list .pane-end {
+    display: grid;
+  }
+
+  .settings-link,
+  .settings-link[aria-current] {
+    min-height: 48px;
+    background: none;
+    color: var(--ink);
+    font-size: 1rem;
+  }
+
+  .settings-go {
+    display: block;
+    margin-left: auto;
+  }
+
+  .profile-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .picture-frame {
+    aspect-ratio: 1;
   }
 
   /* A page with its own way back needs only that one. */

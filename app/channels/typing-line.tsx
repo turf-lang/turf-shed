@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { live } from "../_lib/live.ts";
 import { createTypingNotice, createTypists, describeTypists } from "../_lib/typing.ts";
+import { Name } from "../_ui/people.tsx";
 
 type Place = { channel: string; thread: number | null };
 
@@ -43,7 +44,7 @@ export function TypingLine({ channel, thread }: Place) {
             <span />
           </span>
           <span className="clipped">
-            {describeTypists(names).map(({ text, isName }, at) => (isName ? <strong key={at}>{text}</strong> : text))}
+            {describeTypists(names).map(({ text, isName }, at) => (isName ? <strong key={at}><Name of={text} /></strong> : text))}
           </span>
         </>
       )}

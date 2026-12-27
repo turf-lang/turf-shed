@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { type Decision, type DecisionLink, OUTCOME_LIMIT, REASON_LIMIT } from "../../src/decision.ts";
 import { ApiError, type DecisionDraft, getJson } from "../_lib/api.ts";
 import { useApi } from "../_lib/use-api.ts";
+import { shownName } from "../_lib/people.ts";
 import { usePeople } from "../_ui/people.tsx";
 import { Select } from "../_ui/select.tsx";
 
@@ -88,7 +89,7 @@ export function DecisionForm({ start, replaced, children, save, explain, actions
             id={`${id}-owner`}
             value={draft.owner}
             onChange={(owner) => change({ owner })}
-            options={owners.map((name) => [name, name])}
+            options={owners.map((name) => [name, shownName(people, name)])}
             describedBy={`${id}-owner-hint`}
           />
           <p id={`${id}-owner-hint`} className="quiet">

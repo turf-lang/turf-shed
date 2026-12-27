@@ -6,7 +6,7 @@ import { useApi } from "../_lib/use-api.ts";
 import { Avatar } from "../_ui/avatar.tsx";
 import { Icon } from "../_ui/icon.tsx";
 import Link from "../_ui/link.tsx";
-import { Author, Profile } from "../_ui/people.tsx";
+import { Author, Name, Profile } from "../_ui/people.tsx";
 import { Loading } from "../_ui/loading.tsx";
 import { MessageBody } from "./message-body.tsx";
 
@@ -101,7 +101,7 @@ function Pin({ message, viewer, close }: { message: Message; viewer: string; clo
         </p>
         <MessageBody message={message} viewer={viewer} />
         <p className="post-marks quiet">
-          <span>Pinned by {pinnedBy}</span>
+          <span>Pinned by <Name of={pinnedBy!} /></span>
           <Link href={handoff ? `/handoffs/${handoff.id}` : `/channels/${channel}/${threadId ?? id}`} onClick={close}>
             {handoff ? "Read the handoff" : "Open thread"}
           </Link>

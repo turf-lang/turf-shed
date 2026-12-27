@@ -30,8 +30,6 @@ type NewsRow = {
   replies: number;
 };
 
-export const TEST_NOTIFICATION = { title: "Notifications work", body: "This is how they look on this device.", tag: "test" };
-
 /** Notifies the devices of everyone who has news that they were not told about. Returns when to look again, for those who
  * are using Shed and may still read it there, or null. */
 export async function notifyMembers(env: Env, isUsing: (member: string) => boolean, now = Date.now()): Promise<number | null> {
@@ -91,7 +89,7 @@ async function findNews(db: D1Database): Promise<NewsRow[]> {
         )
       )
       SELECT t.id AS memberId, t.name AS member, t.told_through AS toldThrough, m.id AS message, start.id AS thread,
-        c.name AS channel, a.name AS author, m.agent, m.created_at AS createdAt,
+        c.name AS channel, COALESCE(a.real_name, a.name) AS author, m.agent, m.created_at AS createdAt,
         iif(m.decision_id IS NULL AND m.known_issue_id IS NULL, NULL, m.body) AS event,
         m.id <= COALESCE(r.last_read_id, 0) AS isRead, news.is_direct AS isDirect,
         EXISTS (SELECT 1 FROM json_each(m.mentions) WHERE value = t.id) AS isMention, m.thread_id IS NOT NULL AS isInThread,
@@ -150,7 +148,7 @@ function whatHappened(row: NewsRow): string {
   return row.isMention === 1 && words.endsWith(" a decision") ? `${words} for you` : words;
 }
 
-export async function forgetGone(db: D1Database, endpoints: string[]): Promise<void> {
+async function forgetGone(db: D1Database, endpoints: string[]): Promise<void> {
   if (endpoints.length === 0) return;
   await db
     .prepare("DELETE FROM devices WHERE endpoint IN (SELECT value FROM json_each(?1))")

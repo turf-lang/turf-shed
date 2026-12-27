@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Decision } from "../../../src/decision.ts";
 import type { Message } from "../../../src/message.ts";
+import type { Person } from "../../../src/person.ts";
 import { ApiError, changeProposal } from "../../_lib/api.ts";
 import { lastChangedBy } from "../../_lib/leaks.ts";
 import type { LoadedDecision } from "../../_lib/load-decisions.ts";
-import { writerOf } from "../../_lib/threads.ts";
+import { shownName, writerOf } from "../../_lib/people.ts";
 import { formatAge, formatDate, formatMoment } from "../../_lib/time.ts";
 import { Avatar } from "../../_ui/avatar.tsx";
 import { BackLink } from "../../_ui/back-link.tsx";
@@ -14,7 +15,7 @@ import { KeyRemoved, KeyRemovedWhileWriting, RemoveKeyButton } from "../../_ui/l
 import Link from "../../_ui/link.tsx";
 import { Notes } from "../../_ui/notes.tsx";
 import { PageTitle } from "../../_ui/page-title.tsx";
-import { Profile } from "../../_ui/people.tsx";
+import { Name, Profile, usePeople } from "../../_ui/people.tsx";
 import { ThreadSummary } from "../../_ui/thread-summary.tsx";
 import { DecisionForm } from "../decision-form.tsx";
 import { type Problem, useProposal } from "./use-proposal.ts";
@@ -94,18 +95,19 @@ type SheetProps = { decision: Decision; thread: Message; headingLevel: "h1" | "h
 
 function DecisionSheet({ decision, thread, headingLevel: Heading }: SheetProps) {
   const { id, outcome, reason, owner, state, replaces } = decision;
+  const { people } = usePeople();
   return (
     <article className="sheet">
       <div className="sheet-top">
         <div className="byline">
           <Profile who={{ name: owner, agent: null }}>
             <Avatar name={owner} />
-            <span className="visually-hidden">Profile of {owner}</span>
+            <span className="visually-hidden">Profile of <Name of={owner} /></span>
           </Profile>
           <p>
-            {owner} owns this
+            <Name of={owner} /> owns this
             <br />
-            <span className="quiet">{describeHistory(decision)}</span>
+            <span className="quiet">{describeHistory(decision, people)}</span>
           </p>
         </div>
         <div className="decision-headline">
@@ -141,15 +143,15 @@ function DecisionSheet({ decision, thread, headingLevel: Heading }: SheetProps) 
   );
 }
 
-function describeHistory(decision: Decision): string {
+function describeHistory(decision: Decision, people: Person[]): string {
   const { state, createdAt, editedAt, editedBy, editedAgent, settledAt, settledBy } = decision;
-  const proposed = `Proposed by ${writerOf(decision)}`;
+  const proposed = `Proposed by ${writerOf(people, decision)}`;
   if (state === "proposed") {
-    const editor = editedAgent ? `${editedAgent} via ${editedBy}` : editedBy;
+    const editor = editedAt && writerOf(people, { author: editedBy!, agent: editedAgent });
     const edited = editedAt ? `. Last changed by ${editor}, ${formatAge(editedAt)}` : "";
     return `${proposed}, ${formatAge(createdAt)}${edited}`;
   }
-  const settled = `${state === "dropped" ? "Dropped" : "Decided"} by ${settledBy}, ${formatMoment(settledAt!)}`;
+  const settled = `${state === "dropped" ? "Dropped" : "Decided"} by ${shownName(people, settledBy!)}, ${formatMoment(settledAt!)}`;
   return createdAt === settledAt ? settled : `${settled}. ${proposed}`;
 }
 
@@ -167,11 +169,13 @@ const PROBLEMS: Record<Exclude<Problem, "changed" | "already-replaced">, { title
 
 function Notice({ problem, decision }: { problem: Problem; decision: Decision }) {
   const { state, settledBy, replaces } = decision;
+  const { people } = usePeople();
   if (problem === "changed") {
-    const what = { proposed: `${lastChangedBy(decision)} changed this`, dropped: `${settledBy} dropped this`, decided: "", replaced: "" };
+    const who = shownName(people, (state === "proposed" ? lastChangedBy(decision) : settledBy) ?? "Someone");
+    const what = { proposed: `${who} changed this`, dropped: `${who} dropped this`, decided: "", replaced: "" };
     return (
       <div className="note warning" role="alert">
-        <strong>{what[state] || `${settledBy} marked this as decided`} while you were reading</strong>
+        <strong>{what[state] || `${who} marked this as decided`} while you were reading</strong>
         <p>{state === "proposed" ? "Read it again before you decide. This is how it stands now." : "This is how it stands now."}</p>
       </div>
     );
@@ -268,7 +272,7 @@ function EditProposal({ decision, reload, close }: EditProps) {
         <div className="note warning" role="alert">
           {decision.redactedAt === started.redactedAt ? (
             <>
-              <strong>{editedBy} changed this while you were writing</strong>
+              <strong><Name of={editedBy!} /> changed this while you were writing</strong>
               <p>Your text is still here. If you save it, it takes the place of theirs:</p>
             </>
           ) : (

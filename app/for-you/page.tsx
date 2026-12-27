@@ -9,8 +9,7 @@ import { getJson } from "../_lib/api.ts";
 import { messagePath } from "../_lib/chat.ts";
 import { describeNews } from "../_lib/news.ts";
 import { plainText } from "../_lib/notes.ts";
-import { findPerson } from "../_lib/people.ts";
-import { writerOf } from "../_lib/threads.ts";
+import { findPerson, shownName, writerOf } from "../_lib/people.ts";
 import { formatAge } from "../_lib/time.ts";
 import { device, useDevice } from "../_lib/use-device.ts";
 import { useLiveApi } from "../_lib/use-news.ts";
@@ -21,7 +20,7 @@ import Link from "../_ui/link.tsx";
 import { Listening } from "../_ui/listening.tsx";
 import { LoadResult } from "../_ui/load-result.tsx";
 import { PageTitle } from "../_ui/page-title.tsx";
-import { useFreshPeople } from "../_ui/people.tsx";
+import { useFreshPeople, usePeople } from "../_ui/people.tsx";
 import { useViewer } from "../_ui/viewer.tsx";
 import { AgentBox, type AgentTask } from "./agent-box.tsx";
 import { ListeningHelp } from "./listening-help.tsx";
@@ -43,7 +42,7 @@ export default function ForYouPage() {
     // The first render does not know the preferences yet.
     if (isLooking && !readPreferences().hidesOffer) void device.load();
   }, [isLooking]);
-  const offer = hidesOffer ? null : <NotificationOffer view={view} openSettings={openSettings} />;
+  const offer = hidesOffer ? null : <NotificationOffer view={view} openSettings={() => openSettings("notifications")} />;
   // The offer sits between the lists, so it would push one of them down if it came later.
   const isWaiting = found.status === "ready" && (isLoading || !isLoaded || isLooking);
   return (
@@ -142,12 +141,13 @@ function Section({ title, isFirst = false, children }: { title: string; isFirst?
 
 function ProposalRow({ proposal }: { proposal: Decision }) {
   const { id, outcome, author, agent, channel, createdAt } = proposal;
+  const { people } = usePeople();
   return (
     <WaitingRow
       href={`/decisions/${id}`}
       who={<Avatar name={author} agent={agent} />}
       title={outcome}
-      about={`You own decision ${id}, proposed by ${writerOf(proposal)} in #${channel}, ${formatAge(createdAt)}`}
+      about={`You own decision ${id}, proposed by ${writerOf(people, proposal)} in #${channel}, ${formatAge(createdAt)}`}
       action="Read and decide"
     />
   );
@@ -186,6 +186,7 @@ function WaitingRow({ href, who, title, about, action }: WaitingProps) {
 type NewsProps = { title: string; isFirst?: boolean; news: News[]; viewer: string | null };
 
 function NewsSection({ title, isFirst, news, viewer }: NewsProps) {
+  const { people } = usePeople();
   return (
     <Section title={title} isFirst={isFirst}>
       {news.map((line) => {
@@ -196,7 +197,7 @@ function NewsSection({ title, isFirst, news, viewer }: NewsProps) {
               <Avatar name={author} agent={agent} />
               <span className="row-text">
                 <span className="row-next">{line.subject ?? plainText(body)}</span>
-                <span className="quiet">{describeNews(line, viewer)}</span>
+                <span className="quiet">{describeNews(line, viewer, people)}</span>
               </span>
               <Chevron direction="right" />
             </Link>
@@ -210,6 +211,7 @@ function NewsSection({ title, isFirst, news, viewer }: NewsProps) {
 type AgentsProps = Pick<Props, "agents" | "viewer" | "hasAgent" | "start">;
 
 function Agents({ agents, viewer, hasAgent, start }: AgentsProps) {
+  const { people } = usePeople();
   return (
     <section className="stack">
       <div className="agents-head">
@@ -230,7 +232,7 @@ function Agents({ agents, viewer, hasAgent, start }: AgentsProps) {
                 <Avatar name={owner} agent={name} />
                 <span className="row-text">
                   <span>
-                    <strong>{name}</strong> <span className="quiet">via {owner}</span>
+                    <strong>{name}</strong> <span className="quiet">via {shownName(people, owner)}</span>
                   </span>
                   <span className="quiet">
                     {owner === viewer ? `Your agent, ${posted}` : posted[0]!.toUpperCase() + posted.slice(1)}

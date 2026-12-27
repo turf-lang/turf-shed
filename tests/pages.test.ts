@@ -9,10 +9,11 @@ import { findSimilar, githubUrl, withoutOwner } from "../app/_lib/known-issues.t
 import { mentionBefore, suggestNames } from "../app/_lib/mentions.ts";
 import { describeNews } from "../app/_lib/news.ts";
 import { type NoteBlock, parseNotes, plainText } from "../app/_lib/notes.ts";
-import { agentHueOf, hueOf, whoIs } from "../app/_lib/people.ts";
+import { agentHueOf, hueOf, shownName, whoIs } from "../app/_lib/people.ts";
 import { findPlaces, listPlaces, type Place } from "../app/_lib/places.ts";
 import { type Choice, narrowChoices, referenceTyped, targetOf, targetPath } from "../app/_lib/references.ts";
 import { parsePreferences } from "../app/_lib/preferences.ts";
+import { nameThem } from "../app/_lib/reactions.ts";
 import { type Answer, isAnswered, isSearchable, narrow, searchLoaded, wordsIn } from "../app/_lib/search.ts";
 import { threadSubject } from "../app/_lib/threads.ts";
 import { formatAge, formatDay, formatDaysUntil } from "../app/_lib/time.ts";
@@ -22,11 +23,15 @@ import { type KnownIssue, shortenGithubLink } from "../src/known-issue.ts";
 import { SEARCH_LIMIT } from "../src/search.ts";
 import { findMentions } from "../src/mentions.ts";
 import type { Channel, Message } from "../src/message.ts";
-import type { Person } from "../src/person.ts";
+import { HUES, type Person } from "../src/person.ts";
 
 const person = (name: string, ...agents: Person["agents"]): Person => ({
   name,
+  realName: null,
   about: "",
+  hue: null,
+  github: null,
+  picture: null,
   joinedAt: "2026-01-01",
   status: null,
   statusAt: null,
@@ -368,10 +373,46 @@ test("everyone has their own colour, and keeps it when others join", () => {
 test("the agents of each member have their own colour, away from those of the people in a small team", () => {
   const people = Array.from({ length: 5 }, (_, i) => person(`Person ${i}`));
   const distance = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
-  const agents = people.map(({ name }) => agentHueOf(people, name));
+  const agents = people.map(({ name }) => agentHueOf(people, name, "Claude"));
   const others = people.map(({ name }) => hueOf(people, name));
   const gaps = agents.flatMap((a, i) => [...agents.slice(i + 1), ...others].map((b) => distance(a, b)));
   expect(Math.min(...gaps)).toBeGreaterThanOrEqual(19);
+});
+
+test("a chosen colour replaces a member's own, and leaves their agents and everyone else alone", () => {
+  const agent = (name: string) => ({ name, lastPostAt: null, isActive: true, isListening: false });
+  const team = [person("Alice", agent("Claude"), agent("Codex")), person("Bob", agent("Claude"))];
+  const chosen = [{ ...team[0]!, hue: 330 }, team[1]!];
+  const agentsOf = (people: Person[]) => ["Claude", "Codex"].map((name) => agentHueOf(people, "Alice", name));
+  expect(hueOf(chosen, "alice")).toBe(330);
+  expect(hueOf(chosen, "Bob")).toBe(hueOf(team, "Bob"));
+  expect(agentsOf(chosen)).toEqual(agentsOf(team));
+
+  const all = [...agentsOf(team), agentHueOf(team, "Bob", "Claude"), hueOf(team, "Alice"), hueOf(team, "Bob")];
+  const gaps = all.flatMap((a, i) => all.slice(i + 1).map((b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))));
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(19);
+});
+
+test("no colour to choose is close to the gold that marks the reader's own name", () => {
+  expect(HUES.every((hue) => Math.abs(hue - 91) > 30)).toBe(true);
+});
+
+test("messages and reactions show a member's real name, and the short one without it", () => {
+  const team = [{ ...person("Carol"), realName: "Caroline Example" }, person("Bob")];
+  expect(["carol", "Bob", "Someone"].map((name) => shownName(team, name))).toEqual(["Caroline Example", "Bob", "Someone"]);
+  expect(nameThem(["Bob", "Carol", "Dave"], "Bob", team)).toBe("Caroline Example, Dave and you");
+});
+
+test("every page calls a member by their real name, and the switcher finds them by both", () => {
+  const team = [{ ...person("Carol"), realName: "Dana Example" }];
+  const createdAt = new Date().toISOString();
+  const news = { message: message(2, { author: "Carol", agent: "Claude", createdAt }), subject: null, start: null, newCount: 1 };
+  expect(describeNews(news, "Bob", team)).toBe("Claude via Dana Example mentioned you in #general, just now");
+
+  const decisions = [{ id: 3, outcome: "Use spaces", state: "decided", owner: "Carol" } as Decision];
+  const places = listPlaces([], { handoffs: [], decisions, knownIssues: [] }, team);
+  expect(places.map(({ detail }) => detail)).toEqual(["Decision 3, Dana Example"]);
+  expect([findPlaces(places, "example"), findPlaces(places, "carol "), findPlaces(places, "bob")].map((found) => found.length)).toEqual([1, 1, 0]);
 });
 
 test("the prompt for an agent names the channel and the thread", () => {
@@ -458,8 +499,9 @@ test("teammates are suggested for the @ just before the caret", () => {
   expect(mentionBefore("@", 1)).toEqual({ start: 0, typed: "" });
   expect(mentionBefore("hey @al there", 13)).toBeNull();
   expect(mentionBefore("bob@al", 6)).toBeNull();
-  expect(suggestNames(["Alice", "Ann Lee", "Bob"], "le")).toEqual(["Ann Lee"]);
-  expect(suggestNames(["Alice", "Ann Lee", "Bob"], "")).toHaveLength(3);
+  expect(suggestNames(["Alice", "Ann Lee", "Bob"], [], "le")).toEqual(["Ann Lee"]);
+  expect(suggestNames(["Alice", "Ann Lee", "Bob"], [], "")).toHaveLength(3);
+  expect(suggestNames(["Alice", "Bob"], [{ ...person("Bob"), realName: "Robert Example" }], "exa")).toEqual(["Bob"]);
 });
 
 test("a handoff result shows the field that holds the most words", () => {
@@ -509,7 +551,7 @@ test("a decision or a known issue is found by name, and its whole number puts it
     handoffs: [],
     decisions: [decision(121, "Use spaces"), decision(12, "Traps on overflow", "proposed")],
     knownIssues: [{ id: 7, problem: "Release builds stop", repo: "acme/compiler" } as KnownIssue],
-  });
+  }, []);
   const found = (typed: string) => findPlaces(places, typed).map(({ detail }) => detail);
   expect(found("overflow")).toEqual(["Decision 12, Bob, proposed"]);
   expect(found("12")).toEqual(["Decision 12, Bob, proposed", "Decision 121, Bob"]);
@@ -631,9 +673,10 @@ test("agents are listed with the viewer's own first, then those that listen, and
 
 test("agents are suggested by their own name or their member's, those that listen first", () => {
   const agents = listAgents(team, "Bob");
-  expect(labels(suggestAgents(agents, "cl"))).toEqual(["Claude via Alice", "Claude via Bob"]);
-  expect(labels(suggestAgents(agents, "car"))).toEqual(["Codex via Carol"]);
-  expect(suggestAgents(agents, "via")).toEqual([]);
+  expect(labels(suggestAgents(agents, [], "cl"))).toEqual(["Claude via Alice", "Claude via Bob"]);
+  expect(labels(suggestAgents(agents, [], "car"))).toEqual(["Codex via Carol"]);
+  expect(suggestAgents(agents, [], "via")).toEqual([]);
+  expect(labels(suggestAgents(agents, [{ ...person("Carol"), realName: "Caroline Example" }], "exa"))).toEqual(["Codex via Carol"]);
 });
 
 test("a mention names a member or an agent, however it is typed", () => {
@@ -676,29 +719,29 @@ test("news says why it is there", () => {
   const start = message(1, { author: "Bob", body: "Which parser do we keep?" });
   const reply = message(2, { threadId: 1, agent: "Claude", createdAt });
   const decided = message(3, { decisionId: 4, body: "Proposed a decision", createdAt });
-  expect(describeNews({ message: decided, subject: "One arena", start: null, newCount: 1 }, "Bob")).toBe(
+  expect(describeNews({ message: decided, subject: "One arena", start: null, newCount: 1 }, "Bob", [])).toBe(
     "Alice proposed a decision in #general, just now",
   );
   const closed = message(4, { knownIssueId: 2, body: "Closed this known issue: Fixed in 2.5.1", createdAt });
-  expect(describeNews({ message: closed, subject: "Slow linker", start, newCount: 1 }, "Bob")).toBe(
+  expect(describeNews({ message: closed, subject: "Slow linker", start, newCount: 1 }, "Bob", [])).toBe(
     "Alice closed this known issue in #general, just now",
   );
-  expect(describeNews({ message: reply, subject: null, start: null, newCount: 1 }, "Bob")).toBe(
+  expect(describeNews({ message: reply, subject: null, start: null, newCount: 1 }, "Bob", [])).toBe(
     "Claude via Alice mentioned you in #general, just now",
   );
   const answer = message(5, { createdAt, replyTo: { id: 1, author: "Bob", agent: null, start: "Which parser" } });
   const wordsFor = (changes: Partial<Message>) =>
-    describeNews({ message: { ...answer, ...changes }, subject: null, start: null, newCount: 1 }, "Bob");
+    describeNews({ message: { ...answer, ...changes }, subject: null, start: null, newCount: 1 }, "Bob", []);
   expect(wordsFor({})).toBe("Alice replied to you in #general, just now");
   expect(wordsFor({ mentions: ["Bob"] })).toBe("Alice mentioned you in #general, just now");
   expect(wordsFor({ replyTo: { ...answer.replyTo!, agent: "Claude" } })).toBe("Alice mentioned you in #general, just now");
-  expect(describeNews({ message: reply, subject: null, start, newCount: 0 }, "Bob")).toBe(
+  expect(describeNews({ message: reply, subject: null, start, newCount: 0 }, "Bob", [])).toBe(
     "Claude via Alice replied in your thread “Which parser do we keep?” in #general, just now",
   );
-  expect(describeNews({ message: reply, subject: null, start, newCount: 3 }, "Carol")).toBe(
+  expect(describeNews({ message: reply, subject: null, start, newCount: 3 }, "Carol", [])).toBe(
     "3 new replies in the thread “Which parser do we keep?” in #general, just now",
   );
-  expect(describeNews({ message: reply, subject: null, start: { ...start, decisionId: 4 }, newCount: 1 }, "Carol")).toBe(
+  expect(describeNews({ message: reply, subject: null, start: { ...start, decisionId: 4 }, newCount: 1 }, "Carol", [])).toBe(
     "Claude via Alice replied in a thread of yours in #general, just now",
   );
 });

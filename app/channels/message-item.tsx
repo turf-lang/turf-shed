@@ -9,7 +9,7 @@ import { plainText } from "../_lib/notes.ts";
 import { REACTION_LOOKS } from "../_lib/reactions.ts";
 import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
 import { Avatar } from "../_ui/avatar.tsx";
-import { Author, Profile } from "../_ui/people.tsx";
+import { Author, Name, Profile } from "../_ui/people.tsx";
 import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
 import { ThreadDecisionState } from "../_ui/decision-state.tsx";
 import { useHint } from "../_ui/hint.tsx";
@@ -159,8 +159,13 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
               <>
                 <Avatar name={author} agent={agent} />
                 <p>
-                  <strong>{agent ?? author}</strong>
-                  {agent !== null && <span className="quiet"> via {author}</span>}
+                  <strong>{agent ?? <Name of={author} />}</strong>
+                  {agent !== null && (
+                    <span className="quiet">
+                      {" "}
+                      via <Name of={author} />
+                    </span>
+                  )}
                   <br />
                   <time className="quiet">{formatMoment(createdAt)}</time>
                 </p>
@@ -187,7 +192,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
         )}
         <div className="post-content">
           <p className={isGrouped ? "visually-hidden" : "post-by"}>
-            {isGrouped ? `${agent ?? author} ` : <Author author={author} agent={agent} />}{" "}
+            {isGrouped ? (agent ?? <Name of={author} />) : <Author author={author} agent={agent} />}{" "}
             <time className="quiet" dateTime={createdAt} title={formatMoment(createdAt)}>
               {formatTime(createdAt)}
             </time>
@@ -200,8 +205,8 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
           {!deletedAt && !isEditing && (editedAt || pinnedAt || redactedAt) && (
             <p className="post-marks quiet">
               {editedAt && <span title={formatMoment(editedAt)}>Edited</span>}
-              {redactedAt && <span title={formatMoment(redactedAt)}>Key removed by {message.redactedBy}</span>}
-              {pinnedAt && <span title={formatMoment(pinnedAt)}>Pinned by {message.pinnedBy}</span>}
+              {redactedAt && <span title={formatMoment(redactedAt)}>Key removed by <Name of={message.redactedBy!} /></span>}
+              {pinnedAt && <span title={formatMoment(pinnedAt)}>Pinned by <Name of={message.pinnedBy!} /></span>}
             </p>
           )}
           {message.handoff && <HandoffCard handoff={message.handoff} />}
@@ -261,10 +266,10 @@ function AnsweredLine({ answered, viewer, go }: { answered: Answered; viewer: st
       <Avatar name={author} agent={agent} />
       {isViewer ? (
         <span className="mention" data-viewer>
-          {author}
+          <Name of={author} />
         </span>
       ) : (
-        <strong>{agent ?? author}</strong>
+        <strong>{agent ?? <Name of={author} />}</strong>
       )}
       <span className="answered-start">{plainText(start)}</span>
     </button>

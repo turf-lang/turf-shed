@@ -1,17 +1,37 @@
-import { type FormEvent, type ReactNode, type RefObject, useEffect, useId, useState } from "react";
-import { ABOUT_LIMIT } from "../../src/person.ts";
-import { ApiError, saveAbout } from "../_lib/api.ts";
-import { findPerson } from "../_lib/people.ts";
+import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
+import { flushSync } from "react-dom";
 import { APPEARANCES, PALETTES } from "../_lib/preferences.ts";
 import { device, useDevice } from "../_lib/use-device.ts";
 import { savePreferences, usePreferences } from "../_lib/use-preferences.ts";
 import { Icon } from "./icon.tsx";
-import { usePeople } from "./people.tsx";
+import { ProfileEditor } from "./profile-editor.tsx";
 import { SignOut } from "./sign-out.tsx";
 
-export function Settings({ dialog, viewer }: { dialog: RefObject<HTMLDialogElement | null>; viewer: string | null }) {
+const TITLES = {
+  profile: "Your profile",
+  appearance: "Appearance",
+  notifications: "Notifications",
+  keyboard: "Keyboard",
+};
+const ICONS = { profile: "person", appearance: "appearance", notifications: "bell", keyboard: "keyboard" } as const;
+
+export type SettingsSection = keyof typeof TITLES;
+
+type Props = {
+  dialog: RefObject<HTMLDialogElement | null>;
+  viewer: string | null;
+  /** Null for the list of sections on a phone, and for the first one on a wider screen, which shows both. */
+  section: SettingsSection | null;
+  open: (section: SettingsSection | null) => void;
+};
+
+export function Settings({ dialog, viewer, section, open }: Props) {
   const titleId = useId();
-  const { palette, appearance, enterSends } = usePreferences();
+  const back = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLElement>(null);
+  const { palette, appearance } = usePreferences();
+  const sections = (Object.keys(TITLES) as SettingsSection[]).filter((name) => name !== "profile" || viewer !== null);
+  const current = section ?? sections[0]!;
 
   // Phone browsers paint their own bars with this colour.
   useEffect(() => {
@@ -21,122 +41,133 @@ export function Settings({ dialog, viewer }: { dialog: RefObject<HTMLDialogEleme
     }
   }, [palette, appearance]);
 
+  function choose(name: SettingsSection) {
+    flushSync(() => open(name));
+    // Shown only on a phone, where the button that had the focus is gone now.
+    back.current!.focus();
+  }
+
+  function goBack() {
+    flushSync(() => open(null));
+    list.current!.querySelector<HTMLElement>(`[data-section="${current}"]`)?.focus();
+  }
+
+  const close = (
+    <button className="icon-button pane-end" aria-label="Close settings" onClick={() => dialog.current?.close()}>
+      <Icon name="close" />
+    </button>
+  );
+
   return (
     <dialog
       ref={dialog}
-      className="settings"
+      className="settings settings-wide"
       aria-labelledby={titleId}
       onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
     >
-      <div className="settings-body">
-        <header className="pane-header">
-          <h2 id={titleId}>Settings</h2>
-          <button className="icon-button pane-end" aria-label="Close settings" onClick={() => dialog.current?.close()}>
-            <Icon name="close" />
-          </button>
-        </header>
-        {viewer !== null && <About viewer={viewer} />}
-        <Notifications />
-        <Group title="Colour">
-          <div className="palettes">
-            {PALETTES.map((name) => (
-              <label key={name} className="palette" data-palette={name}>
-                <input
-                  type="radio"
-                  name="palette"
-                  className="visually-hidden"
-                  checked={palette === name}
-                  onChange={() => savePreferences({ palette: name })}
-                />
-                <span className="palette-preview" aria-hidden="true" />
-                {capitalize(name)}
-              </label>
-            ))}
+      <div className="settings-body" data-open={section !== null || undefined}>
+        <nav ref={list} className="settings-list" aria-labelledby={titleId}>
+          <header className="pane-header">
+            <h2 id={titleId}>Settings</h2>
+            {close}
+          </header>
+          {sections.map((name) => (
+            <button
+              key={name}
+              className={`settings-link ${name === "keyboard" ? "desktop-only" : ""}`}
+              data-section={name}
+              aria-current={name === current || undefined}
+              onClick={() => choose(name)}
+            >
+              <Icon name={ICONS[name]} />
+              {TITLES[name]}
+              <Icon name="right" className="settings-go" />
+            </button>
+          ))}
+          <SignOut className="settings-link">
+            <Icon name="sign-out" />
+            Sign out
+          </SignOut>
+        </nav>
+        <div className="settings-pane">
+          <header className="pane-header">
+            <button ref={back} className="icon-button pane-back" aria-label="Back to all settings" onClick={goBack}>
+              <Icon name="left" />
+            </button>
+            <h2>{TITLES[current]}</h2>
+            {close}
+          </header>
+          {/* All of them stay, so that a profile that is not saved yet survives a look at another section. */}
+          {viewer !== null && (
+            <div className="settings-content" hidden={current !== "profile"}>
+              <ProfileEditor viewer={viewer} />
+            </div>
+          )}
+          <div className="settings-content" hidden={current !== "appearance"}>
+            <Appearance />
           </div>
-        </Group>
-        <Group title="Appearance">
-          <Choices
-            name="appearance"
-            options={APPEARANCES.map((value) => ({ value, label: capitalize(value) }))}
-            chosen={appearance}
-            choose={(value) => savePreferences({ appearance: value })}
-          />
-        </Group>
-        <Group title="Enter key" className="desktop-only">
-          <Choices
-            name="enter"
-            options={[
-              { value: "send", label: "Sends" },
-              { value: "line", label: "Starts a new line" },
-            ]}
-            chosen={enterSends ? "send" : "line"}
-            choose={(value) => savePreferences({ enterSends: value === "send" })}
-          />
-          <p className="quiet">
-            {enterSends ? "Shift+Enter starts a new line." : "Ctrl+Enter sends, or ⌘+Enter on a Mac."}
-          </p>
-        </Group>
-        <footer className="settings-footer">
-          <p className="quiet">How Shed looks is saved in this browser only.</p>
-          <SignOut>Sign out</SignOut>
-        </footer>
+          <div className="settings-content" hidden={current !== "notifications"}>
+            <Group title="On this device">
+              <NotificationControls />
+            </Group>
+          </div>
+          <div className="settings-content" hidden={current !== "keyboard"}>
+            <EnterKey />
+          </div>
+        </div>
       </div>
     </dialog>
   );
 }
 
-function About({ viewer }: { viewer: string }) {
-  const { people, update } = usePeople();
-  const saved = findPerson(people, viewer)?.about ?? "";
-  const [typed, setTyped] = useState<string | null>(null);
-  const [phase, setPhase] = useState<"idle" | "saving" | "saved">("idle");
-  const [problem, setProblem] = useState<string | null>(null);
-  const text = typed ?? saved;
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    setPhase("saving");
-    setProblem(null);
-    try {
-      update(viewer, { about: await saveAbout(text) });
-      setTyped(null);
-      setPhase("saved");
-    } catch (error) {
-      const reasons = error instanceof ApiError ? error.problems.join("; ").replace(/^about/, "it") : "";
-      setProblem(reasons ? `Not saved: ${reasons}.` : "That didn’t save. Try again.");
-      setPhase("idle");
-    }
-  }
-
+function Appearance() {
+  const { palette, appearance } = usePreferences();
   return (
-    <Group title="About you">
-      <form className="about" onSubmit={save}>
-        <input
-          aria-label="About you"
-          placeholder="What you work on, for example"
-          maxLength={ABOUT_LIMIT}
-          value={text}
-          readOnly={phase === "saving"}
-          onChange={(event) => {
-            setTyped(event.target.value);
-            setPhase("idle");
-          }}
+    <>
+      <Group title="Theme">
+        <div className="palettes">
+          {PALETTES.map((name) => (
+            <label key={name} className="palette" data-palette={name}>
+              <input
+                type="radio"
+                name="palette"
+                className="visually-hidden"
+                checked={palette === name}
+                onChange={() => savePreferences({ palette: name })}
+              />
+              <span className="palette-preview" aria-hidden="true" />
+              {capitalize(name)}
+            </label>
+          ))}
+        </div>
+      </Group>
+      <Group title="Light or dark">
+        <Choices
+          name="appearance"
+          options={APPEARANCES.map((value) => ({ value, label: capitalize(value) }))}
+          chosen={appearance}
+          choose={(value) => savePreferences({ appearance: value })}
         />
-        <button className="button" disabled={phase === "saving" || text === saved}>
-          {phase === "saved" ? "Saved" : "Save"}
-        </button>
-      </form>
-      <p className={problem ? "problem" : "quiet"} role="status">
-        {problem ?? "One line that everyone sees on your profile."}
-      </p>
-    </Group>
+        <p className="quiet">Saved in this browser only.</p>
+      </Group>
+    </>
   );
 }
 
-function Notifications() {
+function EnterKey() {
+  const { enterSends } = usePreferences();
   return (
-    <Group title="Notifications on this device">
-      <NotificationControls />
+    <Group title="Enter key">
+      <Choices
+        name="enter"
+        options={[
+          { value: "send", label: "Sends" },
+          { value: "line", label: "Starts a new line" },
+        ]}
+        chosen={enterSends ? "send" : "line"}
+        choose={(value) => savePreferences({ enterSends: value === "send" })}
+      />
+      <p className="quiet">{enterSends ? "Shift+Enter starts a new line." : "Ctrl+Enter sends, or ⌘+Enter on a Mac."}</p>
     </Group>
   );
 }
@@ -165,7 +196,7 @@ function NotificationControls() {
     );
   }
 
-  const { isOn, others, test, problem } = view.status === "ready" ? view : NOTHING_YET;
+  const { isOn, others, problem } = view.status === "ready" ? view : NOTHING_YET;
 
   function choose(value: "on" | "off") {
     if (view.status !== "ready" || view.isBusy) return;
@@ -193,17 +224,6 @@ function NotificationControls() {
           </>
         )}
       </p>
-      {isOn && (
-        <div className="device-line">
-          <span className={test === "sent" ? "told" : test === "failed" ? "problem" : "quiet"} role="status">
-            {test === "sent" && <Icon name="check" />}
-            {test === "sent" ? "A test is on its way" : test === "failed" ? "The test didn’t go out" : "See if it works"}
-          </span>
-          <button className="button small" onClick={() => void device.sendTest()}>
-            {test === null ? "Send a test" : "Send another"}
-          </button>
-        </div>
-      )}
       {others > 0 && (
         <div className="device-line">
           <span className="quiet">{`${isOn ? "Also on" : "On"} for ${others === 1 ? "1 other device" : `${others} other devices`}`}</span>
@@ -216,7 +236,7 @@ function NotificationControls() {
   );
 }
 
-const NOTHING_YET = { isOn: null, others: 0, test: null, problem: null };
+const NOTHING_YET = { isOn: null, others: 0, problem: null };
 
 function HomeScreenSteps({ model }: { model: string }) {
   return (
@@ -241,9 +261,9 @@ function HomeScreenSteps({ model }: { model: string }) {
   );
 }
 
-function Group({ title, className = "", children }: { title: string; className?: string; children: ReactNode }) {
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <fieldset className={`settings-group ${className}`}>
+    <fieldset className="settings-group">
       <legend>{title}</legend>
       {children}
     </fieldset>

@@ -4,6 +4,7 @@ import { findPerson, hueOf } from "../_lib/people.ts";
 import { formatAge, formatDate } from "../_lib/time.ts";
 import { Avatar } from "./avatar.tsx";
 import { Floating } from "./floating.tsx";
+import { Icon } from "./icon.tsx";
 import { Listening } from "./listening.tsx";
 import { STATUS_LABELS, StatusMark } from "./status.tsx";
 
@@ -66,7 +67,7 @@ export function ProfileCard({ anchor, who, people, isPinned, stay, leave, close 
         ref={card}
         className="profile"
         role="dialog"
-        aria-label={`Profile of ${who.agent ?? who.name}`}
+        aria-label={`Profile of ${who.agent ?? person?.realName ?? who.name}`}
         tabIndex={-1}
         data-agent={who.agent !== null || undefined}
         style={{ "--person-hue": hueOf(people, who.name) } as CSSProperties}
@@ -85,7 +86,8 @@ function PersonFacts({ name, person }: { name: string; person: Person | undefine
   const agents = person?.agents.filter(({ isActive }) => isActive) ?? [];
   return (
     <div className="profile-facts">
-      <h2>{person?.name ?? name}</h2>
+      <h2>{person?.realName ?? person?.name ?? name}</h2>
+      {person?.realName && <p className="quiet">@{person.name}</p>}
       {person?.status && (
         <p className="status">
           <StatusMark status={person.status} />
@@ -96,6 +98,12 @@ function PersonFacts({ name, person }: { name: string; person: Person | undefine
         </p>
       )}
       {person?.about && <p>{person.about}</p>}
+      {person?.github && (
+        <a className="profile-github" href={`https://github.com/${person.github}`} target="_blank" rel="noreferrer">
+          <Icon name="github" />
+          {person.github}
+        </a>
+      )}
       {person && <p className="quiet">Joined {formatDate(person.joinedAt)}</p>}
       {agents.length > 0 && (
         <ul className="profile-agents" aria-label="Agents">
@@ -118,7 +126,7 @@ function AgentFacts({ who, person }: { who: Who; person: Person | undefined }) {
       <h2>
         {who.agent} <span className="bot">BOT</span>
       </h2>
-      <p>{who.name}’s agent</p>
+      <p>{person?.realName ?? who.name}’s agent</p>
       {agent && (
         <p className="quiet">
           {agent.lastPostAt ? `Last posted ${formatAge(agent.lastPostAt)}` : "Hasn’t posted yet"}

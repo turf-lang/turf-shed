@@ -26,7 +26,7 @@ import { MessageLink } from "./message-link.tsx";
 import { PageFrame } from "./page-frame.tsx";
 import { PageTitle, UnreadContext } from "./page-title.tsx";
 import { PeopleProvider, usePeople } from "./people.tsx";
-import { Settings } from "./settings.tsx";
+import { Settings, type SettingsSection } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
 import { Switcher } from "./switcher.tsx";
 import { ViewerContext } from "./viewer.tsx";
@@ -64,7 +64,9 @@ function Shell({ children }: { children: ReactNode }) {
   const section = SECTIONS.find((name) => pathname.startsWith(`/${name}`)) ?? null;
   const channelNames = channels?.map(({ name }) => name).join(" ") ?? "";
   const settings = useRef<HTMLDialogElement>(null);
-  const openSettings = useCallback(() => {
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
+  const openSettings = useCallback((name: SettingsSection | null = null) => {
+    setSettingsSection(name);
     settings.current?.showModal();
     void device.load();
   }, []);
@@ -123,14 +125,14 @@ function Shell({ children }: { children: ReactNode }) {
       if (event.repeat) return;
       if (key === "p" && settings.current?.open) return settings.current.close();
       if (isBusy) return;
-      if (key === "p") settings.current?.showModal();
+      if (key === "p") openSettings();
       else if (key === "b") toggleSidebar();
       else if (key === "f") setIsFindingHere(true);
       else setIsFinding(true);
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [canFindHere]);
+  }, [canFindHere, openSettings]);
 
   const showMessage = useCallback(
     (id: number, thread: number | null) => setTarget({ id, thread, reached: () => setTarget(null) }),
@@ -196,7 +198,7 @@ function Shell({ children }: { children: ReactNode }) {
         run: toggleSidebar,
         startsGroup: true,
       },
-      { label: "Settings", shortcut: "s", icon: "settings", run: () => settings.current?.showModal() },
+      { label: "Settings", shortcut: "s", icon: "settings", run: () => openSettings() },
     ];
     openMenu(event, {
       label: "This page",
@@ -231,7 +233,7 @@ function Shell({ children }: { children: ReactNode }) {
           markRead={chat.markChannelRead}
           isAdding={isAdding}
           setIsAdding={setIsAdding}
-          openSettings={openSettings}
+          openSettings={() => openSettings()}
           openSwitcher={() => setIsFinding(true)}
         />
         {failure && (
@@ -282,7 +284,7 @@ function Shell({ children }: { children: ReactNode }) {
         </Suspense>
         <ViewerContext value={viewerContext}>{children}</ViewerContext>
       </div>
-      <Settings dialog={settings} viewer={viewer} />
+      <Settings dialog={settings} viewer={viewer} section={settingsSection} open={setSettingsSection} />
       {isFindingHere && conversation && (
         <ChannelFinder conversation={conversation} go={goTo} close={() => setIsFindingHere(false)} />
       )}

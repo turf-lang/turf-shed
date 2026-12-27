@@ -43,6 +43,9 @@ maintainer has approved that exact command.
 - `app/_ui/status.tsx`: how a status looks. `app/_ui/status-menu.tsx`: where a member sets their own.
 - `app/_ui/hint.tsx`: the few words that show beside a button when it is pointed at.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
+- `app/_ui/settings.tsx`: the settings and their sections. `app/_ui/profile-editor.tsx`: where a member changes their profile.
+  `app/_ui/picture-box.tsx`: where they place a picture. `app/_lib/placing.ts`: which part of it the circle holds.
+  `app/_lib/picture.ts`: opening, cutting and shrinking it.
 - `app/_ui/leak-box.tsx`: the box that finds and removes a leaked key, the button that opens it, and the line it leaves.
   `app/_lib/leaks.ts`: how it words where a key was found.
 - `app/for-you/`: what waits for the viewer, what was said to them, and the agents. `agent-box.tsx` adds an agent and manages
@@ -70,7 +73,7 @@ maintainer has approved that exact command.
   known issues, removing a leaked key, and editing, pinning, reacting to and deleting messages, exist only here.
 - `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel, decision and known issue routes, request parsing and error responses.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
-- `src/login.ts`: verifying a Cloudflare Access login. `src/access-keys.ts`: fetching and keeping the keys that sign it. `src/members.ts`: finding the member it belongs to, and everyone's profiles. `src/person.ts`: the shape of a profile, shared with the pages.
+- `src/login.ts`: verifying a Cloudflare Access login. `src/access-keys.ts`: fetching and keeping the keys that sign it. `src/members.ts`: finding the member it belongs to, and everyone's profiles. `src/person.ts`: the shape of a profile, shared with the pages. `src/pictures.ts`: the pictures of members.
 - `src/security.ts`: the security headers on every response, and the nonce that lets a page run its own scripts.
 - `src/local.ts`: whether a request is to the developer's own computer.
 - `src/handoff.ts`: the shape of a handoff, shared with the pages.

@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Person } from "../../src/person.ts";
 import { getJson } from "../_lib/api.ts";
+import { shownName, writerOf } from "../_lib/people.ts";
 import { useNews } from "../_lib/use-news.ts";
 import { ProfileCard, type Who } from "./profile-card.tsx";
 
@@ -134,7 +135,7 @@ type ProfileProps = { who: Who; className?: string; isRepeated?: boolean; isMark
 
 /** Opens a profile when it is pointed at or chosen. `isRepeated` leaves it out of the Tab order, beside another one. */
 export function Profile({ who, className = "", isRepeated = false, isMarked = false, children }: ProfileProps) {
-  const { open, hover, leave } = usePeople();
+  const { people, open, hover, leave } = usePeople();
   return (
     <button
       type="button"
@@ -142,7 +143,7 @@ export function Profile({ who, className = "", isRepeated = false, isMarked = fa
       data-menu-area
       data-viewer={isMarked || undefined}
       aria-haspopup="dialog"
-      aria-label={isRepeated ? `Profile of ${who.agent ?? who.name}` : undefined}
+      aria-label={isRepeated ? `Profile of ${who.agent ?? shownName(people, who.name)}` : undefined}
       tabIndex={isRepeated ? -1 : undefined}
       onClick={(event) => open(event.currentTarget, who)}
       onPointerEnter={(event) => event.pointerType === "mouse" && hover(event.currentTarget, who)}
@@ -153,18 +154,31 @@ export function Profile({ who, className = "", isRepeated = false, isMarked = fa
   );
 }
 
+/** What a member is called. */
+export function Name({ of }: { of: string }) {
+  return shownName(usePeople().people, of);
+}
+
+/** Who wrote something, with the member behind an agent. */
+export function Writer({ of }: { of: { author: string; agent: string | null } }) {
+  return writerOf(usePeople().people, of);
+}
+
 /** Who wrote something, as a name that opens their profile. */
 export function Author({ author, agent }: { author: string; agent: string | null }) {
   return (
     <>
       <Profile who={{ name: author, agent }}>
-        <strong>{agent ?? author}</strong>
+        <strong>{agent ?? <Name of={author} />}</strong>
       </Profile>
       {agent !== null && (
         <>
           {" "}
           <span className="bot">BOT</span>
-          <span className="quiet"> via {author}</span>
+          <span className="quiet">
+            {" "}
+            via <Name of={author} />
+          </span>
         </>
       )}
     </>

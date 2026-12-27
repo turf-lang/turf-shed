@@ -19,7 +19,7 @@ test("a choice shows before it is saved, in place of the person's earlier one", 
 
 test("a person's own reaction is found, and named last as you", () => {
   expect([reactionOf(reactions, "bob"), reactionOf(reactions, "dave")]).toEqual(["like", null]);
-  expect(nameThem(["bob", "alice", "carol"], "bob")).toBe("alice, carol and you");
-  expect(nameThem(["bob"], "bob")).toBe("you");
-  expect(nameThem(["alice"], "bob")).toBe("alice");
+  expect(nameThem(["bob", "alice", "carol"], "bob", [])).toBe("alice, carol and you");
+  expect(nameThem(["bob"], "bob", [])).toBe("you");
+  expect(nameThem(["alice"], "bob", [])).toBe("alice");
 });

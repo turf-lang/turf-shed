@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { labelOf, listAgents, suggestAgents } from "../_lib/agents.ts";
 import { getJson } from "../_lib/api.ts";
 import { loadChoices } from "../_lib/load-choices.ts";
-import { findPerson } from "../_lib/people.ts";
+import { findPerson, shownName } from "../_lib/people.ts";
 import { mentionBefore, suggestNames } from "../_lib/mentions.ts";
 import { type Choice, narrowChoices, referenceTyped } from "../_lib/references.ts";
 import { Avatar } from "../_ui/avatar.tsx";
@@ -138,7 +138,7 @@ export function useMentionPicker(
 }
 
 function offerNames(names: string[], people: Person[], typed: string): Option[] {
-  const members = suggestNames(names, typed).slice(0, MOST_SHOWN);
+  const members = suggestNames(names, people, typed).slice(0, MOST_SHOWN);
   const kinds = KINDS.filter(({ word }) => word.startsWith(typed.toLowerCase()));
   return [
     ...members.map((name) => ({
@@ -147,19 +147,22 @@ function offerNames(names: string[], people: Person[], typed: string): Option[] 
       row: (
         <>
           <Avatar name={name} />
-          <span className="clipped">{name}</span>
+          <span className="clipped">
+            {shownName(people, name)}
+            {shownName(people, name) !== name && <span className="quiet"> @{name}</span>}
+          </span>
           <PersonStatus status={findPerson(people, name)?.status ?? null} />
         </>
       ),
     })),
-    ...suggestAgents(listAgents(people, null), typed).slice(0, MOST_AGENTS_SHOWN).map((agent) => ({
+    ...suggestAgents(listAgents(people, null), people, typed).slice(0, MOST_AGENTS_SHOWN).map((agent) => ({
       text: labelOf(agent),
       isFinished: true,
       row: (
         <>
           <Avatar name={agent.owner} agent={agent.name} />
           <span className="clipped">
-            {agent.name} <span className="quiet">via {agent.owner}</span>
+            {agent.name} <span className="quiet">via {shownName(people, agent.owner)}</span>
           </span>
           <Listening isOn={agent.isListening} />
         </>

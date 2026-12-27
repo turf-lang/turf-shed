@@ -1,6 +1,6 @@
 import type { Message } from "../../src/message.ts";
 import { agentLabel, type AgentProfile, type Person } from "../../src/person.ts";
-import { findPerson } from "./people.ts";
+import { findPerson, shownName, writerOf } from "./people.ts";
 
 export type NamedAgent = { name: string; owner: string };
 export type TeamAgent = AgentProfile & NamedAgent;
@@ -16,11 +16,11 @@ export function listAgents(people: Person[], viewer: string | null): TeamAgent[]
     .sort((a, b) => rank(a) - rank(b));
 }
 
-/** Matches any word of "Claude via alice", so that typing the member's name finds their agents too. */
-export function suggestAgents(agents: TeamAgent[], typed: string): TeamAgent[] {
+/** Matches any word of "Claude via alice", so that typing the member's name finds their agents too, also their real one. */
+export function suggestAgents(agents: TeamAgent[], people: Person[], typed: string): TeamAgent[] {
   const start = typed.toLowerCase();
   const isMatch = ({ name, owner }: TeamAgent) =>
-    `${name} ${owner}`.toLowerCase().split(/\s+/).some((word) => word.startsWith(start));
+    `${name} ${owner} ${shownName(people, owner)}`.toLowerCase().split(/\s+/).some((word) => word.startsWith(start));
   return agents.filter(isMatch).sort((a, b) => Number(b.isListening) - Number(a.isListening));
 }
 
@@ -43,9 +43,10 @@ export function describeReach(named: NamedAgent[], people: Person[], viewer: str
   const listening = agents.filter(({ isListening }) => isListening);
   const own = agents.filter(({ isListening, owner }) => !isListening && owner === viewer);
   const others = agents.filter(({ isListening, owner }) => !isListening && owner !== viewer);
+  const label = ({ name, owner }: NamedAgent) => writerOf(people, { author: owner, agent: name });
   const lines: Reach[] = [];
   if (listening.length > 0) {
-    const text = `${join(listening.map(labelOf))} ${listening.length === 1 ? "is" : "are"} listening.`;
+    const text = `${join(listening.map(label))} ${listening.length === 1 ? "is" : "are"} listening.`;
     lines.push({ isListening: true, isOwn: false, text });
   }
   if (own.length > 0) {
@@ -56,8 +57,8 @@ export function describeReach(named: NamedAgent[], people: Person[], viewer: str
   if (others.length > 0) {
     const text =
       others.length === 1
-        ? `${labelOf(others[0]!)} isn’t listening. It sees this when ${others[0]!.owner} asks it to check Shed.`
-        : `${join(others.map(labelOf))} aren’t listening. They see this when they’re asked to check Shed.`;
+        ? `${label(others[0]!)} isn’t listening. It sees this when ${shownName(people, others[0]!.owner)} asks it to check Shed.`
+        : `${join(others.map(label))} aren’t listening. They see this when they’re asked to check Shed.`;
     lines.push({ isListening: false, isOwn: false, text });
   }
   return lines;

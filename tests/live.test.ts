@@ -198,10 +198,19 @@ test("removing a key announces each kind it was found in, and never a draft", as
   expect(await settle(page)).toEqual([]);
 });
 
+test("a changed profile is announced, so that open pages show it", async () => {
+  const page = await connect();
+  await send("PATCH", "/api/me", { hue: 330 });
+  await vi.waitFor(() => expect(page.received.join()).toContain("people"));
+  page.received.length = 0;
+  expect((await send("DELETE", "/api/me/picture")).status).toBe(204);
+  await vi.waitFor(() => expect(page.received.join()).toContain("people"));
+});
+
 test("reading, private changes and refused changes are not announced", async () => {
   const page = await connect();
   await send("GET", "/api/channels");
-  await send("PATCH", "/api/me", { about: "Compilers" });
+  expect((await send("PATCH", "/api/me", { hue: 1 })).status).toBe(400);
 
   const { handoff: draft } = (await send("POST", "/v1/handoffs", handoff)).body;
   await send("PATCH", `/v1/handoffs/${draft.id}`, { next: "Test it." });

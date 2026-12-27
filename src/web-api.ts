@@ -2,7 +2,7 @@ import { type Context, Hono } from "hono";
 import { type LoggedInEnv, requireLogin } from "./auth.ts";
 import { DECISION_STATES, parseSettlement } from "./decision-input.ts";
 import { CHANGE_ERRORS, countProposals, listDecisions, recordDecision, settleProposal } from "./decisions.ts";
-import { findDevice, parseEndpoint, parseEndpointOrNull, readDeviceState, removeDevice, removeOtherDevices, saveDevice } from "./devices.ts";
+import { parseEndpoint, parseEndpointOrNull, readDeviceState, removeDevice, removeOtherDevices, saveDevice } from "./devices.ts";
 import { discardDraft, listHandoffs, publishDraft, searchHandoffs } from "./handoffs.ts";
 import {
   answerProposal,
@@ -21,7 +21,7 @@ import { closeKnownIssue, listKnownIssues, reopenKnownIssue, type TurnResult } f
 import { LEAK_TOPICS } from "./leak.ts";
 import { findLeaks, removeLeaks } from "./leaks.ts";
 import { announce, announces, connect } from "./live.ts";
-import { listMembers, listPeople, setAbout, setStatus } from "./members.ts";
+import { listMembers, listPeople, setProfile, setStatus } from "./members.ts";
 import { PIN_LIMIT } from "./message.ts";
 import { parseRange } from "./message-input.ts";
 import {
@@ -39,8 +39,8 @@ import {
   takeReactionBack,
 } from "./messages.ts";
 import { listNews } from "./news.ts";
-import { forgetGone, TEST_NOTIFICATION } from "./notifications.ts";
-import { publicKeyOf, push, readSigningKey } from "./push.ts";
+import { readPicture, removePicture, savePicture } from "./pictures.ts";
+import { publicKeyOf, readSigningKey } from "./push.ts";
 import { parseSearch, SEARCH_LIMIT } from "./search.ts";
 import { TOKEN_LIMIT } from "./token.ts";
 import { createToken, listTokens, revokeToken } from "./tokens.ts";
@@ -64,11 +64,22 @@ webApi.onError(handleError);
 
 webApi.get("/me", (c) => c.json({ name: c.var.memberName }));
 
-webApi.patch("/me", async (c) => c.json({ about: await setAbout(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw)) }));
+webApi.patch("/me", announces("people"), async (c) =>
+  c.json(await setProfile(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw))),
+);
 
 webApi.put("/me/status", announces("people"), async (c) =>
   c.json(await setStatus(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw))),
 );
+
+webApi.put("/me/picture", announces("people"), async (c) =>
+  c.json({ picture: await savePicture(c.env.DB, c.var.actor.memberId, await c.req.arrayBuffer()) }),
+);
+
+webApi.delete("/me/picture", announces("people"), async (c) => {
+  await removePicture(c.env.DB, c.var.actor.memberId);
+  return c.body(null, 204);
+});
 
 webApi.get("/me/tokens", async (c) => c.json({ tokens: await listTokens(c.env.DB, c.var.actor.memberId) }));
 
@@ -98,17 +109,6 @@ webApi.put("/me/devices", async (c) => {
   return c.json(await saveDevice(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw)));
 });
 
-webApi.post("/me/devices/test", async (c) => {
-  const signingKey = readSigningKey(c.env);
-  if (!signingKey) return c.json({ error: NOT_SET_UP }, 409);
-  const device = await findDevice(c.env.DB, c.var.actor.memberId, parseEndpoint(await readJson(c.req.raw)));
-  if (!device) return c.json({ error: "Notifications are off on this device" }, 404);
-  const navigate = new URL("/for-you", c.env.SHED_URL).href;
-  const result = await push(device, { ...TEST_NOTIFICATION, navigate }, signingKey, c.env.SHED_URL);
-  if (result === "gone") await forgetGone(c.env.DB, [device.endpoint]);
-  return c.json({ result });
-});
-
 webApi.post("/me/devices/remove", async (c) => {
   await removeDevice(c.env.DB, c.var.actor.memberId, parseEndpoint(await readJson(c.req.raw)));
   return c.body(null, 204);
@@ -126,6 +126,13 @@ webApi.get("/live", (c) =>
 );
 
 webApi.get("/people", async (c) => c.json({ people: await listPeople(c.env.DB) }));
+
+// Browsers may keep these, or every page would load them all again. A new picture has a new address.
+webApi.get("/pictures/:id", async (c) => {
+  const jpeg = await readPicture(c.env.DB, c.req.param("id"));
+  if (!jpeg) return c.json({ error: "There is no such picture" }, 404);
+  return c.body(jpeg, 200, { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=31536000, immutable" });
+});
 
 webApi.get("/members", async (c) => c.json({ members: (await listMembers(c.env.DB)).map(({ name }) => name) }));
 

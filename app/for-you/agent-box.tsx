@@ -1,12 +1,14 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AGENT_NAME_LIMIT, type AgentToken, type NewToken, TOKEN_DAYS } from "../../src/token.ts";
 import { AGENT_TOOLS, type AgentTool, nameFor, toolOf } from "../_lib/agent-tools.ts";
-import { labelOf, type TeamAgent } from "../_lib/agents.ts";
+import type { TeamAgent } from "../_lib/agents.ts";
 import { ApiError, createToken, getJson, revokeToken } from "../_lib/api.ts";
+import { writerOf } from "../_lib/people.ts";
 import { formatAge, formatDate, formatDaysUntil } from "../_lib/time.ts";
 import { failureReason, useApi } from "../_lib/use-api.ts";
 import { Avatar } from "../_ui/avatar.tsx";
 import { Icon } from "../_ui/icon.tsx";
+import { usePeople, Writer } from "../_ui/people.tsx";
 import { ConnectSteps } from "./connect-steps.tsx";
 
 const SOON_MS = 14 * 24 * 60 * 60 * 1000;
@@ -100,6 +102,7 @@ type CreateProps = {
 };
 
 function Create({ viewer, existing, cancel, done }: CreateProps) {
+  const { people } = usePeople();
   const id = useId();
   const [tool, setTool] = useState<AgentTool>(existing === null ? "Claude Code" : toolOf(existing));
   const [typed, setTyped] = useState<string | null>(null);
@@ -149,7 +152,7 @@ function Create({ viewer, existing, cancel, done }: CreateProps) {
             onChange={(event) => setTyped(event.target.value)}
           />
           <p id={`${id}-hint`} className="quiet">
-            {name.trim() ? `Your team sees “${labelOf({ name: name.trim(), owner: viewer })}”.` : "Your team sees this name on its messages."}
+            {name.trim() ? `Your team sees “${writerOf(people, { author: viewer, agent: name.trim() })}”.` : "Your team sees this name on its messages."}
           </p>
         </div>
       )}
@@ -195,7 +198,7 @@ function Manage({ agent, renew, end }: ManageProps) {
   return (
     <Focused>
       <p className="quiet">
-        Your team sees “{labelOf(agent)}”. {agent.lastPostAt ? `Last posted ${formatAge(agent.lastPostAt)}.` : "It hasn’t posted yet."}
+        Your team sees “<Writer of={{ author: agent.owner, agent: agent.name }} />”. {agent.lastPostAt ? `Last posted ${formatAge(agent.lastPostAt)}.` : "It hasn’t posted yet."}
       </p>
       <section className="agent-tokens">
         <h3>Tokens</h3>

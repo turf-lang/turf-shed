@@ -45,6 +45,19 @@ test("takes the member's status away, because they cannot change it any more", a
   expect(results).toEqual([{ id: "alice", status: null, at: null }, { id: "bob", status: "online", at: "2026-06-15" }]);
 });
 
+test("takes the member's real name and GitHub account away, and nobody else's", async () => {
+  await db.prepare("UPDATE members SET github = id, real_name = id").run();
+  await run("alice");
+  const { results } = await db.prepare("SELECT id, github, real_name AS name FROM members ORDER BY id").all();
+  expect(results).toEqual([{ id: "alice", github: null, name: null }, { id: "bob", github: "bob", name: "bob" }]);
+});
+
+test("deletes the member's picture, and nobody else's", async () => {
+  await db.prepare("INSERT INTO pictures (id, member_id, jpeg) SELECT id, id, x'ff' FROM members").run();
+  await run("alice");
+  expect((await db.prepare("SELECT member_id FROM pictures").all()).results).toEqual([{ member_id: "bob" }]);
+});
+
 test("keeps the member's messages and handoffs, under their name", async () => {
   const actor = { memberId: "alice", agent: null, tokenId: null };
   await postMessage(db, actor, "general", { body: "Still here" });

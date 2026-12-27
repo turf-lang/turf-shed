@@ -87,14 +87,6 @@ export async function readDeviceState(db: D1Database, memberId: string, endpoint
   return { isOn, others: results.length - Number(isOn) };
 }
 
-/** Returns null unless the member turned notifications on there. */
-export async function findDevice(db: D1Database, memberId: string, endpoint: string): Promise<Device | null> {
-  return db
-    .prepare("SELECT endpoint, p256dh, auth FROM devices WHERE endpoint = ?1 AND member_id = ?2")
-    .bind(endpoint, memberId)
-    .first<Device>();
-}
-
 export async function removeDevice(db: D1Database, memberId: string, endpoint: string): Promise<void> {
   await db.prepare("DELETE FROM devices WHERE endpoint = ?1 AND member_id = ?2").bind(endpoint, memberId).run();
 }

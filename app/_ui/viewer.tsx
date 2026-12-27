@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { SettingsSection } from "./settings.tsx";
 
 /** What the pages need from the frame around them, so that they do not ask for it again. */
 export type Viewer = {
@@ -11,7 +12,7 @@ export type Viewer = {
   channels: string[];
   /** Updates the sidebar at once, after a change to what it counts. */
   refresh: () => void;
-  openSettings: () => void;
+  openSettings: (section: SettingsSection) => void;
 };
 
 export const ViewerContext = createContext<Viewer>({

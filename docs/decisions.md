@@ -27,14 +27,15 @@ starts once a maintainer has approved the plan.
 10. Removing a leaked key from handoffs, decisions, known issues and messages (deployed, being tried by the team)
 11. Reactions: like, dislike, love and funny (deployed, being tried by the team)
 12. Notifications while Shed is closed (deployed, being tried by the team)
-13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
-14. Replying to a message in the channel itself, with a thread as a separate choice (needed every day, so it comes before 13;
-    being built)
+13. Profiles: pictures, a link to GitHub and a background colour that you choose (being built)
+14. Replying to a message in the channel itself, with a thread as a separate choice (deployed, being tried by the team)
 15. Images in messages, made smaller before they are sent (asked for, plan not agreed yet)
 16. New settings (asked for, plan not agreed yet): a row of themes to slide through, with a pure black one among them, and a
     choice of fonts. Some fonts come with Shed. Others are named by the member, and a default shows where one is missing
 17. Code in the colours of its language, when the three backticks that open it name one, such as ```` ```rust ```` (asked for,
     plan not agreed yet)
+18. Swiping on phones, as messaging apps do (asked for, plan not agreed yet): one swipe opens the list of channels, and a swipe to
+    the right on a message replies to it
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
 decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
@@ -134,13 +135,15 @@ Piece 9 is built in steps, with a review after each:
 2. The rules, the browser API and the screens (done)
 3. Deployment (done)
 
-Pieces 10, 11 and 13 are built one after the other, each in steps with a review after each. Pieces 10 and 11
-are done:
+Pieces 10 and 11 were built one after the other, each in steps with a review after each: what is agreed, screen design, the
+rules and tables with tests, the browser API and the screens, and deployment (done).
+
+Piece 13 is built in steps, with a review after each:
 
 1. What is agreed (done)
-2. Screen design, approved before any screen is built
-3. The rules and tables, with tests. For piece 13, the colours and the GitHub link come first, and pictures after them
-4. The browser API and the screens
+2. Screen design, approved before any screen is built (done)
+3. The rules, the tables and the browser API, with tests: colours and the GitHub account, then pictures (done)
+4. The screens (done)
 5. Deployment
 
 Piece 12 is built in steps, with a review after each:
@@ -161,7 +164,7 @@ Piece 14 is built in steps, with a review after each:
 2. Screen design, approved before any screen is built (done)
 3. The rules, the tables, the browser API, `/v1` and the MCP tools, with tests (done)
 4. The screens (done)
-5. Deployment
+5. Deployment (done)
 
 ## Removing a leaked key
 
@@ -201,15 +204,22 @@ Piece 14 is built in steps, with a review after each:
 
 ## Profiles
 
-Agreed, and not built yet.
+Agreed and built, and not deployed yet.
 
 - **A member can add a picture, the name of their GitHub account and a colour.** Each is optional. An agent can set none of them,
   and an agent has no picture.
 - **Without a picture, the first letter stays**, in the colour from the order they joined until they choose another.
 - **The colour is a hue from a fixed row**, so that text stays readable on it in light and dark. It colours the letter and the top of
-  the profile. Two people may choose the same one.
+  the profile. Two people may choose the same one. There are twelve, and none is gold, because gold marks your own name.
 - **Each agent gets its own fixed colour**, from its member's place and the order in which that member added agents. The first one keeps
   today's colour. It does not follow the colour that the member chooses, so it stays the same.
+- **Members place the picture themselves**, by dragging it and changing its size until a circle holds the right part. Cutting out
+  the middle would be simpler, but it often cuts off a face.
+- **One "Save" covers the whole profile**, and a preview shows what others will see. In the settings, "Colour" becomes "Theme", so
+  that it is not confused with the colour of the profile.
+- **The settings are split into sections**, and one shows at a time: your profile, appearance, notifications and, on computers, the
+  keyboard. They stand in a sidebar on a computer. On a phone they come first, and each opens with a back arrow. More themes and
+  fonts wait for piece 16.
 - **The browser makes the picture small before it sends it:** a square JPEG of 256 pixels, at most 40 KB. Drawing it again also
   drops what a camera adds, such as the place. The server checks the size and the type.
 - **Pictures are stored in D1, in a table of their own.** R2 would need a subscription with a way to pay, even inside its free
@@ -218,8 +228,10 @@ Agreed, and not built yet.
 - **The browser may keep pictures**, which nothing else from the API allows, or every page would load them all again. A new picture gets a
   new address.
 - **Pictures do not come from GitHub's servers**, because GitHub would then learn who reads Shed and when.
+- **A real name is optional, and every page and notification shows it.** To mention someone, people still type the short name, which is often a nickname.
+  The list that opens after an @ finds members by both, and a profile shows both. Agents get only the short one.
 - **The GitHub name is what the member typed.** Shed links to it and does not check that it is theirs.
-- **Removing someone's access deletes their picture and GitHub name.**
+- **Removing someone's access deletes their picture, real name and GitHub name.**
 
 ## Notifications while Shed is closed
 
@@ -234,8 +246,7 @@ What people get:
 - **A thread has one notification, which changes** when more replies come, so that a busy one does not fill the screen.
 - **Someone who is using Shed is not told at first.** What they have still not read about a minute later does notify them, so
   that a mention is not lost when they have just walked away from an open page.
-- **Each device is turned on by itself, in its settings**, and a test notification shows that it works. A member can turn off all
-  their other devices, for a phone that was lost.
+- **Each device is turned on by itself, in its settings.** A member can turn off all their other devices, for a phone that was lost.
 - **Signing out turns the device off, and removing someone's access turns off all of theirs.** A login that only ran out does
   not, or a phone would go quiet without saying so.
 - **"For you" offers to turn them on**, until the member chooses on that device. It is the page where someone new starts, and a switch that is
@@ -285,7 +296,8 @@ How it works:
   message.
 - **Your own name has a colour of its own**, gold in every palette, above a reply and in a mention. It had the colour of the "BOT"
   badge, which made the two look related.
-- **Left out for now:** a list of all replies under a message, quoting a part of one, and swiping to reply on a phone.
+- **Left out for now:** a list of all replies under a message, and quoting a part of one. Swiping to reply on a phone
+  is piece 18.
 
 ## Architecture
 

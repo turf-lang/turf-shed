@@ -1,6 +1,6 @@
-import { asObject, assertValid, findTextProblems, InputError, isText } from "./input.ts";
+import { asObject, assertValid, findTextProblems, InputError, isBlank, isText } from "./input.ts";
 import { LISTENING_MS } from "./calls.ts";
-import { ABOUT_LIMIT, type AgentProfile, type ChosenStatus, type Person, STATUSES } from "./person.ts";
+import { ABOUT_LIMIT, type AgentProfile, type ChosenStatus, HUES, type Person, type Profile, REAL_NAME_LIMIT, STATUSES, tidyGithub } from "./person.ts";
 
 export type Member = { id: string; name: string };
 
@@ -30,7 +30,10 @@ export async function findMemberByEmail(db: D1Database, email: string): Promise<
 /** Every member's profile, in the order they joined, so that a member keeps their place when others join. */
 export async function listPeople(db: D1Database, now = new Date()): Promise<Person[]> {
   const [members, agents] = await db.batch([
-    db.prepare("SELECT id, name, about, created_at AS joinedAt, status, status_at AS statusAt FROM members ORDER BY created_at, id"),
+    db.prepare(
+      `SELECT m.id, m.name, m.real_name AS realName, m.about, m.hue, m.github, p.id AS picture, m.created_at AS joinedAt, m.status, m.status_at AS statusAt
+      FROM members m LEFT JOIN pictures p ON p.member_id = m.id ORDER BY m.created_at, m.id`,
+    ),
     db
       .prepare(
         `SELECT t.member_id AS memberId, t.agent AS name,
@@ -39,7 +42,7 @@ export async function listPeople(db: D1Database, now = new Date()): Promise<Pers
           EXISTS (
             SELECT 1 FROM agent_listeners l WHERE l.member_id = t.member_id AND l.agent = t.agent AND l.heard_at > ?2
           ) AS isListening
-        FROM tokens t GROUP BY t.member_id, t.agent ORDER BY t.agent`,
+        FROM tokens t GROUP BY t.member_id, t.agent ORDER BY MIN(t.created_at), t.agent`,
       )
       .bind(now.toISOString(), new Date(now.getTime() - LISTENING_MS).toISOString()),
   ]);
@@ -59,14 +62,57 @@ export async function listPeople(db: D1Database, now = new Date()): Promise<Pers
   }));
 }
 
-/** Returns the text as it was saved, in one line. */
-export async function setAbout(db: D1Database, memberId: string, input: unknown): Promise<string> {
-  const { about } = asObject(input);
-  if (!isText(about)) throw new InputError(["about must be text"]);
-  const line = about.replace(/\s+/g, " ").trim();
-  assertValid(findTextProblems("about", line, ABOUT_LIMIT));
-  await db.prepare("UPDATE members SET about = ?2 WHERE id = ?1").bind(memberId, line).run();
-  return line;
+/** Changes the fields that are sent, and returns the whole profile as it was saved. */
+export async function setProfile(db: D1Database, memberId: string, input: unknown): Promise<Profile> {
+  const fields = asObject(input);
+  const names = Object.keys(fields);
+  const known = names.length > 0 && names.every((name) => ["realName", "about", "hue", "github"].includes(name));
+  if (!known) throw new InputError(["send realName, about, hue or github, and nothing else"]);
+
+  const realName = fields.realName === null ? "" : readLine(fields.realName);
+  const about = readLine(fields.about);
+  const { hue } = fields;
+  const github = readGithub(fields.github);
+  assertValid([
+    ...(realName === null ? ["realName must be text or null"] : findTextProblems("realName", realName ?? "", REAL_NAME_LIMIT)),
+    ...(about === null ? ["about must be text"] : findTextProblems("about", about ?? "", ABOUT_LIMIT)),
+    ...(hue === undefined || hue === null || HUES.some((one) => one === hue) ? [] : [`hue must be ${HUES.join(", ")} or null`]),
+    ...(github === false ? ["github must be the name of a GitHub account, or null"] : []),
+  ]);
+
+  const saved = await db
+    .prepare(
+      `UPDATE members SET about = COALESCE(?2, about), hue = iif(?3, ?4, hue), github = iif(?5, ?6, github),
+        real_name = iif(?7, ?8, real_name)
+      WHERE id = ?1 RETURNING real_name AS realName, about, hue, github`,
+    )
+    .bind(
+      memberId,
+      about ?? null,
+      Number(hue !== undefined),
+      hue ?? null,
+      Number(github !== undefined),
+      github ?? null,
+      Number(realName !== undefined),
+      !realName || isBlank(realName) ? null : realName,
+    )
+    .first<Profile>();
+  return saved!;
+}
+
+/** One line, undefined when it was not sent, or null when it is not text. */
+function readLine(text: unknown): string | null | undefined {
+  if (text === undefined) return undefined;
+  return isText(text) ? text.replace(/\s+/g, " ").trim() : null;
+}
+
+/** Empty text takes the name away. False when it cannot be one. */
+function readGithub(github: unknown): string | null | undefined | false {
+  if (github === undefined || github === null) return github;
+  if (!isText(github)) return false;
+  const name = tidyGithub(github);
+  if (name === "") return null;
+  return /^[a-z\d][a-z\d_-]{0,38}$/i.test(name) && name;
 }
 
 /** Null takes the status away. */

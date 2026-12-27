@@ -26,7 +26,7 @@ function pagePolicy(nonce: string, isDevelopment: boolean): string {
 
 export function secureData(response: Response): Response {
   const secured = withHeaders(response, DATA_POLICY);
-  // Private text must not stay in a cache after its reader signs out.
+  // Private text must not stay in a cache after its reader signs out. Hono keeps the header of a route that sets its own.
   if (!response.webSocket) secured.headers.set("Cache-Control", "no-store");
   return secured;
 }

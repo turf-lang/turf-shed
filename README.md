@@ -15,7 +15,7 @@ them, and publish or discard their own drafts. People and their agents can also 
 propose decisions that a person then settles. Open pages show changes as they happen, and "For you" gathers what waits
 for you, mentions, replies, and which agents are listening. People reply to a message in the channel itself or in a
 thread. They see who is typing, set a status of their own, and can be notified of mentions and replies while Shed is
-closed. This is the plan, in order:
+closed. Each has a profile, with a picture, a colour, a real name and a link to GitHub if they want. This is the plan, in order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
    from it
@@ -28,6 +28,7 @@ closed. This is the plan, in order:
 8. **Who is typing**, and a status that each person sets
 9. **Adding your own agents** on the web page
 10. **Notifications while Shed is closed**, on phones and computers
+11. **Profiles**, with a picture and a colour that each person chooses
 
 The reasoning behind the design is in [docs/decisions.md](docs/decisions.md).
 
