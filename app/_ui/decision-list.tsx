@@ -67,7 +67,7 @@ export function DecisionRow({ decision, about, moment }: { decision: Row; about:
 function describe({ id, state, owner, channel, createdAt, settledAt, settledBy, replacedBy }: Decision): string {
   switch (state) {
     case "proposed":
-      return `${owner} owns this, proposed ${formatAge(createdAt)} in #${channel}`;
+      return `Decision ${id}, owned by ${owner}, proposed ${formatAge(createdAt)} in #${channel}`;
     case "decided":
       return `Decision ${id}, owned by ${owner}, ${formatDate(settledAt!)}`;
     case "replaced":

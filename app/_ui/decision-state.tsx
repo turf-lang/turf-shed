@@ -1,4 +1,4 @@
-import type { DecisionState as State } from "../../src/decision.ts";
+import type { DecisionState as State, ThreadDecision } from "../../src/decision.ts";
 import { Icon, type IconName } from "./icon.tsx";
 
 const LOOKS: Record<State, { label: string; icon: IconName }> = {
@@ -8,12 +8,16 @@ const LOOKS: Record<State, { label: string; icon: IconName }> = {
   dropped: { label: "Dropped", icon: "state-dropped" },
 };
 
-export function DecisionState({ state }: { state: State }) {
-  const { label, icon } = LOOKS[state];
+export function DecisionState({ state, label = LOOKS[state].label }: { state: State; label?: string }) {
   return (
     <span className="decision-state" data-state={state}>
-      <Icon name={icon} />
+      <Icon name={LOOKS[state].icon} />
       {label}
     </span>
   );
+}
+
+/** For a thread or a channel, where nothing around it says that this is a decision. */
+export function ThreadDecisionState({ decision: { id, state } }: { decision: ThreadDecision }) {
+  return <DecisionState state={state} label={`Decision ${id}, ${state}`} />;
 }

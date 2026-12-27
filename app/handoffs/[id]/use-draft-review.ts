@@ -4,6 +4,7 @@ import { ApiError, discard, publish } from "../../_lib/api.ts";
 import { branchHistory } from "../../_lib/history.ts";
 import { type LoadedHandoff, loadHandoff } from "../../_lib/load-handoff.ts";
 import { listenFor } from "../../_lib/live.ts";
+import { useViewer } from "../../_ui/viewer.tsx";
 
 const PAUSE_AFTER_CHANGE_MS = 1500;
 
@@ -13,6 +14,7 @@ export type Phase = "reading" | "publishing" | "discarding" | "published" | "gon
 export function useDraftReview(loaded: LoadedHandoff) {
   const { id } = loaded.handoff;
   const router = useRouter();
+  const { refresh } = useViewer();
   const [shown, setShown] = useState(loaded);
   const [seen, setSeen] = useState(loaded);
   const [waiting, setWaiting] = useState<LoadedHandoff | null>(null);
@@ -70,6 +72,7 @@ export function useDraftReview(loaded: LoadedHandoff) {
     setProblem(null);
     try {
       await change();
+      refresh();
       onDone();
     } catch (error) {
       await explain(error);

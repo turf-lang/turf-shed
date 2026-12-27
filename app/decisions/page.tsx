@@ -52,7 +52,7 @@ function Content({ decisions, viewer }: { decisions: Decision[]; viewer: string 
         <section className="stack">
           {proposals.length > 0 ? <h2>What we decided</h2> : <h1>What we decided</h1>}
           {decided.length === 0 && <p className="quiet">Nothing has been decided yet.</p>}
-          <Months decisions={decided} />
+          <Months decisions={decided} Heading={proposals.length > 0 ? "h3" : "h2"} />
           {decisions.length === DECISION_LIST_LIMIT && (
             <p className="quiet">Showing the {DECISION_LIST_LIMIT} most recent.</p>
           )}
@@ -70,7 +70,7 @@ function OwnProposal({ proposal }: { proposal: Decision }) {
       <div className="draft-text">
         <p className="draft-next">{outcome}</p>
         <p>
-          You own this. Proposed by {writerOf(proposal)}, {formatAge(createdAt)}, in #{channel}
+          You own this. Decision {id}, proposed by {writerOf(proposal)}, {formatAge(createdAt)}, in #{channel}
         </p>
       </div>
       <Link className="button" href={`/decisions/${id}`}>
@@ -80,10 +80,10 @@ function OwnProposal({ proposal }: { proposal: Decision }) {
   );
 }
 
-function Months({ decisions }: { decisions: Decision[] }) {
+function Months({ decisions, Heading }: { decisions: Decision[]; Heading: "h2" | "h3" }) {
   return groupByMonth(decisions).map(({ month, decisions }) => (
     <div className="sheet" key={month}>
-      <h3 className="sheet-title">{month}</h3>
+      <Heading className="sheet-title">{month}</Heading>
       <DecisionList decisions={decisions} />
     </div>
   ));
@@ -117,7 +117,7 @@ function LoadedPast() {
       {past.status === "ready" && past.data.length === 0 && (
         <p className="quiet">Nothing has been replaced or dropped.</p>
       )}
-      {past.status === "ready" && <Months decisions={past.data} />}
+      {past.status === "ready" && <Months decisions={past.data} Heading="h3" />}
     </section>
   );
 }

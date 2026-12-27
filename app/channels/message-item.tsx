@@ -10,7 +10,7 @@ import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
 import { Avatar } from "../_ui/avatar.tsx";
 import { Author, Profile } from "../_ui/people.tsx";
 import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
-import { DecisionState } from "../_ui/decision-state.tsx";
+import { ThreadDecisionState } from "../_ui/decision-state.tsx";
 import { Icon } from "../_ui/icon.tsx";
 import { ThreadKnownIssueState } from "../_ui/known-issue-state.tsx";
 import Link from "../_ui/link.tsx";
@@ -229,11 +229,11 @@ function HandoffCard({ handoff }: { handoff: MessageHandoff }) {
   );
 }
 
-function DecisionCard({ decision: { id, outcome, state } }: { decision: ThreadDecision }) {
+function DecisionCard({ decision }: { decision: ThreadDecision }) {
   return (
-    <Link className="handoff-card" data-menu-area href={`/decisions/${id}`}>
-      <DecisionState state={state} />
-      <span className="handoff-next">{outcome}</span>
+    <Link className="handoff-card" data-menu-area href={`/decisions/${decision.id}`}>
+      <ThreadDecisionState decision={decision} />
+      <span className="handoff-next">{decision.outcome}</span>
       <span className="handoff-read">Read the decision</span>
     </Link>
   );

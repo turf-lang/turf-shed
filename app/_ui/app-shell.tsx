@@ -4,6 +4,7 @@ import { useParams, usePathname, useRouter } from "next/navigation";
 import { type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { getJson } from "../_lib/api.ts";
 import { live } from "../_lib/live.ts";
+import { useDraftCount } from "../_lib/use-draft-count.ts";
 import { useApi } from "../_lib/use-api.ts";
 import { useMentionAlerts } from "../_lib/use-mention-alerts.ts";
 import { readPreferences, savePreferences, usePreferences } from "../_lib/use-preferences.ts";
@@ -50,7 +51,8 @@ function Shell({ children }: { children: ReactNode }) {
 
   const me = useApi(loadMe);
   const chat = useChat(channel);
-  const { channels, conversation, problem, refresh } = chat;
+  const { channels, conversation, problem, refresh: refreshChat } = chat;
+  const { count: toReview, reload: reloadDrafts } = useDraftCount();
   const viewer = me.status === "ready" ? me.data.name : null;
   const section = SECTIONS.find((name) => pathname.startsWith(`/${name}`)) ?? null;
   const channelNames = channels?.map(({ name }) => name).join(" ") ?? "";
@@ -60,9 +62,12 @@ function Shell({ children }: { children: ReactNode }) {
       name: viewer,
       isLoading: me.status === "loading",
       channels: channelNames.split(" ").filter(Boolean),
-      refresh,
+      refresh() {
+        refreshChat();
+        reloadDrafts();
+      },
     }),
-    [viewer, me.status, channelNames, refresh],
+    [viewer, me.status, channelNames, refreshChat, reloadDrafts],
   );
 
   const channelsProblem = problem !== "not-found" && !channels ? problem : null;
@@ -190,6 +195,7 @@ function Shell({ children }: { children: ReactNode }) {
         </button>
         <Sidebar
           channels={channels}
+          toReview={toReview}
           toDecide={chat.toDecide}
           open={channel}
           viewer={viewer}

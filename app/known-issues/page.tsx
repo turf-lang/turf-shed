@@ -25,7 +25,7 @@ function Content({ open }: { open: KnownIssue[] }) {
       ) : (
         <section className="stack">
           <h1>Open now</h1>
-          <Repos knownIssues={open} />
+          <Repos knownIssues={open} Heading="h2" />
         </section>
       )}
       <ClosedIssues />
@@ -33,12 +33,12 @@ function Content({ open }: { open: KnownIssue[] }) {
   );
 }
 
-function Repos({ knownIssues }: { knownIssues: KnownIssue[] }) {
+function Repos({ knownIssues, Heading }: { knownIssues: KnownIssue[]; Heading: "h2" | "h3" }) {
   return (
     <>
       {groupByRepo(knownIssues).map(({ repo, items }) => (
         <div className="sheet" key={repo}>
-          <h3 className="sheet-title">{repo}</h3>
+          <Heading className="sheet-title">{repo}</Heading>
           <KnownIssueList knownIssues={items} />
         </div>
       ))}
@@ -75,7 +75,7 @@ function LoadedClosed() {
         </p>
       )}
       {closed.status === "ready" && closed.data.length === 0 && <p className="quiet">Nothing has been closed yet.</p>}
-      {closed.status === "ready" && <Repos knownIssues={closed.data} />}
+      {closed.status === "ready" && <Repos knownIssues={closed.data} Heading="h3" />}
     </section>
   );
 }
