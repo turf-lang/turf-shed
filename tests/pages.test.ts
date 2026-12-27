@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { arrange, arrangeThread, lastEditable, mergeMessages, pollDelay, selectMessages, threadPrompt } from "../app/_lib/chat.ts";
+import { arrange, arrangeThread, lastEditable, mergeMessages, newsDelay, pollDelay, selectMessages, threadPrompt } from "../app/_lib/chat.ts";
 import { groupByMonth } from "../app/_lib/decisions.ts";
 import { closestMatch, excerpt } from "../app/_lib/excerpt.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
@@ -314,9 +314,14 @@ test("code in notes is not read as Markdown", () => {
 });
 
 test("a page asks less often when nobody uses it, and least when it is hidden", () => {
-  expect([pollDelay(true, 0), pollDelay(true, 119_000)]).toEqual([5_000, 5_000]);
-  expect(pollDelay(true, 120_000)).toBe(30_000);
-  expect(pollDelay(false, 0)).toBe(60_000);
+  expect([pollDelay(true, 0, false), pollDelay(true, 119_000, false)]).toEqual([5_000, 5_000]);
+  expect(pollDelay(true, 120_000, false)).toBe(30_000);
+  expect(pollDelay(false, 0, false)).toBe(60_000);
+});
+
+test("a connected page rarely asks on its own, and gathers news while it is hidden", () => {
+  expect([pollDelay(true, 0, true), pollDelay(false, 0, true)]).toEqual([300_000, 300_000]);
+  expect([newsDelay(true), newsDelay(false)]).toEqual([0, 15_000]);
 });
 
 test("everyone has their own colour, and keeps it when others join", () => {

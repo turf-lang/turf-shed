@@ -34,10 +34,12 @@ maintainer has approved that exact command.
 - `app/_ui/icon.tsx`: every icon. To add one, copy its shape from Phosphor Icons.
 - `app/_ui/link.tsx`: the link every page uses, which loads nothing before it is chosen.
 - `app/_ui/viewer.tsx`: who is signed in and the channel names, so that pages do not ask for them again.
+- `app/_lib/live.ts`: the connection the whole page shares. `app/_lib/live-connection.ts`: how it is kept open.
 - `app/_lib/use-search.ts`: how every search waits for a pause in the typing and avoids asking twice.
 - `app/_ui/finder.tsx`: the box that Ctrl+K and Ctrl+F open, with its keys and results.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
-- `app/channels/`: chat. `use-chat.ts` loads and polls the channel list and the messages.
+- `app/channels/`: chat. `use-chat.ts` loads the channel list and the messages, and asks again when a signal
+  arrives or time has passed.
 - `app/handoffs/`: the handoff list, and a handoff's page or review.
 - `app/decisions/`: the decision list, a decision's page, and the form that proposes or edits one.
 - `app/known-issues/`: the known issue list, a known issue's page, and the form that adds or edits one.
@@ -57,6 +59,7 @@ maintainer has approved that exact command.
 - `src/known-issue.ts`, `src/known-issues.ts`, `src/known-issue-input.ts`: the same three parts for known issues.
 - `src/live.ts`: the connection every open page keeps, and telling those pages that something changed. A route that changes
   what others can see uses `announces`.
+- `src/signal.ts`: the shape of a signal, shared with the pages.
 - `src/search.ts`: what can be searched for. The queries are in `src/messages.ts` and `src/handoffs.ts`.
 - `src/mentions.ts`: finding `@Name` in a message, shared with the pages.
 - `src/handoff-input.ts`: what a valid handoff looks like. `src/input.ts`: the checks it shares with messages.

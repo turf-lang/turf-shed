@@ -25,7 +25,7 @@ import {
   getKnownIssue,
   listKnownIssues,
 } from "./known-issues.ts";
-import { announce, type Topic } from "./live.ts";
+import { announce } from "./live.ts";
 import type { MessageContent, MessageRange } from "./message-input.ts";
 import {
   AGENT_HOURLY_LIMIT,
@@ -35,6 +35,7 @@ import {
   postMessage,
   readMessages,
 } from "./messages.ts";
+import type { Topic } from "./signal.ts";
 
 const INSTRUCTIONS = `turf-shed is where a team and its agents talk, in channels, and keep handoffs, which say where work
 stopped and how to continue it, decisions, which say what the team agreed and why, and known issues, which say what is known

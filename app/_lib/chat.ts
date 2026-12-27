@@ -7,6 +7,10 @@ const QUIET_POLL_MS = 30_000;
 /** Only the tab title's unread count and mention alerts need a hidden page to keep asking. */
 const HIDDEN_POLL_MS = 60_000;
 const QUIET_AFTER_MS = 2 * 60 * 1000;
+/** A signal can get lost, so a connected page still asks now and then. */
+const CONNECTED_POLL_MS = 5 * 60 * 1000;
+/** Lets a hidden page answer several signals with one request. */
+const HIDDEN_NEWS_MS = 15_000;
 
 /** Whether nobody has touched the page or written in its channel for a while. */
 export function isQuiet(sinceActiveMs: number): boolean {
@@ -14,9 +18,15 @@ export function isQuiet(sinceActiveMs: number): boolean {
 }
 
 /** How long to wait before asking for changes again. Every request counts towards the free plan, even a cached one. */
-export function pollDelay(isVisible: boolean, sinceActiveMs: number): number {
+export function pollDelay(isVisible: boolean, sinceActiveMs: number, isConnected: boolean): number {
+  if (isConnected) return CONNECTED_POLL_MS;
   if (!isVisible) return HIDDEN_POLL_MS;
   return isQuiet(sinceActiveMs) ? QUIET_POLL_MS : POLL_MS;
+}
+
+/** How long to wait before asking for what a signal announced. */
+export function newsDelay(isVisible: boolean): number {
+  return isVisible ? 0 : HIDDEN_NEWS_MS;
 }
 
 export type Messages = ReadonlyMap<number, Message>;

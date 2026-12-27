@@ -1,18 +1,13 @@
 import { DurableObject, waitUntil } from "cloudflare:workers";
 import { createMiddleware } from "hono/factory";
-
-/** The kind of thing that changed. Every change can also show in chat. */
-export type Topic = "messages" | "decisions" | "known-issues" | "handoffs";
-
-/** What an open page receives. It says nothing of what was written, because a connection can outlive a login. */
-export type Signal = { changed: Topic };
+import { PING, PONG, type Signal, type Topic } from "./signal.ts";
 
 /** Holds the connection of every open page. */
 export class LiveUpdates extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     // Answered without waking the object, so a page can keep its connection from timing out at no cost.
-    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
   }
 
   override fetch(): Response {
@@ -20,6 +15,11 @@ export class LiveUpdates extends DurableObject<Env> {
     // Unlike connection.accept(), this lets the object sleep while pages stay connected.
     this.ctx.acceptWebSocket(connection);
     return new Response(null, { status: 101, webSocket: page });
+  }
+
+  /** Without an answer, the browser waits 10 seconds before it gives up on the connection. */
+  override webSocketClose(connection: WebSocket): void {
+    connection.close();
   }
 
   announce(topic: Topic): void {

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Channel, type Message, MESSAGE_PAGE } from "../../src/message.ts";
+import type { Topic } from "../../src/signal.ts";
 import { deleteMessage, editMessage, getJson, markRead, postMessage, setPinned } from "../_lib/api.ts";
-import { isQuiet, type Messages, mergeMessages, newestId, pollDelay } from "../_lib/chat.ts";
+import { isQuiet, type Messages, mergeMessages, newestId, newsDelay, pollDelay } from "../_lib/chat.ts";
 import { rememberChannel } from "../_lib/last-channel.ts";
+import { live } from "../_lib/live.ts";
 import { type FailureReason, failureReason } from "../_lib/use-api.ts";
 
 const ACTIVITY = ["pointerdown", "pointermove", "keydown", "wheel"] as const;
@@ -48,10 +50,12 @@ export function useChat(channel: string | null) {
     // A channel that was open before only needs what changed since.
     const kept = channel === null ? undefined : latestConversations.current.get(channel);
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let dueAt = Infinity;
     let cursor: number | null = kept?.cursor ?? null;
     let isReopening = kept !== undefined;
     let activeAt = Date.now();
     let isRunning = false;
+    let hasMissedNews = false;
     let isRead = false;
     setProblem(null);
 
@@ -115,17 +119,33 @@ export function useChat(channel: string | null) {
       const latest = cursor === null ? await open(channel) : await update(channel);
       isReopening = false;
       rememberChannel(channel);
-      const isVisible = document.visibilityState === "visible";
-      setChannels(isVisible ? latest.map((c) => (c.name === channel ? { ...c, unread: false, mentionId: 0 } : c)) : latest);
-      if (!isVisible) return;
+      const isSeen = isVisible();
+      setChannels(isSeen ? latest.map((c) => (c.name === channel ? { ...c, unread: false, mentionId: 0 } : c)) : latest);
+      if (!isSeen) return;
       isRead = true;
       if (latest.some((c) => c.name === channel && c.unread)) await markRead(channel, cursor!);
     }
 
-    async function run() {
+    /** Keeps an earlier time that is already set. */
+    function runWithin(delay: number) {
+      if (dueAt <= Date.now() + delay) return;
       clearTimeout(timer);
-      if (isRunning) return;
+      dueAt = Date.now() + delay;
+      timer = setTimeout(run, delay);
+    }
+
+    const isVisible = () => document.visibilityState === "visible";
+    const nextPoll = (isConnected: boolean) => pollDelay(isVisible(), Date.now() - activeAt, isConnected);
+
+    async function run() {
+      if (isRunning) {
+        hasMissedNews = true;
+        return;
+      }
+      clearTimeout(timer);
+      dueAt = Infinity;
       isRunning = true;
+      hasMissedNews = false;
       let reason: FailureReason | null = null;
       try {
         await refresh();
@@ -135,13 +155,18 @@ export function useChat(channel: string | null) {
       isRunning = false;
       if (signal.aborted) return;
       setProblem(reason);
-      if (reason === null || reason === "unavailable") {
-        timer = setTimeout(run, pollDelay(document.visibilityState === "visible", Date.now() - activeAt));
-      }
+      if (reason === "unavailable") runWithin(nextPoll(false));
+      if (reason === null) runWithin(hasMissedNews ? newsDelay(isVisible()) : nextPoll(live.isConnected()));
+    }
+
+    function onLive(change: Topic | "connection") {
+      if (change === "connection" && !live.isConnected()) return runWithin(nextPoll(false));
+      if (isRunning) hasMissedNews = true;
+      else runWithin(newsDelay(isVisible()));
     }
 
     function onVisibilityChange() {
-      if (document.visibilityState === "visible") {
+      if (isVisible()) {
         activeAt = Date.now();
         return void run();
       }
@@ -157,16 +182,18 @@ export function useChat(channel: string | null) {
     function onActivity() {
       const wasQuiet = isQuiet(Date.now() - activeAt);
       activeAt = Date.now();
-      if (wasQuiet) void run();
+      if (wasQuiet && !live.isConnected()) void run();
     }
 
     refreshNow.current = () => void run();
     void run();
+    const stopListening = live.listen(onLive);
     for (const type of ACTIVITY) document.addEventListener(type, onActivity, { capture: true, passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       controller.abort();
       clearTimeout(timer);
+      stopListening();
       forgetNew();
       for (const type of ACTIVITY) document.removeEventListener(type, onActivity, { capture: true });
       document.removeEventListener("visibilitychange", onVisibilityChange);

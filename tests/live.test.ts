@@ -1,4 +1,4 @@
-import { evictDurableObject } from "cloudflare:test";
+import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createDraft } from "../src/handoffs.ts";
@@ -36,6 +36,9 @@ afterEach(() => {
   for (const socket of open) socket.close();
   vi.restoreAllMocks();
 });
+
+const openIn = (state: DurableObjectState) =>
+  state.getWebSockets().filter(({ readyState }) => readyState !== WebSocket.CLOSED).length;
 
 const askToConnect = (headers: Record<string, string>, bindings: Env = asAlice) =>
   app.request(`${ORIGIN}/api/live`, { headers }, bindings);
@@ -205,6 +208,17 @@ test("a page stays connected while the object sleeps, and its ping is answered",
   await send("POST", "/api/channels/general/messages", { body: "Hi" });
   expect(await settle(page)).toEqual([{ changed: "messages" }]);
 });
+
+test("a page that leaves is let go at once", async () => {
+  const { socket } = await connect();
+  const closed = new Promise<CloseEvent>((resolve) => socket.addEventListener("close", resolve));
+  socket.close(1000);
+  expect((await closed).wasClean).toBe(true);
+  await vi.waitFor(async () => {
+    const left = await runInDurableObject(env.LIVE.getByName("team"), (_, state) => openIn(state));
+    expect(left).toBe(0);
+  });
+}, 3_000);
 
 test("a post is saved when announcing it fails", async () => {
   const logged = vi.spyOn(console, "error").mockImplementation(() => {});
