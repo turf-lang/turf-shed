@@ -49,12 +49,22 @@ function run(name: string, pnpmArgs: string[]): void {
 }
 
 export function query(sql: string, remote: boolean): Record<string, unknown>[] {
-  const output = execFileSync(
-    "pnpm",
-    ["exec", "wrangler", "d1", "execute", "turf-shed", ...targetArgs(remote), "--json", "--command", sql],
-    { encoding: "utf8", env: wranglerEnv() },
-  );
-  return JSON.parse(output.slice(output.indexOf("[")))[0].results;
+  const args = ["exec", "wrangler", "d1", "execute", "turf-shed", ...targetArgs(remote), "--json", "--command", sql];
+  try {
+    const output = execFileSync("pnpm", args, { encoding: "utf8", env: wranglerEnv() });
+    return JSON.parse(output.slice(output.indexOf("[")))[0].results;
+  } catch (error) {
+    // The error itself quotes the SQL, which can hold an email address.
+    fail(`The database command failed: ${reasonIn((error as { stdout?: string }).stdout ?? "")}`);
+  }
+}
+
+function reasonIn(output: string): string {
+  try {
+    return JSON.parse(output.slice(output.indexOf("{"))).error.text;
+  } catch {
+    return "Wrangler gave no reason";
+  }
 }
 
 export function targetArgs(remote: boolean): string[] {

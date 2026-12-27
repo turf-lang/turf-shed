@@ -22,9 +22,12 @@ const now = new Date();
 
 if (command === "add-member" && args.length === 1) {
   const [name] = args as [string];
-  query(`
-    INSERT INTO members (id, name, created_at)
-    VALUES (${quote(crypto.randomUUID())}, ${quote(name)}, ${quote(now.toISOString())})`);
+  const added = query(
+    `INSERT INTO members (id, name, created_at)
+    VALUES (${quote(crypto.randomUUID())}, ${quote(name)}, ${quote(now.toISOString())})
+    ON CONFLICT (name) DO NOTHING RETURNING id`,
+  );
+  if (added.length === 0) fail(`There is already a member called ${name}.`);
   console.log(`Added ${name}.`);
 } else if (command === "set-email" && args.length === 2) {
   const [member, email] = args as [string, string];
