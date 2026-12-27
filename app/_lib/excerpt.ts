@@ -27,6 +27,12 @@ export function excerpt(text: string, words: string[]): Excerpt {
   return parts;
 }
 
+/** The titled text that holds the most of the words, or the first one when none holds any. */
+export function closestMatch<T extends readonly [title: string, text: string]>(texts: T[], words: string[]): T {
+  const count = ([, text]: T) => words.filter((word) => text.toLowerCase().includes(word.toLowerCase())).length;
+  return texts.reduce((best, next) => (count(next) > count(best) ? next : best));
+}
+
 function escapeRegex(word: string): string {
   return word.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
 }

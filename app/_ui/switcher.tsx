@@ -5,7 +5,7 @@ import type { Handoff } from "../../src/handoff.ts";
 import type { Channel, Message } from "../../src/message.ts";
 import { SEARCH_LIMIT } from "../../src/search.ts";
 import { getJson } from "../_lib/api.ts";
-import { excerpt } from "../_lib/excerpt.ts";
+import { closestMatch, excerpt } from "../_lib/excerpt.ts";
 import { loadHandoffs } from "../_lib/load-handoff.ts";
 import { plainText } from "../_lib/notes.ts";
 import { findPlaces, listPlaces } from "../_lib/places.ts";
@@ -74,13 +74,14 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
 
   function listFound(found: Found): Option[] {
     const words = query.split(/\s+/);
-    const result = (href: string, icon: Option["icon"], source: string, text: string): Option => ({
+    const result = (href: string, icon: Option["icon"], source: string, text: string, title = ""): Option => ({
       key: href + source + text,
       icon,
       content: (
         <span className="found">
           <span className="quiet">{source}</span>
           <span className="found-text">
+            {title}
             {excerpt(text, words).map(({ text, isMatch }, index) => (isMatch ? <mark key={index}>{text}</mark> : text))}
           </span>
         </span>
@@ -95,8 +96,9 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
       ...found.handoffs.map((handoff) => {
         const { id, repo, branch, author, state, next, inProgress, blockers, gotchas, done } = handoff;
         const kind = { draft: "your draft", current: author, replaced: `${author}, replaced` }[state];
-        const notes = [next, blockers, inProgress, gotchas, done].filter((text) => text.trim()).map(plainText);
-        return { ...result(`/handoffs/${id}`, "handoff", `${repo} on ${branch}, ${kind}`, notes.join(" ")), key: id };
+        const notes = Object.entries({ Next: next, Blocked: blockers, "In progress": inProgress, Gotchas: gotchas, Done: done });
+        const [title, text] = closestMatch(notes.map(([title, text]) => [title, plainText(text)] as const), words);
+        return { ...result(`/handoffs/${id}`, "handoff", `${repo} on ${branch}, ${kind}`, text, `${title}: `), key: id };
       }),
     ];
   }

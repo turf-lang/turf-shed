@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { arrange, arrangeThread, lastEditable, mergeMessages, selectMessages, threadPrompt } from "../app/_lib/chat.ts";
-import { excerpt } from "../app/_lib/excerpt.ts";
+import { closestMatch, excerpt } from "../app/_lib/excerpt.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
 import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.ts";
 import { type NoteBlock, parseNotes, plainText } from "../app/_lib/notes.ts";
@@ -352,6 +352,13 @@ test("only a mention that was not there before is announced", () => {
   const names = (list: Channel[]) => list.map(({ name }) => name);
   expect(names(newMentions([channel("a", 3), channel("b", 0)], [channel("a", 3), channel("b", 5)]))).toEqual(["b"]);
   expect(names(newMentions([channel("a", 3)], [channel("a", 0), channel("new", 9)]))).toEqual(["new"]);
+});
+
+test("a handoff result shows the field that holds the most words", () => {
+  const notes: [string, string][] = [["Next", "Finish spans"], ["Blocked", "Waiting on Bob for the spans"], ["Done", "Bob"]];
+  expect(closestMatch(notes, ["bob", "spans"])[0]).toBe("Blocked");
+  expect(closestMatch(notes, ["spans"])[0]).toBe("Next");
+  expect(closestMatch(notes, ["parser"])[0]).toBe("Next");
 });
 
 test("an excerpt starts near the first word found and marks every one", () => {
