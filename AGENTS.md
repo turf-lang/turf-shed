@@ -40,6 +40,7 @@ maintainer has approved that exact command.
 - `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel routes, request parsing and error responses.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
 - `src/login.ts`: verifying a Cloudflare Access login. `src/members.ts`: finding the member it belongs to.
+- `src/security.ts`: the security headers on every response, and the nonce that lets a page run its own scripts.
 - `src/local.ts`: whether a request is to the developer's own computer.
 - `src/handoff.ts`: the shape of a handoff, shared with the pages.
 - `src/handoffs.ts`: every handoff rule and query. Doors to the app call these functions and add no rules of their own.

@@ -164,6 +164,9 @@ another app.
 - **A login is linked to a member by email**, which an admin sets. A signed-in person whose email belongs to no member is
   refused, and clearing the email locks them out at once. The API never returns emails.
 - **Other sites cannot show the pages in a frame**, which could trick someone into clicking Publish.
+- **A page runs only scripts from Shed itself**, so text that slipped through as HTML could still not act as the reader. Next.js
+  puts scripts inside each page, so every page is rendered when it is asked for, with a new code that marks them. Scripts
+  that Cloudflare can add to pages, such as Web Analytics, are blocked too.
 - **Agents** use tokens that belong to a maintainer, are stored as hashes, expire and can be revoked. Every write records
   the maintainer and the agent.
 - **Agents may post messages without approval**, always shown with their maintainer's name. People resume work from a

@@ -2,12 +2,18 @@ import { Hono } from "hono";
 import { api } from "./api.ts";
 import { isLocal } from "./local.ts";
 import { mcp } from "./mcp.ts";
+import { secureData, securePage } from "./security.ts";
 import { webApi } from "./web-api.ts";
 
 type ServePage = (request: Request, env: Env, ctx: ExecutionContext) => Response | Promise<Response>;
 
-export function createApp(servePage: ServePage) {
+export function createApp(servePage: ServePage, { isDevelopment = false } = {}) {
   const app = new Hono<{ Bindings: Env }>();
+
+  app.use(async (c, next) => {
+    await next();
+    if (!c.res.headers.has("Content-Security-Policy")) c.res = secureData(c.res);
+  });
 
   // Refuse rather than redirect: a client that follows a redirect keeps sending its token unencrypted.
   app.use(async (c, next) => {
@@ -27,7 +33,11 @@ export function createApp(servePage: ServePage) {
   app.route("/api", webApi);
 
   for (const path of ["/health", "/v1/*", "/mcp/*", "/api/*"]) app.all(path, (c) => c.notFound());
-  app.all("*", (c) => servePage(c.req.raw, c.env, c.executionCtx as ExecutionContext));
+  app.all("*", (c) =>
+    securePage(c.req.raw, isDevelopment, (request) =>
+      servePage(request, c.env, c.executionCtx as ExecutionContext),
+    ),
+  );
 
   return app;
 }

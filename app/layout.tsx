@@ -1,6 +1,7 @@
 import type { Viewport } from "next";
 import { Albert_Sans, Gabarito } from "next/font/google";
 import localFont from "next/font/local";
+import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import "./_fonts/commit-mono.css";
 import { PREFERENCES_SCRIPT } from "./_lib/preferences.ts";
@@ -33,7 +34,8 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html
       lang="en"
@@ -42,7 +44,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: PREFERENCES_SCRIPT }} />
+        {/* A browser hides the nonce from scripts, so React would see a difference here. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: PREFERENCES_SCRIPT }} />
       </head>
       <body>
         <AppShell>{children}</AppShell>
