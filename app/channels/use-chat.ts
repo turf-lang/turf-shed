@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Channel, type Message, MESSAGE_PAGE } from "../../src/message.ts";
+import { type Channel, type Message, MESSAGE_PAGE, type ReactionKind } from "../../src/message.ts";
 import type { Topic } from "../../src/signal.ts";
-import { deleteMessage, editMessage, getJson, markRead, postMessage, setPinned } from "../_lib/api.ts";
+import { deleteMessage, editMessage, getJson, markRead, postMessage, setPinned, setReaction } from "../_lib/api.ts";
 import { isQuiet, type Messages, mergeMessages, newestId, newsDelay, pollDelay } from "../_lib/chat.ts";
 import { rememberChannel } from "../_lib/last-channel.ts";
 import { live } from "../_lib/live.ts";
@@ -234,6 +234,11 @@ export function useChat(channel: string | null) {
     [receive],
   );
 
+  const react = useCallback(
+    async ({ id, channel: name }: Message, kind: ReactionKind | null) => receive(name, [await setReaction(id, kind)]),
+    [receive],
+  );
+
   const remove = useCallback(
     async (message: Message) => {
       await deleteMessage(message.id);
@@ -252,7 +257,7 @@ export function useChat(channel: string | null) {
   const refresh = useCallback(() => refreshNow.current(), []);
 
   const conversation = (channel !== null && conversations.get(channel)) || null;
-  return { channels, toDecide, conversation, problem, refresh, receive, loadEarlier, post, edit, pin, remove, markChannelRead };
+  return { channels, toDecide, conversation, problem, refresh, receive, loadEarlier, post, edit, pin, react, remove, markChannelRead };
 }
 
 /** Loads a thread into the conversation. `receive` must keep its identity between renders. */

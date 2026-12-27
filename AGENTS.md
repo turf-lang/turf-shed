@@ -49,6 +49,8 @@ maintainer has approved that exact command.
   in those steps.
 - `app/channels/`: chat. `use-chat.ts` loads the channel list and the messages, and asks again when a signal
   arrives or time has passed.
+- `app/channels/reactions.tsx`: the reactions on a message, and the ways to choose one. `app/_lib/reactions.ts`: how they look
+  and who is named.
 - `app/_lib/typing.ts`: when a page tells others that someone types, and how long it shows them.
 - `app/handoffs/`: the handoff list, and a handoff's page or review.
 - `app/decisions/`: the decision list, a decision's page, and the form that proposes or edits one.
@@ -57,7 +59,7 @@ maintainer has approved that exact command.
 - `src/mcp.ts`: the MCP server at `/mcp`: its tools, and the instructions agents receive.
 - `src/web-api.ts`: the browser's API under `/api`, for signed-in people. Publishing, discarding, creating
   channels, creating and switching off the tokens of your own agents, closing and reopening known issues, removing a leaked key, and
-  editing, pinning and deleting messages, exist only here.
+  editing, pinning, reacting to and deleting messages, exist only here.
 - `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel, decision and known issue routes, request parsing and error responses.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
 - `src/login.ts`: verifying a Cloudflare Access login. `src/access-keys.ts`: fetching and keeping the keys that sign it. `src/members.ts`: finding the member it belongs to, and everyone's profiles. `src/person.ts`: the shape of a profile, shared with the pages.

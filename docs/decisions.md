@@ -25,7 +25,7 @@ starts once a maintainer has approved the plan.
 8. Who is typing, and a status that each person sets themselves (deployed, being tried by the team)
 9. Adding your own agents on the web page (deployed, being tried by the team)
 10. Removing a leaked key from handoffs, decisions, known issues and messages (deployed, being tried by the team)
-11. Reactions: like, dislike, love and funny (being built)
+11. Reactions: like, dislike, love and funny (built, not deployed yet)
 12. Notifications while Shed is closed (later, after piece 13)
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
 
@@ -128,7 +128,7 @@ Piece 9 is built in steps, with a review after each:
 3. Deployment (done)
 
 Pieces 10, 11 and 13 are built one after the other, each in steps with a review after each. Piece 10 is done, and piece 11 is
-built up to step 3:
+built up to step 4:
 
 1. What is agreed (done)
 2. Screen design, approved before any screen is built
@@ -162,7 +162,7 @@ built up to step 3:
 
 ## Reactions
 
-The rules are built, and the screens are not yet.
+Built, and not deployed yet.
 
 - **Like, dislike, love and funny, on any message or reply.** A small fixed set needs no picker, and means the same to everyone.
 - **One for each person on a message**, as on LinkedIn. Choosing another replaces it, and choosing it again takes it away.

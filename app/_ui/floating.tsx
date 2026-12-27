@@ -3,10 +3,10 @@ import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 const GAP_PX = 4;
 const EDGE_PX = 8;
 
-type Props = { anchor: RefObject<HTMLElement | null>; children: ReactNode };
+type Props = { anchor: RefObject<HTMLElement | null>; prefersBelow?: boolean; children: ReactNode };
 
-/** Floats above `anchor`, or below it where there is more room, and never covers it. */
-export function Floating({ anchor, children }: Props) {
+/** Floats above `anchor`, or below it where there is more room, and never covers it. `prefersBelow` turns that around. */
+export function Floating({ anchor, prefersBelow = false, children }: Props) {
   const element = useRef<HTMLDivElement>(null);
 
   // The children and the size of the anchor can change with every render.
@@ -22,7 +22,8 @@ export function Floating({ anchor, children }: Props) {
       const above = top - GAP_PX - EDGE_PX - start;
       const below = start + height - bottom - GAP_PX - EDGE_PX;
       floating.style.maxHeight = "";
-      const isAbove = floating.offsetHeight <= above || above >= below;
+      const [first, second] = prefersBelow ? [below, above] : [above, below];
+      const isAbove = (floating.offsetHeight <= first || first >= second) !== prefersBelow;
       floating.style.maxHeight = `${Math.max(0, isAbove ? above : below)}px`;
       const farthest = document.documentElement.clientWidth - floating.offsetWidth - EDGE_PX;
       floating.style.left = `${Math.max(EDGE_PX, Math.min(left, farthest))}px`;

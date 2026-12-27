@@ -46,6 +46,17 @@ export function MessageLog({ label, newestId, oldestId, loadEarlier, top, childr
     return () => observer.disconnect();
   }, []);
 
+  // A reaction makes the newest message taller, which would push it below the edge.
+  useLayoutEffect(() => {
+    const newest = log.current!.lastElementChild;
+    if (!newest) return;
+    const observer = new ResizeObserver(() => {
+      if (isAtBottom.current) scrollToEnd();
+    });
+    observer.observe(newest);
+    return () => observer.disconnect();
+  }, [newestId]);
+
   async function showEarlier() {
     setEarlier("loading");
     try {

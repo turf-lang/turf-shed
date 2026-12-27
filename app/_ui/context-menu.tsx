@@ -32,7 +32,10 @@ export type MenuItem = {
   startsGroup?: boolean;
 };
 
-export type MenuContent = { label: string; header: ReactNode; items: MenuItem[] };
+/** One of a few that exclude each other, in a row above the items. */
+export type MenuChoice = { label: string; symbol: string; shortcut: string; isChosen: boolean; run: () => void };
+
+export type MenuContent = { label: string; header: ReactNode; choices?: MenuChoice[]; items: MenuItem[] };
 
 type OpenMenu = MenuContent & { x: number; y: number; isFromPointer: boolean; target: HTMLElement };
 
@@ -141,7 +144,7 @@ function selectionTouches(target: Element): boolean {
 
 type Phase = "choosing" | "asking" | "busy" | "done" | "failed";
 
-function Menu({ label, header, items, x, y, isFromPointer, target, close }: OpenMenu & { close: () => void }) {
+function Menu({ label, header, choices = [], items, x, y, isFromPointer, target, close }: OpenMenu & { close: () => void }) {
   const element = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("choosing");
   const [chosen, setChosen] = useState<MenuItem | null>(null);
@@ -228,11 +231,14 @@ function Menu({ label, header, items, x, y, isFromPointer, target, close }: Open
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const buttons = [...element.current!.querySelectorAll<HTMLElement>("[role=menuitem]")];
+    const buttons = [...element.current!.querySelectorAll<HTMLElement>("[role^=menuitem]")];
     const at = buttons.indexOf(document.activeElement as HTMLElement);
+    const isInRow = at >= 0 && at < choices.length;
     const next = {
-      ArrowDown: (at + 1) % buttons.length,
-      ArrowUp: at <= 0 ? buttons.length - 1 : at - 1,
+      ArrowDown: isInRow ? choices.length : (at + 1) % buttons.length,
+      ArrowUp: at <= 0 || isInRow ? buttons.length - 1 : at - 1,
+      ArrowRight: isInRow ? (at + 1) % choices.length : undefined,
+      ArrowLeft: isInRow ? (at + choices.length - 1) % choices.length : undefined,
       Home: 0,
       End: buttons.length - 1,
     }[event.key];
@@ -265,6 +271,30 @@ function Menu({ label, header, items, x, y, isFromPointer, target, close }: Open
         <div className="menu-header" role="presentation">
           {header}
         </div>
+        {choices.length > 0 && !isAsking && (
+          <div className="menu-choices" role="group">
+            {choices.map(({ label, symbol, shortcut, isChosen, run }) => (
+              <button
+                key={shortcut}
+                className="menu-choice"
+                role="menuitemradio"
+                tabIndex={-1}
+                aria-label={label}
+                aria-checked={isChosen}
+                aria-keyshortcuts={shortcut}
+                data-shortcut={shortcut}
+                onClick={() => {
+                  run();
+                  close();
+                }}
+                onPointerMove={(event) => event.currentTarget.focus({ preventScroll: true })}
+              >
+                <span>{symbol}</span>
+                <kbd aria-hidden="true">{shortcut}</kbd>
+              </button>
+            ))}
+          </div>
+        )}
         {isAsking ? (
           <>
             <p className="menu-question" role="presentation">

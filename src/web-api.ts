@@ -32,8 +32,10 @@ import {
   listChannels,
   listPins,
   markRead,
+  react,
   searchMessages,
   setPinned,
+  takeReactionBack,
 } from "./messages.ts";
 import { listNews } from "./news.ts";
 import { parseSearch, SEARCH_LIMIT } from "./search.ts";
@@ -243,6 +245,16 @@ webApi.on(["PUT", "DELETE"], "/messages/:id/pin", announces("messages"), async (
     case "not_found":
       return c.json({ error: "There is no message with this id" }, 404);
   }
+});
+
+webApi.on(["PUT", "DELETE"], "/messages/:id/reaction", announces("messages"), async (c) => {
+  const { memberId } = c.var.actor;
+  const id = Number(c.req.param("id"));
+  const message =
+    c.req.method === "PUT"
+      ? await react(c.env.DB, memberId, id, await readJson(c.req.raw))
+      : await takeReactionBack(c.env.DB, memberId, id);
+  return message ? c.json({ message }) : c.json({ error: "There is no message with this id" }, 404);
 });
 
 // Announces nothing: open pages mark what they are told about as read, and would keep setting each other off.

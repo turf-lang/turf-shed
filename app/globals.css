@@ -1918,6 +1918,116 @@ button.sidebar-link {
   font-size: 0.875rem;
 }
 
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  background: var(--soft);
+  color: var(--quiet);
+  font: 500 0.875rem / 1 var(--text);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.reaction span {
+  font-size: 1rem;
+}
+
+.reaction[aria-pressed="true"],
+.reaction-choice[aria-pressed="true"],
+.menu-choice[aria-checked="true"] {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 16%, var(--page));
+  color: var(--accent);
+}
+
+.reaction-problem {
+  margin-top: 4px;
+  font-size: 0.875rem;
+}
+
+.reaction-names {
+  max-width: 260px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.reaction-names strong {
+  display: block;
+}
+
+.reaction-choice {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--ink);
+  font: 1rem / 1 var(--text);
+  cursor: pointer;
+}
+
+.post-actions > .reaction-choices {
+  display: none;
+}
+
+.reaction-panel {
+  width: 264px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+.reaction-panel .reaction-choices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.reaction-panel .reaction-choice {
+  height: 48px;
+  font-size: 1.5rem;
+}
+
+.reaction-panel ul {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 6px 4px;
+  border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.reaction-panel li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.reaction-panel li::before {
+  content: none;
+}
+
 .connection {
   padding: 8px var(--gutter);
   background: var(--warning-soft);
@@ -2692,6 +2802,39 @@ code .removed {
   font-size: 0.8125rem;
 }
 
+.menu-choices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 4px;
+  padding: 4px 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.menu-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  background: var(--page);
+  color: var(--quiet);
+  font: 1.125rem / 1 var(--text);
+  cursor: pointer;
+}
+
+.menu-choice:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.menu-choice kbd {
+  font: 0.75rem / 1 var(--mono);
+}
+
 .menu-question {
   padding: 6px 8px;
   font-weight: 500;
@@ -2866,6 +3009,42 @@ code .removed {
     border-radius: 2px;
   }
 
+  .post-actions > .reaction-choices {
+    display: flex;
+    gap: 2px;
+    margin-right: 2px;
+    padding-right: 4px;
+    border-right: 1px solid var(--line);
+  }
+
+  .post-actions:has(.post-confirm) > .reaction-choices,
+  .open-reactions {
+    display: none;
+  }
+
+  .post-actions .reaction-choice {
+    width: 32px;
+    height: 28px;
+    border-radius: 2px;
+  }
+
+  .reaction-choice:not([aria-pressed="true"]):hover {
+    background: var(--soft);
+  }
+
+  .reactions {
+    gap: 4px;
+  }
+
+  .reaction {
+    min-height: 28px;
+    padding: 0 8px;
+  }
+
+  .reaction:not([aria-pressed="true"]):hover {
+    background: color-mix(in oklab, var(--quiet) 20%, var(--soft));
+  }
+
   .post-thread {
     min-height: 28px;
   }
@@ -2994,6 +3173,13 @@ code .removed {
   /* A page with its own way back needs only that one. */
   .page:has(.back) .pane-back.icon-button {
     display: none;
+  }
+}
+
+/* All five actions of your own message fit on one line. */
+@media (max-width: 380px) {
+  .post-actions {
+    gap: 0;
   }
 }
 

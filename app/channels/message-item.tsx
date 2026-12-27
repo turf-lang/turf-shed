@@ -2,10 +2,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { ThreadDecision } from "../../src/decision.ts";
 import type { ThreadKnownIssue } from "../../src/known-issue.ts";
-import type { Message, MessageHandoff } from "../../src/message.ts";
+import { type Message, type MessageHandoff, REACTIONS } from "../../src/message.ts";
 import { ApiError } from "../_lib/api.ts";
 import { canEdit, type Entry } from "../_lib/chat.ts";
 import { plainText } from "../_lib/notes.ts";
+import { REACTION_LOOKS } from "../_lib/reactions.ts";
 import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
 import { Avatar } from "../_ui/avatar.tsx";
 import { Author, Profile } from "../_ui/people.tsx";
@@ -17,6 +18,7 @@ import { ThreadKnownIssueState } from "../_ui/known-issue-state.tsx";
 import Link from "../_ui/link.tsx";
 import { MessageBody } from "./message-body.tsx";
 import { MessageEditor } from "./message-editor.tsx";
+import { ReactionChoices, ReactionPanel, Reactions, useReacting } from "./reactions.tsx";
 import { countReplies } from "./thread.tsx";
 import type { Chat } from "./use-chat.ts";
 
@@ -29,7 +31,7 @@ export type Target = { id: number; reached: () => void };
 type Props = {
   entry: Entry;
   viewer: string;
-  chat: Pick<Chat, "edit" | "pin" | "remove">;
+  chat: Pick<Chat, "edit" | "pin" | "react" | "remove">;
   editing: Editing;
   target: Target | null;
   isInThread?: boolean;
@@ -47,6 +49,9 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
   const openMenu = useContextMenu();
   const openLeakBox = useLeakBox();
   const post = useRef<HTMLElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  const reacting = useReacting(message, viewer, chat.react);
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
   const { mentionedDecision, mentionedKnownIssue } = message;
   // The thread already shows what came of it.
   const decision = message.decisions.some((one) => one.id === mentionedDecision?.id) ? null : mentionedDecision;
@@ -153,6 +158,13 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
                 </p>
               </>
             ),
+            choices: REACTIONS.map((kind, index) => ({
+              label: REACTION_LOOKS[kind].label,
+              symbol: REACTION_LOOKS[kind].emoji,
+              shortcut: `${index + 1}`,
+              isChosen: kind === reacting.mine,
+              run: () => reacting.choose(kind),
+            })),
             items: menuItems(),
           })
         }
@@ -188,6 +200,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
           {!isInThread && message.decisions.map((decision) => <DecisionCard key={decision.id} decision={decision} />)}
           {!isInThread &&
             message.knownIssues.map((knownIssue) => <KnownIssueCard key={knownIssue.id} knownIssue={knownIssue} />)}
+          {!deletedAt && <Reactions reacting={reacting} viewer={viewer} openPanel={() => setIsPanelOpen(true)} />}
           {!isInThread && message.replyCount > 0 && (
             <Link className="post-thread" href={threadHref}>
               {countReplies(message.replyCount)}
@@ -196,7 +209,11 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
           )}
         </div>
         {!deletedAt && !isEditing && (
-          <div className="post-actions">
+          <div className="post-actions" ref={actions}>
+            <ReactionChoices mine={reacting.mine} choose={reacting.choose} />
+            <button className="post-action open-reactions" aria-haspopup="dialog" onClick={() => setIsPanelOpen(true)}>
+              React
+            </button>
             {canReply && (
               <Link className="post-action" href={threadHref}>
                 Reply
@@ -209,6 +226,9 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
             )}
             <PinButton isPinned={pinnedAt !== null} pin={(isPinned) => chat.pin(message, isPinned)} />
             {canDelete && <DeleteButton remove={() => chat.remove(message)} />}
+            {isPanelOpen && (
+              <ReactionPanel anchor={actions} reacting={reacting} viewer={viewer} close={() => setIsPanelOpen(false)} />
+            )}
           </div>
         )}
       </article>
