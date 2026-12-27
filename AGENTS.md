@@ -42,7 +42,9 @@ maintainer has approved that exact command.
 - `app/_ui/finder.tsx`: the box that Ctrl+K and Ctrl+F open, with its keys and results.
 - `app/_ui/status.tsx`: how a status looks. `app/_ui/status-menu.tsx`: where a member sets their own.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
-- `app/for-you/`: what waits for the viewer, what was said to them, and the agents.
+- `app/for-you/`: what waits for the viewer, what was said to them, and the agents. `agent-box.tsx` adds an agent and manages
+  its tokens, and `connect-steps.tsx` says how to set it up in each tool. `app/_lib/agent-tools.ts`: the commands and settings
+  in those steps.
 - `app/channels/`: chat. `use-chat.ts` loads the channel list and the messages, and asks again when a signal
   arrives or time has passed.
 - `app/_lib/typing.ts`: when a page tells others that someone types, and how long it shows them.

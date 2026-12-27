@@ -345,6 +345,12 @@ main {
   cursor: default;
 }
 
+.button.small {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 0.9375rem;
+}
+
 .button.danger {
   background: var(--danger);
   color: var(--on-danger);
@@ -2003,6 +2009,21 @@ button.sidebar-link {
   padding: 10px 24px;
 }
 
+.agent-row:has(.button) {
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+}
+
+.agents-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.add-first-agent {
+  justify-self: start;
+}
+
 .agent-row strong {
   font-weight: 500;
 }
@@ -2036,10 +2057,6 @@ button.sidebar-link {
 
 .help[open] > summary .chevron {
   rotate: 90deg;
-}
-
-.setup {
-  padding-top: 16px;
 }
 
 .steps {
@@ -2084,7 +2101,7 @@ button.sidebar-link {
 
 .command {
   display: flex;
-  align-items: start;
+  align-items: center;
   border: 1px solid var(--line);
   border-radius: var(--radius-small);
   background: var(--page);
@@ -2104,6 +2121,188 @@ button.sidebar-link {
   border-radius: var(--radius-small);
   background: var(--soft);
   font-size: 0.9375rem;
+}
+
+.listening-help {
+  display: grid;
+  gap: 12px;
+  padding: 0 24px 24px;
+}
+
+.listening-help > p {
+  max-width: 66ch;
+}
+
+.listening-help > .help-note {
+  margin: 4px 0 0;
+}
+
+.agent-box {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.agent-box > .pane-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.agent-box-body {
+  padding: 16px var(--gutter);
+}
+
+.agent-box-step {
+  display: grid;
+  gap: 20px;
+  outline: none;
+}
+
+.agent-box .quiet {
+  font-size: 0.875rem;
+}
+
+.agent-box .steps {
+  padding: 0;
+}
+
+.agent-box code {
+  overflow-wrap: anywhere;
+}
+
+.agent-box .command code {
+  white-space: pre-wrap;
+}
+
+.agent-box-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.agent-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.agent-tools legend {
+  padding: 0 0 8px;
+  font-weight: 600;
+}
+
+.agent-tool {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--sheet);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.agent-tool:has(:checked) {
+  border-color: var(--accent);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.agent-tool:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.agent-tool .avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-small);
+  font-size: 0.8125rem;
+}
+
+.agent-rights {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius-small);
+  background: var(--soft);
+  font-size: 0.9375rem;
+}
+
+.shown-once {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.shown-once svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.server-values {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.server-values > div {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.server-values dd {
+  margin: 0;
+}
+
+.agent-tokens {
+  display: grid;
+  gap: 8px;
+}
+
+.agent-tokens h3 {
+  font: 600 1rem / 1.5 var(--text);
+}
+
+.agent-tokens ul {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+}
+
+.agent-tokens li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 12px 14px;
+}
+
+.agent-tokens li + li {
+  border-top: 1px solid var(--line);
+}
+
+.agent-tokens li + li::before {
+  content: none;
+}
+
+.agent-tokens li.asking {
+  display: grid;
+  justify-content: stretch;
+  gap: 12px;
+  background: var(--sheet);
+}
+
+.agent-tokens .problem {
+  font-size: 0.875rem;
 }
 
 .agent-hint .link-button {
@@ -2720,6 +2919,34 @@ button.sidebar-link {
   .row.waiting-row,
   .agent-row {
     grid-template-columns: 40px minmax(0, 1fr);
+    padding-inline: 20px;
+  }
+
+  .agent-row:has(.button) {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+  }
+
+  .agent-row > .button {
+    grid-area: 1 / 3;
+  }
+
+  .agent-tool {
+    gap: 8px;
+    padding: 0 8px;
+    font-size: 0.9375rem;
+    white-space: nowrap;
+  }
+
+  .agent-tool .avatar {
+    width: 24px;
+    height: 24px;
+  }
+
+  .server-values > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .listening-help {
     padding-inline: 20px;
   }
 

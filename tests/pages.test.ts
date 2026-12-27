@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { claudeCommand, codexSettings, nameFor, toolOf } from "../app/_lib/agent-tools.ts";
 import { agentsIn, describeReach, listAgents, suggestAgents } from "../app/_lib/agents.ts";
 import { arrange, arrangeThread, lastEditable, mergeMessages, newsDelay, pollDelay, selectMessages, threadPrompt } from "../app/_lib/chat.ts";
 import { groupByMonth } from "../app/_lib/decisions.ts";
@@ -14,7 +15,7 @@ import { type Choice, narrowChoices, referenceTyped, targetOf, targetPath } from
 import { parsePreferences } from "../app/_lib/preferences.ts";
 import { type Answer, isAnswered, isSearchable, narrow, searchLoaded, wordsIn } from "../app/_lib/search.ts";
 import { threadSubject } from "../app/_lib/threads.ts";
-import { formatAge, formatDay } from "../app/_lib/time.ts";
+import { formatAge, formatDay, formatDaysUntil } from "../app/_lib/time.ts";
 import type { Decision } from "../src/decision.ts";
 import type { Handoff, HandoffState } from "../src/handoff.ts";
 import { type KnownIssue, shortenGithubLink } from "../src/known-issue.ts";
@@ -684,4 +685,25 @@ test("news says why it is there", () => {
   expect(describeNews({ message: reply, subject: null, start: { ...start, decisionId: 4 }, newCount: 1 }, "Carol")).toBe(
     "Claude via Alice replied in a thread of yours in #general, just now",
   );
+});
+
+test("an agent's name tells which tool's steps to show, and an unknown one gets the general steps", () => {
+  const names = ["Claude Code", "claude on my laptop", "t3 code", "Codex 2", "Laptop"];
+  expect(names.map(toolOf)).toEqual(["Claude Code", "Claude Code", "T3 Code", "Codex", "Another tool"]);
+  expect([nameFor("Codex"), nameFor("Another tool")]).toEqual(["Codex", ""]);
+});
+
+test("the steps send the token only to the Shed they were read on", () => {
+  expect(claudeCommand("https://shed.example.com", "shed_x")).toBe(
+    'claude mcp add --scope user --transport http turf-shed https://shed.example.com/mcp --header "Authorization: Bearer shed_x"',
+  );
+  expect(codexSettings("https://shed.example.com", "shed_x")).toBe(
+    '[mcp_servers.turf-shed]\nurl = "https://shed.example.com/mcp"\nhttp_headers = { Authorization = "Bearer shed_x" }',
+  );
+});
+
+test("the end of a token is told in calendar days", () => {
+  const now = new Date(2026, 5, 15, 22, 0);
+  const until = (day: number, hour: number) => formatDaysUntil(new Date(2026, 5, day, hour).toISOString(), now, "en");
+  expect([until(15, 23), until(16, 1), until(21, 9), until(14, 9)]).toEqual(["today", "tomorrow", "in 6 days", "today"]);
 });

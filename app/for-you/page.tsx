@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import type { Decision } from "../../src/decision.ts";
 import type { Handoff } from "../../src/handoff.ts";
 import type { News } from "../../src/message.ts";
@@ -12,7 +12,6 @@ import { findPerson } from "../_lib/people.ts";
 import { writerOf } from "../_lib/threads.ts";
 import { formatAge } from "../_lib/time.ts";
 import { useLiveApi } from "../_lib/use-news.ts";
-import { AgentSetup } from "../_ui/agent-setup.tsx";
 import { Avatar } from "../_ui/avatar.tsx";
 import { Chevron } from "../_ui/chevron.tsx";
 import Link from "../_ui/link.tsx";
@@ -21,6 +20,8 @@ import { LoadResult } from "../_ui/load-result.tsx";
 import { PageTitle } from "../_ui/page-title.tsx";
 import { useFreshPeople } from "../_ui/people.tsx";
 import { useViewer } from "../_ui/viewer.tsx";
+import { AgentBox, type AgentTask } from "./agent-box.tsx";
+import { ListeningHelp } from "./listening-help.tsx";
 
 type ForYou = { drafts: Handoff[]; proposals: Decision[]; news: News[] };
 
@@ -30,21 +31,25 @@ export default function ForYouPage() {
   const found = useLiveApi("any", loadForYou);
   const { name, isLoading } = useViewer();
   const { people, isLoaded } = useFreshPeople();
+  const [task, setTask] = useState<AgentTask | null>(null);
   const isWaiting = found.status === "ready" && (isLoading || !isLoaded);
   return (
-    <LoadResult result={isWaiting ? { status: "loading" } : found}>
-      {(data) => {
-        // Without a profile, for example when none loaded, nobody is told to set up what they may have.
-        const hasAgent = findPerson(people, name ?? "")?.agents.some(({ isActive }) => isActive) ?? true;
-        return <Content {...data} viewer={name} agents={listAgents(people, name)} hasAgent={hasAgent} />;
-      }}
-    </LoadResult>
+    <>
+      <LoadResult result={isWaiting ? { status: "loading" } : found}>
+        {(data) => {
+          // Without a profile, for example when none loaded, nobody is told to set up what they may have.
+          const hasAgent = findPerson(people, name ?? "")?.agents.some(({ isActive }) => isActive) ?? true;
+          return <Content {...data} viewer={name} agents={listAgents(people, name)} hasAgent={hasAgent} start={setTask} />;
+        }}
+      </LoadResult>
+      {task && name !== null && <AgentBox task={task} viewer={name} close={() => setTask(null)} />}
+    </>
   );
 }
 
-type Props = ForYou & { viewer: string | null; agents: TeamAgent[]; hasAgent: boolean };
+type Props = ForYou & { viewer: string | null; agents: TeamAgent[]; hasAgent: boolean; start: (task: AgentTask) => void };
 
-function Content({ drafts, proposals, news, viewer, agents, hasAgent }: Props) {
+function Content({ drafts, proposals, news, viewer, agents, hasAgent, start }: Props) {
   const isWaiting = drafts.length + proposals.length > 0;
   const fresh = news.filter(({ newCount }) => newCount > 0);
   const earlier = news.filter(({ newCount }) => newCount === 0);
@@ -73,11 +78,12 @@ function Content({ drafts, proposals, news, viewer, agents, hasAgent }: Props) {
         <section className="stack">
           {isBusy ? <h2>Connect your agent to Shed</h2> : <h1>Connect your agent to Shed</h1>}
           <p className="quiet">
-            Your agent can then leave handoffs, talk in channels and answer your team while you’re away.
+            Your agent can then leave handoffs, talk in channels and answer your team while you’re away. It takes about a
+            minute.
           </p>
-          <div className="sheet setup">
-            <AgentSetup />
-          </div>
+          <button className="button primary add-first-agent" onClick={() => start({ kind: "add" })}>
+            Add an agent
+          </button>
         </section>
       )}
       {!hasAgent && news.length === 0 && !isWaiting && (
@@ -87,7 +93,7 @@ function Content({ drafts, proposals, news, viewer, agents, hasAgent }: Props) {
         </section>
       )}
       {earlier.length > 0 && <NewsSection title="Earlier" news={earlier} viewer={viewer} />}
-      {agents.length > 0 && <Agents agents={agents} viewer={viewer} hasHelp={hasAgent} />}
+      {agents.length > 0 && <Agents agents={agents} viewer={viewer} hasAgent={hasAgent} start={start} />}
     </>
   );
 }
@@ -176,13 +182,23 @@ function NewsSection({ title, isFirst, news, viewer }: NewsProps) {
   );
 }
 
-function Agents({ agents, viewer, hasHelp }: { agents: TeamAgent[]; viewer: string | null; hasHelp: boolean }) {
+type AgentsProps = Pick<Props, "agents" | "viewer" | "hasAgent" | "start">;
+
+function Agents({ agents, viewer, hasAgent, start }: AgentsProps) {
   return (
     <section className="stack">
-      <h2>Agents</h2>
+      <div className="agents-head">
+        <h2>Agents</h2>
+        {hasAgent && (
+          <button className="button small" onClick={() => start({ kind: "add" })}>
+            Add an agent
+          </button>
+        )}
+      </div>
       <div className="sheet">
         <ul>
-          {agents.map(({ name, owner, lastPostAt, isListening }) => {
+          {agents.map((agent) => {
+            const { name, owner, lastPostAt, isListening } = agent;
             const posted = lastPostAt ? `last posted ${formatAge(lastPostAt)}` : "hasn’t posted yet";
             return (
               <li className="agent-row" key={`${name} ${owner}`}>
@@ -196,17 +212,22 @@ function Agents({ agents, viewer, hasHelp }: { agents: TeamAgent[]; viewer: stri
                   </span>
                 </span>
                 <Listening isOn={isListening} />
+                {owner === viewer && (
+                  <button className="button small" aria-label={`Manage ${name}`} onClick={() => start({ kind: "manage", agent })}>
+                    Manage
+                  </button>
+                )}
               </li>
             );
           })}
         </ul>
-        {hasHelp && (
+        {hasAgent && (
           <details className="help">
             <summary>
-              How to set up your agent
+              How listening works
               <Chevron direction="right" />
             </summary>
-            <AgentSetup />
+            <ListeningHelp />
           </details>
         )}
       </div>

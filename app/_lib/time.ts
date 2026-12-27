@@ -14,6 +14,12 @@ export function formatAge(iso: string, now = new Date(), locale?: string): strin
   return relative.format(-days, "day");
 }
 
+/** For a day that is still to come, such as "tomorrow" or "in 6 days". */
+export function formatDaysUntil(iso: string, now = new Date(), locale?: string): string {
+  const days = Math.max(0, calendarDay(new Date(iso)) - calendarDay(now));
+  return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(days, "day");
+}
+
 export function formatMoment(iso: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 }
