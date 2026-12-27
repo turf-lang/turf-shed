@@ -18,9 +18,9 @@ import { DecisionForm } from "../decision-form.tsx";
 import { type Problem, useProposal } from "./use-proposal.ts";
 
 export function DecisionView({ loaded }: { loaded: LoadedDecision }) {
-  const proposal = useProposal(loaded);
-  const { decision, thread, problem, settledHere } = proposal;
   const [isEditing, setIsEditing] = useState(false);
+  const proposal = useProposal(loaded, isEditing);
+  const { decision, thread, problem, settledHere } = proposal;
   const top = useRef<HTMLDivElement>(null);
   const isOpen = decision.state === "proposed";
 

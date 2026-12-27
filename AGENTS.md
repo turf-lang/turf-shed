@@ -35,6 +35,7 @@ maintainer has approved that exact command.
 - `app/_ui/link.tsx`: the link every page uses, which loads nothing before it is chosen.
 - `app/_ui/viewer.tsx`: who is signed in and the channel names, so that pages do not ask for them again.
 - `app/_lib/live.ts`: the connection the whole page shares. `app/_lib/live-connection.ts`: how it is kept open.
+- `app/_lib/use-news.ts`: how a page other than chat loads again after a signal. `app/_lib/follow.ts`: when it does.
 - `app/_lib/use-search.ts`: how every search waits for a pause in the typing and avoids asking twice.
 - `app/_ui/finder.tsx`: the box that Ctrl+K and Ctrl+F open, with its keys and results.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.

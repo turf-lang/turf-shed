@@ -1,10 +1,11 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { branchHistory } from "../../_lib/history.ts";
 import { type LoadedHandoff, loadHandoff } from "../../_lib/load-handoff.ts";
 import { useApi } from "../../_lib/use-api.ts";
+import { useNews } from "../../_lib/use-news.ts";
 import { BackLink } from "../../_ui/back-link.tsx";
 import { HandoffSection } from "../../_ui/handoff-list.tsx";
 import { HandoffSheet } from "../../_ui/handoff-sheet.tsx";
@@ -19,16 +20,22 @@ export default function HandoffPage() {
     <LoadResult result={result}>
       {(loaded) =>
         loaded.handoff.state === "draft" ? (
-          <DraftReview key={id} loaded={loaded} renderPublished={(latest) => <PublishedHandoff {...latest} />} />
+          <DraftReview key={id} loaded={loaded} renderPublished={(latest) => <PublishedHandoff loaded={latest} />} />
         ) : (
-          <PublishedHandoff {...loaded} />
+          <PublishedHandoff key={id} loaded={loaded} />
         )
       }
     </LoadResult>
   );
 }
 
-function PublishedHandoff({ handoff, sameBranch }: LoadedHandoff) {
+/** Never changes itself, but a newer one can replace it. */
+function PublishedHandoff({ loaded }: { loaded: LoadedHandoff }) {
+  const [{ handoff, sameBranch }, setShown] = useState(loaded);
+  useNews("handoffs", async (signal) => {
+    const latest = await loadHandoff(handoff.id, signal);
+    if (!signal.aborted) setShown(latest);
+  });
   const { current, earlier } = branchHistory(handoff, sameBranch);
   return (
     <>

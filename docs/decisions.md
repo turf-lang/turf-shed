@@ -90,7 +90,7 @@ Piece 6 is built in steps, with a review after each. It needs no new screens:
 1. What is agreed (done)
 2. The server: the connection, and the signal after each change (done)
 3. Chat and the sidebar (done)
-4. The decision, known issue and handoff pages
+4. The decision, known issue and handoff pages (done)
 5. Deployment, then measuring what it really uses
 
 ## Architecture
@@ -129,7 +129,11 @@ Piece 6 is built in steps, with a review after each. It needs no new screens:
   it polls. So the rules for unread and mentions stay in one place, and a connection that outlives someone's access shows
   them no text. Sending the messages themselves would save that request and lose both.
 - **A signal names the kind of thing that changed**, so that a page showing decisions, known issues or handoffs loads again only
-  when it has to. It never replaces text that someone is editing.
+  when it has to. A hidden one waits until someone returns to it.
+- **A page that is being edited does not look for changes**, or "Save" could turn into "Save over their version" under the
+  cursor. The server still refuses to save over a version nobody has seen, and the page then shows both.
+- **Drafts are not announced**, because a signal would tell others that one exists. Their author sees a change on returning to
+  the page.
 - **A signal is sent after the change is saved, and may fail.** It never slows or breaks a post. Marking a channel as read sends
   none, or open pages would keep setting each other off, so your other tabs can show it as unread for up to 5 minutes.
 - **Polling stays as the safety net.** A connected page asks every 5 minutes. One without a connection polls as described under

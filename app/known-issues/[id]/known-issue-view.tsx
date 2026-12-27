@@ -6,6 +6,7 @@ import { githubUrl } from "../../_lib/known-issues.ts";
 import { type LoadedKnownIssue, loadKnownIssue } from "../../_lib/load-known-issues.ts";
 import { writerOf } from "../../_lib/threads.ts";
 import { formatAge, formatMoment } from "../../_lib/time.ts";
+import { useNews } from "../../_lib/use-news.ts";
 import { Avatar } from "../../_ui/avatar.tsx";
 import { BackLink } from "../../_ui/back-link.tsx";
 import { KnownIssueState } from "../../_ui/known-issue-state.tsx";
@@ -26,21 +27,11 @@ export function KnownIssueView({ loaded }: { loaded: LoadedKnownIssue }) {
 
   const show = (latest: KnownIssue) => setShown((before) => ({ ...before, knownIssue: latest }));
 
-  // Someone else can change it while this tab is in the background.
-  useEffect(() => {
-    if (mode !== "reading") return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    function check() {
-      if (document.visibilityState !== "visible") return;
-      loadKnownIssue(id, signal).then((latest) => !signal.aborted && setShown(latest), () => {});
-    }
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      controller.abort();
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [id, mode]);
+  async function load(signal: AbortSignal) {
+    const latest = await loadKnownIssue(id, signal);
+    if (!signal.aborted) setShown(latest);
+  }
+  useNews("known-issues", load, isBusy || mode !== "reading");
 
   useEffect(() => {
     if (turned === 0) return;

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { type KnownIssue, KNOWN_ISSUE_LIST_LIMIT } from "../../src/known-issue.ts";
 import { groupByRepo } from "../_lib/history.ts";
 import { loadClosedIssues, loadOpenIssues } from "../_lib/load-known-issues.ts";
-import { useApi } from "../_lib/use-api.ts";
+import { useLiveApi } from "../_lib/use-news.ts";
 import { KnownIssueList } from "../_ui/known-issue-list.tsx";
 import { LoadResult } from "../_ui/load-result.tsx";
 import { Loading } from "../_ui/loading.tsx";
@@ -12,7 +12,7 @@ import { Message } from "../_ui/message.tsx";
 import { PageTitle } from "../_ui/page-title.tsx";
 
 export default function KnownIssuesPage() {
-  const open = useApi(loadOpenIssues);
+  const open = useLiveApi("known-issues", loadOpenIssues);
   return <LoadResult result={open}>{(data) => <Content open={data} />}</LoadResult>;
 }
 
@@ -60,7 +60,7 @@ function ClosedIssues() {
 }
 
 function LoadedClosed() {
-  const closed = useApi(loadClosedIssues);
+  const closed = useLiveApi("known-issues", loadClosedIssues);
   return (
     <section className="stack">
       <h2>Closed</h2>
