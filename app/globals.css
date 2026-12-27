@@ -996,6 +996,10 @@ h2.next {
   margin-left: auto;
 }
 
+.pane-end + .pane-end {
+  margin-left: 0;
+}
+
 .pane-empty {
   flex: 1;
   display: grid;
@@ -1663,6 +1667,59 @@ button.sidebar-link {
 .post a:not(.post-action, .handoff-card) {
   color: var(--accent);
   text-underline-offset: 3px;
+}
+
+/* A thread can have many decisions, and the replies must stay readable below them. */
+.thread-outcomes {
+  flex: none;
+  max-height: 35%;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--line);
+  background: var(--sheet);
+}
+
+.thread-outcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 10px var(--gutter);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.thread-outcomes li + li::before {
+  left: var(--gutter);
+  right: var(--gutter);
+}
+
+.thread-outcome strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  grid-column: 1;
+  line-height: 1.4;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.thread-outcome .chevron {
+  grid-area: 1 / 2 / 3 / 3;
+  color: var(--quiet);
+}
+
+.thread-outcome:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.thread-outcome:focus-visible {
+  outline-offset: -2px;
+}
+
+:is(.handoff-card, .thread-outcome) .decision-state {
+  font-size: 0.875rem;
 }
 
 .handoff-card {

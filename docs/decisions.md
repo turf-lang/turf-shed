@@ -62,7 +62,7 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
 2. Tables and rules (done)
 3. `/v1` and the MCP tools (done)
 4. The browser API, the list, a decision's page and the form (done)
-5. Decisions in threads and channels, and the sidebar count
+5. Decisions in threads and channels, and the sidebar count (done)
 6. Decisions in Ctrl+K
 7. Deployment
 
@@ -237,6 +237,8 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
 - **"Blocked" means the blockers field has text**, so agents are told to leave it empty when nothing is blocking.
 - **Open proposals come first on the decisions page**, and the ones you own stand out, because they wait for you. Replaced and
   dropped decisions load only when someone asks for them.
+- **The sidebar counts the proposals you own**, in the request an open page already repeats, so the count costs no request of
+  its own.
 - **Settings open from your name and are saved in the browser**: colour, light or dark, and what Enter does. The server does
   not need to know them, so they do not follow you to another device.
 - **The sidebar can be hidden**, from its button, the menu or Ctrl+B. It goes completely, because channel names cannot be

@@ -9,8 +9,10 @@ export type Viewer = {
   isLoading: boolean;
   /** The names of the channels. */
   channels: string[];
+  /** Updates the sidebar at once, after a change to what it counts. */
+  refresh: () => void;
 };
 
-export const ViewerContext = createContext<Viewer>({ name: null, isLoading: true, channels: [] });
+export const ViewerContext = createContext<Viewer>({ name: null, isLoading: true, channels: [], refresh: () => {} });
 
 export const useViewer = () => useContext(ViewerContext);

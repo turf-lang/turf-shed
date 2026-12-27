@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { type LoggedInEnv, requireLogin } from "./auth.ts";
 import { parseSettlement } from "./decision-input.ts";
-import { CHANGE_ERRORS, recordDecision, settleProposal } from "./decisions.ts";
+import { CHANGE_ERRORS, countProposals, recordDecision, settleProposal } from "./decisions.ts";
 import { discardDraft, publishDraft, searchHandoffs } from "./handoffs.ts";
 import {
   answerProposal,
@@ -51,6 +51,15 @@ webApi.patch("/me", async (c) => c.json({ about: await setAbout(c.env.DB, c.var.
 webApi.get("/people", async (c) => c.json({ people: await listPeople(c.env.DB) }));
 
 webApi.get("/members", async (c) => c.json({ members: (await listMembers(c.env.DB)).map(({ name }) => name) }));
+
+/** What the sidebar shows, for the requests that an open page repeats. */
+async function readSidebar(db: D1Database, memberId: string) {
+  const [channels, toDecide] = await Promise.all([listChannels(db, memberId), countProposals(db, memberId)]);
+  return { channels, toDecide };
+}
+
+// Comes before the shared route of the same name, which has no count.
+webApi.get("/channels", async (c) => c.json(await readSidebar(c.env.DB, c.var.actor.memberId)));
 
 webApi.route("/", readRoutes);
 webApi.route("/", channelRoutes);
@@ -115,11 +124,11 @@ webApi.post("/channels", async (c) => {
 // An open page asks for this every few seconds, so one request covers both its channel and the list beside it.
 webApi.get("/channels/:name/updates", async (c) => {
   const { after = 0 } = parseRange({ after: c.req.query("after") });
-  const [channels, changes] = await Promise.all([
-    listChannels(c.env.DB, c.var.actor.memberId),
+  const [sidebar, changes] = await Promise.all([
+    readSidebar(c.env.DB, c.var.actor.memberId),
     listChanges(c.env.DB, c.req.param("name"), after),
   ]);
-  return changes ? c.json({ channels, ...changes }) : c.json({ error: "There is no such channel" }, 404);
+  return changes ? c.json({ ...sidebar, ...changes }) : c.json({ error: "There is no such channel" }, 404);
 });
 
 webApi.get("/channels/:name/pins", async (c) => {

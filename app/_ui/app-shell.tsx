@@ -42,14 +42,19 @@ function Shell({ children }: { children: ReactNode }) {
 
   const me = useApi(loadMe);
   const chat = useChat(channel);
-  const { channels, conversation, problem } = chat;
+  const { channels, conversation, problem, refresh } = chat;
   const viewer = me.status === "ready" ? me.data.name : null;
   const section = pathname.startsWith("/handoffs") ? "handoffs" : pathname.startsWith("/decisions") ? "decisions" : null;
   const channelNames = channels?.map(({ name }) => name).join(" ") ?? "";
   // The list is loaded again every few seconds, and the pages only need to know when a name is added.
   const viewerContext = useMemo(
-    () => ({ name: viewer, isLoading: me.status === "loading", channels: channelNames.split(" ").filter(Boolean) }),
-    [viewer, me.status, channelNames],
+    () => ({
+      name: viewer,
+      isLoading: me.status === "loading",
+      channels: channelNames.split(" ").filter(Boolean),
+      refresh,
+    }),
+    [viewer, me.status, channelNames, refresh],
   );
 
   const channelsProblem = problem !== "not-found" && !channels ? problem : null;
@@ -151,6 +156,7 @@ function Shell({ children }: { children: ReactNode }) {
         </button>
         <Sidebar
           channels={channels}
+          toDecide={chat.toDecide}
           open={channel}
           viewer={viewer}
           section={section}

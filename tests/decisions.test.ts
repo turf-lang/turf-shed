@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import type { Decision } from "../src/decision.ts";
 import {
   changeProposal,
+  countProposals,
   getDecision,
   listDecisions,
   proposeDecision,
@@ -353,4 +354,28 @@ test("the list starts with proposals, then the latest settled, and keeps to the 
   expect((await all())[0]!.id).toBe(open.id);
   expect(await ids("proposed", "decided")).toEqual([open.id, newer.id]);
   expect((await ids("dropped", "replaced")).sort()).toEqual([older.id, dropped.id]);
+});
+
+test("counting a member's open proposals costs the same however many decisions there are", async () => {
+  async function count() {
+    let rows = 0;
+    const measured = {
+      prepare: (sql: string) => ({
+        bind: (...values: unknown[]) => ({
+          first: async (column: string) => {
+            const { results, meta } = await db.prepare(sql).bind(...values).all();
+            rows = meta.rows_read;
+            return results[0]![column];
+          },
+        }),
+      }),
+    };
+    return { count: await countProposals(measured as unknown as D1Database, "bob"), rows };
+  }
+  await proposeDecision(db, alice, "decisions", { ...content, owner: "Bob" });
+  const few = await count();
+  expect(few.count).toBe(1);
+  for (let i = 0; i < 10; i++) await recordDecision(db, "bob", "decisions", content);
+  await proposeDecision(db, alice, "decisions", content);
+  expect(await count()).toEqual(few);
 });

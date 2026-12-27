@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Decision } from "../../../src/decision.ts";
 import { ApiError, settleProposal } from "../../_lib/api.ts";
 import { type LoadedDecision, loadDecision } from "../../_lib/load-decisions.ts";
+import { useViewer } from "../../_ui/viewer.tsx";
 
 const PAUSE_AFTER_CHANGE_MS = 1500;
 
@@ -10,6 +11,7 @@ export type Problem = "changed" | "already-replaced" | "failed" | "unknown" | "s
 /** Keeps a proposal current while it is read, and settles it. A settled decision never changes, so it is only shown. */
 export function useProposal(loaded: LoadedDecision) {
   const { id } = loaded.decision;
+  const { refresh } = useViewer();
   const [shown, setShown] = useState(loaded);
   const [isBusy, setIsBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -60,6 +62,7 @@ export function useProposal(loaded: LoadedDecision) {
       const decision = await settleProposal(id, state, shown.decision.revision);
       setShown((before) => ({ ...before, decision }));
       setSettledHere(true);
+      refresh();
     } catch (error) {
       await explain(error);
     }
@@ -89,6 +92,7 @@ export function useProposal(loaded: LoadedDecision) {
     showSaved(decision: Decision) {
       setProblem(null);
       setShown((before) => ({ ...before, decision }));
+      refresh();
     },
   };
 }

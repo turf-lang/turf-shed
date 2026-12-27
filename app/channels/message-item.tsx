@@ -1,5 +1,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import type { ThreadDecision } from "../../src/decision.ts";
 import type { AnnouncedHandoff, Message } from "../../src/message.ts";
 import { ApiError } from "../_lib/api.ts";
 import { canEdit, type Entry } from "../_lib/chat.ts";
@@ -8,6 +9,7 @@ import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
 import { Avatar } from "../_ui/avatar.tsx";
 import { Author, Profile } from "../_ui/people.tsx";
 import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
+import { DecisionState } from "../_ui/decision-state.tsx";
 import Link from "../_ui/link.tsx";
 import { MessageBody } from "./message-body.tsx";
 import { MessageEditor } from "./message-editor.tsx";
@@ -39,6 +41,7 @@ export function MessageItem({ entry, viewer, chat, editing, isInThread = false }
   function menuItems(): MenuItem[] {
     if (deletedAt) return [];
     const { handoff } = message;
+    const decisionId = message.decisionId ?? message.decisions.at(-1)?.id;
     const link = `/channels/${message.channel}/${message.threadId ?? id}`;
     const items: (MenuItem | false)[] = [
       !isInThread && {
@@ -52,6 +55,12 @@ export function MessageItem({ entry, viewer, chat, editing, isInThread = false }
         shortcut: "h",
         icon: "handoff",
         run: () => router.push(`/handoffs/${handoff.id}`),
+      },
+      decisionId !== undefined && {
+        label: "Read the decision",
+        shortcut: "o",
+        icon: "decision",
+        run: () => router.push(`/decisions/${decisionId}`),
       },
       {
         label: "Copy text",
@@ -140,6 +149,7 @@ export function MessageItem({ entry, viewer, chat, editing, isInThread = false }
             </p>
           )}
           {message.handoff && <HandoffCard handoff={message.handoff} />}
+          {!isInThread && message.decisions.map((decision) => <DecisionCard key={decision.id} decision={decision} />)}
           {!isInThread && message.replyCount > 0 && (
             <Link className="post-thread" href={threadHref}>
               {countReplies(message.replyCount)}
@@ -176,6 +186,16 @@ function HandoffCard({ handoff }: { handoff: AnnouncedHandoff }) {
         {handoff.repo} on {handoff.branch}
       </span>
       <span className="handoff-read">Read the handoff</span>
+    </Link>
+  );
+}
+
+function DecisionCard({ decision: { id, outcome, state } }: { decision: ThreadDecision }) {
+  return (
+    <Link className="handoff-card" data-menu-area href={`/decisions/${id}`}>
+      <DecisionState state={state} />
+      <span className="handoff-next">{outcome}</span>
+      <span className="handoff-read">Read the decision</span>
     </Link>
   );
 }

@@ -1,7 +1,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { arrangeThread, lastEditable, selectMessages } from "../_lib/chat.ts";
+import type { ThreadDecision } from "../../src/decision.ts";
 import { Chevron } from "../_ui/chevron.tsx";
+import { DecisionState } from "../_ui/decision-state.tsx";
 import Link from "../_ui/link.tsx";
 import { AgentHint } from "./agent-hint.tsx";
 import { LoadingMessages } from "../_ui/loading.tsx";
@@ -44,12 +46,25 @@ export function Thread({ id, conversation, chat, viewer }: Props) {
         <h2 ref={heading} tabIndex={-1}>
           Thread
         </h2>
+        {start && !start.deletedAt && (
+          <Link
+            className="icon-button pane-end"
+            href={`/decisions/new?${new URLSearchParams({ channel, thread: `${id}` })}`}
+            aria-label="Propose a decision from this thread"
+            title="Propose a decision from this thread"
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M4 4h12v12H4zM7 10.2l2.2 2.2L13.2 8" />
+            </svg>
+          </Link>
+        )}
         <Link className="icon-button pane-close pane-end" href={channelHref} aria-label="Close thread">
           <svg viewBox="0 0 20 20" aria-hidden="true">
             <path d="M5 5l10 10M15 5 5 15" />
           </svg>
         </Link>
       </header>
+      {start && start.decisions.length > 0 && <Outcomes decisions={start.decisions} />}
       {thread.problem && (
         <MissingPane href={channelHref}>
           {thread.problem === "not-found" ? "There’s no thread here." : "This thread didn’t load."}
@@ -99,6 +114,23 @@ export function Thread({ id, conversation, chat, viewer }: Props) {
         </>
       )}
     </aside>
+  );
+}
+
+/** Stays above the replies, so that nobody has to read a long thread to learn how it ended. */
+function Outcomes({ decisions }: { decisions: ThreadDecision[] }) {
+  return (
+    <ul className="thread-outcomes" aria-label="Decisions from this thread">
+      {decisions.map(({ id, outcome, state }) => (
+        <li key={id}>
+          <Link className="thread-outcome" href={`/decisions/${id}`}>
+            <DecisionState state={state} />
+            <strong>{outcome}</strong>
+            <Chevron direction="right" />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

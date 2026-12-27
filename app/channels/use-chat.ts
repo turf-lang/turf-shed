@@ -8,6 +8,7 @@ import { type FailureReason, failureReason } from "../_lib/use-api.ts";
 const ACTIVITY = ["pointerdown", "pointermove", "keydown", "wheel"] as const;
 
 type Page = { messages: Message[]; cursor: number };
+type SidebarData = { channels: Channel[]; toDecide: number };
 
 export type Conversation = {
   channel: string;
@@ -25,6 +26,8 @@ export type Chat = ReturnType<typeof useChat>;
 /** Keeps the channel list current, and the open channel's messages when there is one. */
 export function useChat(channel: string | null) {
   const [channels, setChannels] = useState<Channel[] | null>(null);
+  const [toDecide, setToDecide] = useState(0);
+  const refreshNow = useRef(() => {});
   const [conversations, setConversations] = useState<ReadonlyMap<string, Conversation>>(new Map());
   const latestConversations = useRef(conversations);
   latestConversations.current = conversations;
@@ -52,17 +55,23 @@ export function useChat(channel: string | null) {
     let isRead = false;
     setProblem(null);
 
+    async function loadList(): Promise<Channel[]> {
+      const { channels, toDecide } = await getJson<SidebarData>("/channels", signal);
+      setToDecide(toDecide);
+      return channels;
+    }
+
     async function open(name: string): Promise<Channel[]> {
-      const list = getJson<{ channels: Channel[] }>("/channels", signal);
+      const list = loadList();
       const messages = getJson<Page>(`${pathOf(name)}/messages`, signal);
       // When both fail, only the messages' error is handled below.
       list.catch(() => {});
       // The list still has to appear beside a channel that does not exist.
       const page = await messages.catch(async (error) => {
-        setChannels((await list).channels);
+        setChannels(await list);
         throw error;
       });
-      const { channels } = await list;
+      const channels = await list;
       cursor = page.cursor;
       const conversation = {
         channel: name,
@@ -77,10 +86,11 @@ export function useChat(channel: string | null) {
 
     async function update(name: string): Promise<Channel[]> {
       for (;;) {
-        const page: Page & { channels: Channel[] } = await getJson(`${pathOf(name)}/updates?after=${cursor}`, signal);
+        const page: Page & SidebarData = await getJson(`${pathOf(name)}/updates?after=${cursor}`, signal);
         const isFull = page.messages.length === MESSAGE_PAGE;
         // After a long time away, the newest messages cost less than everything that was missed.
         if (isReopening && isFull) return open(name);
+        setToDecide(page.toDecide);
         cursor = page.cursor;
         if (page.messages.length > 0 || isReopening) {
           const readThrough = isReopening ? lastReadIn(page.channels, name) : null;
@@ -99,7 +109,7 @@ export function useChat(channel: string | null) {
 
     async function refresh() {
       if (channel === null) {
-        setChannels((await getJson<{ channels: Channel[] }>("/channels", signal)).channels);
+        setChannels(await loadList());
         return;
       }
       const latest = cursor === null ? await open(channel) : await update(channel);
@@ -150,6 +160,7 @@ export function useChat(channel: string | null) {
       if (wasQuiet) void run();
     }
 
+    refreshNow.current = () => void run();
     void run();
     for (const type of ACTIVITY) document.addEventListener(type, onActivity, { capture: true, passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -207,8 +218,10 @@ export function useChat(channel: string | null) {
     setChannels((list) => list && list.map((c) => (c.name === name ? { ...c, unread: false, mentionId: 0 } : c)));
   }, []);
 
+  const refresh = useCallback(() => refreshNow.current(), []);
+
   const conversation = (channel !== null && conversations.get(channel)) || null;
-  return { channels, conversation, problem, receive, loadEarlier, post, edit, pin, remove, markChannelRead };
+  return { channels, toDecide, conversation, problem, refresh, receive, loadEarlier, post, edit, pin, remove, markChannelRead };
 }
 
 /** Loads a thread into the conversation. `receive` must keep its identity between renders. */

@@ -274,3 +274,17 @@ test("another site cannot settle, record, propose or change a decision, and neit
   }
   expect((await call("alice", "GET", "/decisions")).body.decisions).toEqual([decision]);
 });
+
+test("the requests a page repeats say how many proposals wait for the person who owns them", async () => {
+  const { decision } = (await call("alice", "POST", "/channels/general/decisions", { ...proposal, owner: "Bob" })).body;
+  const counts = async (member: string) => {
+    const list = await call(member, "GET", "/channels");
+    const updates = await call(member, "GET", "/channels/general/updates?after=0");
+    return [list.body.toDecide, updates.body.toDecide];
+  };
+  expect(await counts("bob")).toEqual([1, 1]);
+  expect(await counts("alice")).toEqual([0, 0]);
+
+  await call("alice", "POST", `/decisions/${decision.id}/settle`, { state: "decided", revision: decision.revision });
+  expect(await counts("bob")).toEqual([0, 0]);
+});

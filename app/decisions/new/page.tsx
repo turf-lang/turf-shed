@@ -59,6 +59,7 @@ type ProposeProps = Source & { startChannel: string | null; viewer: string; chan
 
 function Propose({ thread, replaced, startChannel, viewer, channels }: ProposeProps) {
   const router = useRouter();
+  const { refresh } = useViewer();
   const channelId = useId();
   const [channel, setChannel] = useState(
     () => [startChannel, DEFAULT_CHANNEL].find((name) => name !== null && channels.includes(name)) ?? channels[0]!,
@@ -74,6 +75,7 @@ function Propose({ thread, replaced, startChannel, viewer, channels }: ProposePr
         save={async (draft, submitter) => {
           const input = thread ? { ...draft, thread: thread.id } : draft;
           const { id } = await createDecision(thread?.channel ?? channel, input, submitter === "decided");
+          refresh();
           router.replace(`/decisions/${id}`);
         }}
         explain={(error) =>

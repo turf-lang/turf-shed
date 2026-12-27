@@ -11,6 +11,8 @@ import Link from "./link.tsx";
 type Props = {
   /** Null until the list has loaded. */
   channels: Channel[] | null;
+  /** How many proposals wait for the viewer, who owns them. */
+  toDecide: number;
   open: string | null;
   viewer: string | null;
   /** The page that is open, when it is not a channel. */
@@ -23,7 +25,7 @@ type Props = {
 };
 
 export function Sidebar(props: Props) {
-  const { channels, open, viewer, section, markRead, isAdding, setIsAdding, openSettings, openSwitcher } = props;
+  const { channels, toDecide, open, viewer, section, markRead, isAdding, setIsAdding, openSettings, openSwitcher } = props;
   const draftCount = useDraftCount();
   const openMenu = useContextMenu();
 
@@ -69,6 +71,7 @@ export function Sidebar(props: Props) {
               <path d="M4 4h12v12H4zM7 10.2l2.2 2.2L13.2 8" />
             </svg>
             Decisions
+            {toDecide > 0 && <span className="count">{toDecide} to decide</span>}
           </Link>
         </div>
         {channels && (

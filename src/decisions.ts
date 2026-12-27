@@ -117,6 +117,15 @@ export async function listDecisions(db: D1Database, states: DecisionState[], wor
   return results.map(toDecision);
 }
 
+/** How many open proposals wait for the member who owns them. */
+export async function countProposals(db: D1Database, memberId: string): Promise<number> {
+  const count = await db
+    .prepare("SELECT COUNT(*) AS count FROM decisions WHERE owner_id = ?1 AND state = 'proposed'")
+    .bind(memberId)
+    .first<number>("count");
+  return count!;
+}
+
 /** Starts a thread in the channel, unless the input names one. The owner is the actor's member, unless it names one. */
 export async function proposeDecision(
   db: D1Database,
