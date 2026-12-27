@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { arrangeThread, lastEditable, selectMessages } from "../_lib/chat.ts";
 import { Chevron } from "../_ui/chevron.tsx";
+import { AgentHint } from "./agent-hint.tsx";
 import { Composer } from "./composer.tsx";
 import { MessageItem } from "./message-item.tsx";
 import { MessageLog } from "./message-log.tsx";
@@ -89,6 +90,7 @@ export function Thread({ id, conversation, chat, viewer }: Props) {
               />
             ))}
           </MessageLog>
+          {start.agent !== null && <AgentHint agent={start.agent} channel={channel} thread={id} />}
           <Composer
             draftKey={`${channel}/${id}`}
             label="Reply"

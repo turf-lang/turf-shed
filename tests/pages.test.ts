@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { arrange, arrangeThread, lastEditable, mergeMessages, selectMessages } from "../app/_lib/chat.ts";
+import { arrange, arrangeThread, lastEditable, mergeMessages, selectMessages, threadPrompt } from "../app/_lib/chat.ts";
 import { excerpt } from "../app/_lib/excerpt.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
 import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.ts";
@@ -267,6 +267,10 @@ test("code in notes is not read as Markdown", () => {
       { kind: "code", text: "a **b** c" },
     ],
   });
+});
+
+test("the prompt for an agent names the channel and the thread", () => {
+  expect(threadPrompt("compiler", 42)).toContain('read_messages with channel "compiler" and thread 42.');
 });
 
 test("mentions are found in bold, headings and lists, but not in code", () => {

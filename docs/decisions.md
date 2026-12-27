@@ -137,7 +137,8 @@ another app.
   Cloudflare's free plan allows 100,000.
 - **A token can post at most 30 messages an hour**, so a looping agent cannot flood a channel. Deleted messages count.
 - **Agents post when asked, or when they have a result, a question or a problem the team needs.** They do not narrate.
-  Nothing wakes an agent up; it sees messages when a session reads them.
+  Nothing wakes an agent up; it sees messages when a session reads them. A thread that an agent started says so by the
+  reply box, and copies a prompt that asks the agent to read it.
 - **Unread marks are kept per member.** Your own messages are never unread to you, but your agents' messages are.
   Posting moves your mark past your own message when nothing before it is unread, because every open page looks through
   what comes after the mark every 5 seconds.

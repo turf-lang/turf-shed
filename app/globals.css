@@ -1438,6 +1438,17 @@ button.sidebar-link {
   cursor: pointer;
 }
 
+.agent-hint {
+  flex: none;
+  padding: 0 var(--gutter) 8px;
+  font-size: 0.875rem;
+}
+
+.agent-hint .link-button {
+  margin-block: -10px;
+  padding-block: 10px;
+}
+
 .composer {
   position: relative;
   flex: none;
