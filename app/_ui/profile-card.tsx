@@ -4,6 +4,7 @@ import { findPerson, hueOf } from "../_lib/people.ts";
 import { formatAge, formatDate } from "../_lib/time.ts";
 import { Avatar } from "./avatar.tsx";
 import { Floating } from "./floating.tsx";
+import { Listening } from "./listening.tsx";
 
 /** A member, or one of their agents. */
 export type Who = { name: string; agent: string | null };
@@ -112,6 +113,11 @@ function AgentFacts({ who, person }: { who: Who; person: Person | undefined }) {
         <p className="quiet">
           {agent.lastPostAt ? `Last posted ${formatAge(agent.lastPostAt)}` : "Hasn’t posted yet"}
           {!agent.isActive && ", and can’t post any more"}
+        </p>
+      )}
+      {agent?.isActive && (
+        <p>
+          <Listening isOn={agent.isListening} />
         </p>
       )}
     </div>

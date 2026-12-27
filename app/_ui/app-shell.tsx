@@ -27,8 +27,8 @@ import { Sidebar } from "./sidebar.tsx";
 import { Switcher } from "./switcher.tsx";
 import { ViewerContext } from "./viewer.tsx";
 
-const SECTIONS = ["handoffs", "decisions", "known-issues"] as const;
-const SECTION_TITLES = { handoffs: "Handoffs", decisions: "Decisions", "known-issues": "Known issues" };
+const SECTIONS = ["for-you", "handoffs", "decisions", "known-issues"] as const;
+const SECTION_TITLES = { "for-you": "For you", handoffs: "Handoffs", decisions: "Decisions", "known-issues": "Known issues" };
 
 const loadMe = (signal: AbortSignal) => getJson<{ name: string }>("/me", signal);
 
@@ -144,6 +144,12 @@ function Shell({ children }: { children: ReactNode }) {
       { label: "Find…", shortcut: "f", icon: "search", run: () => setIsFinding(true) },
       channels !== null && { label: "New channel", shortcut: "n", icon: "plus", run: addChannel },
       !isChat && { label: "Go to channels", shortcut: "c", icon: "thread", run: () => router.push("/") },
+      section !== "for-you" && {
+        label: "Go to For you",
+        shortcut: "y",
+        icon: "for-you",
+        run: () => router.push("/for-you"),
+      },
       section !== "handoffs" && {
         label: "Go to handoffs",
         shortcut: "h",

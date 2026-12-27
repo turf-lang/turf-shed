@@ -122,7 +122,12 @@ export function Thread({ id, conversation, chat, viewer, target }: Props) {
               />
             ))}
           </MessageLog>
-          {start.agent !== null && <AgentHint agent={start.agent} channel={channel} thread={id} />}
+          <AgentHint
+            messages={[start, ...entries.map(({ message }) => message)]}
+            viewer={viewer}
+            channel={channel}
+            thread={id}
+          />
           <Composer
             draftKey={`${channel}/${id}`}
             label="Reply"

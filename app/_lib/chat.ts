@@ -107,7 +107,7 @@ function isSameDay(a: string, b: string): boolean {
   return new Date(a).toDateString() === new Date(b).toDateString();
 }
 
-/** What to tell an agent so that it reads a thread it cannot be notified about. */
+/** What to tell an agent that is not listening, so that it reads a thread. */
 export function threadPrompt(channel: string, thread: number): string {
-  return `Read the replies to your thread on Shed: call read_messages with channel "${channel}" and thread ${thread}. Then tell me what they say and what you would do next.`;
+  return `Read a thread on Shed: call read_messages with channel "${channel}" and thread ${thread}. Then tell me what is new and what you would do next.`;
 }

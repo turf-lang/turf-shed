@@ -123,7 +123,7 @@ export function useChat(channel: string | null) {
       isReopening = false;
       rememberChannel(channel);
       const isSeen = isVisible();
-      setChannels(isSeen ? latest.map((c) => (c.name === channel ? { ...c, unread: false, mentionId: 0 } : c)) : latest);
+      setChannels(isSeen ? latest.map((c) => (c.name === channel ? { ...c, unread: false, mentionId: 0, newsCount: 0 } : c)) : latest);
       if (!isSeen) return;
       isRead = true;
       if (latest.some((c) => c.name === channel && c.unread)) await markRead(channel, cursor!);
@@ -245,7 +245,7 @@ export function useChat(channel: string | null) {
 
   const markChannelRead = useCallback(async ({ name, cursor }: Channel) => {
     await markRead(name, cursor);
-    setChannels((list) => list && list.map((c) => (c.name === name ? { ...c, unread: false, mentionId: 0 } : c)));
+    setChannels((list) => list && list.map((c) => (c.name === name ? { ...c, unread: false, mentionId: 0, newsCount: 0 } : c)));
   }, []);
 
   const refresh = useCallback(() => refreshNow.current(), []);

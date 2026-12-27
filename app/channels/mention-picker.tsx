@@ -1,13 +1,18 @@
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useState } from "react";
 import { flushSync } from "react-dom";
+import { labelOf, listAgents, suggestAgents, type TeamAgent } from "../_lib/agents.ts";
 import { getJson } from "../_lib/api.ts";
 import { loadChoices } from "../_lib/load-choices.ts";
 import { mentionBefore, suggestNames } from "../_lib/mentions.ts";
 import { type Choice, narrowChoices, referenceTyped } from "../_lib/references.ts";
 import { Avatar } from "../_ui/avatar.tsx";
 import { Icon, type IconName } from "../_ui/icon.tsx";
+import { Listening } from "../_ui/listening.tsx";
+import { usePeople } from "../_ui/people.tsx";
 
 const MOST_SHOWN = 5;
+const MOST_AGENTS_SHOWN = 4;
+const AGENTS_FRESH_MS = 30_000;
 
 const KINDS: { word: string; icon: IconName; about: string }[] = [
   { word: "decision:", icon: "decision", about: "Mention a decision" },
@@ -28,12 +33,13 @@ function loadMembers(): Promise<string[]> {
   return members;
 }
 
-/** Suggests teammates, decisions, known issues and handoffs while an @ is being typed. Spread `field` on the text field, and offer it each key first. */
+/** Suggests teammates, agents, decisions, known issues and handoffs while an @ is being typed. Spread `field` on the text field, and offer it each key first. */
 export function useMentionPicker(
   textarea: RefObject<HTMLTextAreaElement | null>,
   text: string,
   change: (text: string) => void,
 ) {
+  const { people, refresh } = usePeople();
   const [names, setNames] = useState<string[]>([]);
   const [choices, setChoices] = useState<Choice[]>([]);
   const [caret, setCaret] = useState<number | null>(null);
@@ -45,12 +51,18 @@ export function useMentionPicker(
   const isWanted = mention !== null && mention.start !== dismissedAt;
   const reference = isWanted ? referenceTyped(mention.typed) : null;
   const kind = reference?.kind ?? null;
-  const found = !isWanted ? [] : reference ? offerChoices(choices, kind!, reference.rest) : offerNames(names, mention.typed);
+  const found = !isWanted ? [] : reference ? offerChoices(choices, kind!, reference.rest) : offerNames(names, listAgents(people, null), mention.typed);
   const chosen = Math.min(at, found.length - 1);
 
   useEffect(() => {
-    if (isWanted) loadMembers().then(setNames, () => {});
-  }, [isWanted]);
+    if (!isWanted) return;
+    loadMembers().then(setNames, () => {});
+    refresh(AGENTS_FRESH_MS);
+  }, [isWanted, refresh]);
+
+  useEffect(() => {
+    document.getElementById(`${listId}-${chosen}`)?.scrollIntoView({ block: "nearest" });
+  }, [listId, chosen]);
 
   useEffect(() => {
     if (kind === null) return;
@@ -62,6 +74,7 @@ export function useMentionPicker(
   }, [kind]);
 
   function track(field: HTMLTextAreaElement) {
+    setAt(0);
     setCaret(field.selectionStart === field.selectionEnd ? field.selectionStart : null);
     if (!mentionBefore(field.value, field.selectionStart)) setDismissedAt(null);
   }
@@ -121,7 +134,7 @@ export function useMentionPicker(
   return { field, list, takeKey, track };
 }
 
-function offerNames(names: string[], typed: string): Option[] {
+function offerNames(names: string[], agents: TeamAgent[], typed: string): Option[] {
   const people = suggestNames(names, typed).slice(0, MOST_SHOWN);
   const kinds = KINDS.filter(({ word }) => word.startsWith(typed.toLowerCase()));
   return [
@@ -132,6 +145,19 @@ function offerNames(names: string[], typed: string): Option[] {
         <>
           <Avatar name={name} />
           <span className="clipped">{name}</span>
+        </>
+      ),
+    })),
+    ...suggestAgents(agents, typed).slice(0, MOST_AGENTS_SHOWN).map((agent) => ({
+      text: labelOf(agent),
+      isFinished: true,
+      row: (
+        <>
+          <Avatar name={agent.owner} agent={agent.name} />
+          <span className="clipped">
+            {agent.name} <span className="quiet">via {agent.owner}</span>
+          </span>
+          <Listening isOn={agent.isListening} />
         </>
       ),
     })),

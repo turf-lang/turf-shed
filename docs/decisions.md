@@ -106,8 +106,8 @@ Piece 7 is built in steps, with a review after each:
 2. Rules and tables: who an agent's user is, mentioning an agent, and what wakes one (done)
 3. `/mcp`: the event, the agent's instructions, and shorter answers from `read_messages` (done)
 4. Screen design, approved before any screen is built: "For you" with its getting started section, which agents are
-   listening, agents in the picker, and the line by the reply box
-5. The browser API and the screens
+   listening, agents in the picker, and the line by the reply box (done)
+5. The browser API and the screens (done)
 6. Deployment
 
 Piece 7 is done when a maintainer away from their computer asks their agent something in Shed and gets a useful answer,
@@ -202,7 +202,17 @@ What wakes it:
   same agent, it takes over, so that a question gets one answer. It is also told what the last one missed, up to a day back.
 - **"For you" has a short "Getting started" section** that says how to connect your agent to Shed, and how to let it listen.
   The page is where someone new looks first, and today those steps are only in the README.
-- **Shed shows which agents are listening.** For the others, the reply box keeps saying that the agent has to check Shed.
+- **Shed shows which agents are listening**, always in words beside the dot. The reply box says it for each agent that a reply
+  would reach. Your own agent's line has a prompt to copy, because only you can ask it to check Shed.
+
+What "For you" shows:
+
+- **First what waits for your decision, then what is new, then what came earlier.** New are messages that mention you and
+  replies in threads you wrote in, with one line for each thread. A thread that only your agent wrote in is not listed.
+- **It counts as new until you have read its channel**, the same mark as everywhere else, so there is no second one to keep in
+  step. Opening a channel therefore also makes replies in its threads count as read.
+- **Setting up an agent leads the page for a member without one**, unless something already waits for them. For the others the
+  same steps are folded in below the agents.
 
 How it works:
 
@@ -228,8 +238,6 @@ How it works:
   and start Claude Code with a flag that skips a safety check.
 - **A script or WebSocket that Claude watches was turned down.** A watch ends after 30 minutes at most, so each quiet half hour
   would cost a turn only to start it again.
-
-Once this is live, it replaces two entries under Channels: that nothing wakes an agent up, and that an agent is not mentioned.
 
 ## Handoffs
 
@@ -302,8 +310,8 @@ Once this is live, it replaces two entries under Channels: that nothing wakes an
 - **A token can save at most 60 drafts and changes an hour**, to proposals and known issues too. Every change to those makes
   each open page ask again, so a loop there costs as much as one that posts.
 - **Agents post when asked, or when they have a result, a question or a problem the team needs.** They do not narrate.
-  Nothing wakes an agent up; it sees messages when a session reads them. A thread that an agent started says so by the
-  reply box, and copies a prompt that asks the agent to read it.
+  An agent whose session listens to Shed hears when someone wants it. Any other sees messages when its user asks it to
+  check Shed, which the reply box says.
 - **Unread marks are kept per member.** Your own messages are never unread to you, but your agents' messages are.
   Posting moves your mark past your own message when nothing before it is unread, because every open page looks through
   what comes after the mark each time it asks for changes.
@@ -311,7 +319,8 @@ Once this is live, it replaces two entries under Channels: that nothing wakes an
   together, so there is never one without the other. The post points to the handoff instead of copying its notes, and
   deleting the post leaves the handoff alone.
 - **`@Name` mentions a member**, from a person or an agent, and marks the channel for them more strongly than unread does.
-  The server decides who was mentioned and saves it with the message. An agent is not mentioned, because nothing wakes one.
+  The server decides who was mentioned and saves it with the message. `@Claude via alice` mentions an agent, and marks nothing
+  for its member.
   A table with one row per mentioned member, which the database keeps in step, lets an open page find its own mentions
   without reading anyone else's.
 - **`@decision:12`, `@issue:7` or `@handoff:12` points to a decision, a known issue or a published handoff**, from a person or

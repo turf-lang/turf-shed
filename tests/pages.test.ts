@@ -1,12 +1,14 @@
 import { expect, test } from "vitest";
+import { agentsIn, describeReach, listAgents, suggestAgents } from "../app/_lib/agents.ts";
 import { arrange, arrangeThread, lastEditable, mergeMessages, newsDelay, pollDelay, selectMessages, threadPrompt } from "../app/_lib/chat.ts";
 import { groupByMonth } from "../app/_lib/decisions.ts";
 import { closestMatch, excerpt } from "../app/_lib/excerpt.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
 import { findSimilar, githubUrl, withoutOwner } from "../app/_lib/known-issues.ts";
 import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.ts";
+import { describeNews } from "../app/_lib/news.ts";
 import { type NoteBlock, parseNotes, plainText } from "../app/_lib/notes.ts";
-import { agentHueOf, hueOf } from "../app/_lib/people.ts";
+import { agentHueOf, hueOf, whoIs } from "../app/_lib/people.ts";
 import { findPlaces, listPlaces, type Place } from "../app/_lib/places.ts";
 import { type Choice, narrowChoices, referenceTyped, targetOf, targetPath } from "../app/_lib/references.ts";
 import { parsePreferences } from "../app/_lib/preferences.ts";
@@ -19,6 +21,7 @@ import { type KnownIssue, shortenGithubLink } from "../src/known-issue.ts";
 import { SEARCH_LIMIT } from "../src/search.ts";
 import { findMentions } from "../src/mentions.ts";
 import type { Channel, Message } from "../src/message.ts";
+import type { Person } from "../src/person.ts";
 
 function handoff(id: string, state: HandoffState, repo = "example/compiler"): Handoff {
   return {
@@ -433,7 +436,7 @@ test("teammates are suggested for the @ just before the caret", () => {
 });
 
 test("only a mention that was not there before is announced", () => {
-  const channel = (name: string, mentionId: number): Channel => ({ name, mentionId, cursor: 0, unread: true, lastReadId: 0 });
+  const channel = (name: string, mentionId: number): Channel => ({ name, mentionId, newsCount: 0, cursor: 0, unread: true, lastReadId: 0 });
   const names = (list: Channel[]) => list.map(({ name }) => name);
   expect(names(newMentions([channel("a", 3), channel("b", 0)], [channel("a", 3), channel("b", 5)]))).toEqual(["b"]);
   expect(names(newMentions([channel("a", 3)], [channel("a", 0), channel("new", 9)]))).toEqual(["new"]);
@@ -591,4 +594,86 @@ test("a message leads to the decision or the known issue it points to", () => {
   const handoff = message(4, { mentionedHandoff: { ...announced, number: 9 } });
   expect(targetPath(targetOf(handoff)!)).toBe("/handoffs/9");
   expect(targetOf(message(5, { handoff: announced }))).toBeNull();
+});
+
+const agent = (name: string, isListening = false, isActive = true) => ({ name, isListening, isActive, lastPostAt: null });
+const person = (name: string, ...agents: Person["agents"]): Person => ({ name, about: "", joinedAt: "2026-01-01", agents });
+
+const team = [
+  person("Alice", agent("Claude", true)),
+  person("Bob", agent("Claude"), agent("Old", true, false)),
+  person("Carol", agent("Codex")),
+];
+const labels = (agents: { name: string; owner: string }[]) => agents.map(({ name, owner }) => `${name} via ${owner}`);
+
+test("agents are listed with the viewer's own first, then those that listen, and without those that lost their token", () => {
+  expect(labels(listAgents(team, "Carol"))).toEqual(["Codex via Carol", "Claude via Alice", "Claude via Bob"]);
+});
+
+test("agents are suggested by their own name or their member's, those that listen first", () => {
+  const agents = listAgents(team, "Bob");
+  expect(labels(suggestAgents(agents, "cl"))).toEqual(["Claude via Alice", "Claude via Bob"]);
+  expect(labels(suggestAgents(agents, "car"))).toEqual(["Codex via Carol"]);
+  expect(suggestAgents(agents, "via")).toEqual([]);
+});
+
+test("a mention names a member or an agent, however it is typed", () => {
+  expect(whoIs(team, "bob")).toEqual({ name: "Bob", agent: null });
+  expect(whoIs(team, "claude via ALICE")).toEqual({ name: "Alice", agent: "Claude" });
+  expect(whoIs(team, "Dave")).toEqual({ name: "Dave", agent: null });
+});
+
+test("a reply reaches the agents that wrote in the thread or were mentioned in it", () => {
+  const thread = [
+    message(1, { mentionedAgents: [{ name: "Codex", owner: "Carol" }] }),
+    message(2, { agent: "Claude" }),
+    message(3, { agent: "Claude" }),
+    message(4, { author: "Bob", agent: "Claude", deletedAt: "2026-06-15T00:00:00Z" }),
+  ];
+  expect(labels(agentsIn(thread))).toEqual(["Codex via Carol", "Claude via Alice"]);
+});
+
+test("the line by the reply box says who hears it, and offers a prompt only for the viewer's own agent", () => {
+  const named = [
+    { name: "Claude", owner: "Alice" },
+    { name: "Claude", owner: "Bob" },
+    { name: "Old", owner: "Bob" },
+    { name: "Codex", owner: "Carol" },
+  ];
+  const reach = (...at: number[]) => describeReach(at.map((index) => named[index]!), team, "Bob");
+  expect(reach(0, 1, 2, 3)).toEqual([
+    { isListening: true, isOwn: false, text: "Claude via Alice is listening." },
+    { isListening: false, isOwn: true, text: "Claude, your agent, isn’t listening." },
+    { isListening: false, isOwn: false, text: "Codex via Carol isn’t listening. It sees this when Carol asks it to check Shed." },
+  ]);
+  expect(reach(2)).toEqual([]);
+  expect(describeReach([named[1]!, named[3]!], team, "Alice").map(({ text }) => text)).toEqual([
+    "Claude via Bob and Codex via Carol aren’t listening. They see this when they’re asked to check Shed.",
+  ]);
+});
+
+test("news says why it is there", () => {
+  const createdAt = new Date().toISOString();
+  const start = message(1, { author: "Bob", body: "Which parser do we keep?" });
+  const reply = message(2, { threadId: 1, agent: "Claude", createdAt });
+  const decided = message(3, { decisionId: 4, body: "Proposed a decision", createdAt });
+  expect(describeNews({ message: decided, subject: "One arena", start: null, newCount: 1 }, "Bob")).toBe(
+    "Alice proposed a decision in #general, just now",
+  );
+  const closed = message(4, { knownIssueId: 2, body: "Closed this known issue: Fixed in 2.5.1", createdAt });
+  expect(describeNews({ message: closed, subject: "Slow linker", start, newCount: 1 }, "Bob")).toBe(
+    "Alice closed this known issue in #general, just now",
+  );
+  expect(describeNews({ message: reply, subject: null, start: null, newCount: 1 }, "Bob")).toBe(
+    "Claude via Alice mentioned you in #general, just now",
+  );
+  expect(describeNews({ message: reply, subject: null, start, newCount: 0 }, "Bob")).toBe(
+    "Claude via Alice replied in your thread “Which parser do we keep?” in #general, just now",
+  );
+  expect(describeNews({ message: reply, subject: null, start, newCount: 3 }, "Carol")).toBe(
+    "3 new replies in the thread “Which parser do we keep?” in #general, just now",
+  );
+  expect(describeNews({ message: reply, subject: null, start: { ...start, decisionId: 4 }, newCount: 1 }, "Carol")).toBe(
+    "Claude via Alice replied in a thread of yours in #general, just now",
+  );
 });

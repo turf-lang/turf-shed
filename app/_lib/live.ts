@@ -5,8 +5,8 @@ import { createLive } from "./live-connection.ts";
 export const live = createLive(() => new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/live`));
 
 /** Hears when something of this kind changed, or may have changed before the page connected. Returns how to stop. */
-export function listenFor(topic: Topic, onNews: () => void): () => void {
+export function listenFor(topic: Topic | "any", onNews: () => void): () => void {
   return live.listen((change) => {
-    if (change === topic || (change === "connection" && live.isConnected())) onNews();
+    if (change === "connection" ? live.isConnected() : topic === "any" || change === topic) onNews();
   });
 }

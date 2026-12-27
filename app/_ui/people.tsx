@@ -7,11 +7,17 @@ const OPEN_MS = 400;
 /** Long enough to move the pointer from the name to the card. */
 const CLOSE_MS = 200;
 const STALE_MS = 5 * 60 * 1000;
+/** An agent starts and stops listening at any time. */
+const FRESH_MS = 60 * 1000;
+/** For someone who comes back from another window, perhaps after telling their agent to listen. */
+const RETURN_MS = 5 * 1000;
 
 type People = {
   people: Person[];
   /** False only until the first answer, so that nobody changes colour while being read. */
   isLoaded: boolean;
+  /** Loads everyone again if that was longer ago than `maxAgeMs`. */
+  refresh: (maxAgeMs?: number) => void;
   setAbout: (name: string, about: string) => void;
   open: (anchor: HTMLElement, who: Who) => void;
   hover: (anchor: HTMLElement, who: Who) => void;
@@ -21,6 +27,7 @@ type People = {
 const PeopleContext = createContext<People>({
   people: [],
   isLoaded: false,
+  refresh: () => {},
   setAbout: () => {},
   open: () => {},
   hover: () => {},
@@ -29,6 +36,24 @@ const PeopleContext = createContext<People>({
 
 export const usePeople = () => useContext(PeopleContext);
 
+/** For a part of the page that shows which agents are listening now. */
+export function useFreshPeople(): People {
+  const people = useContext(PeopleContext);
+  const { refresh } = people;
+  useEffect(() => {
+    const refreshIfVisible = (maxAgeMs: number) => document.visibilityState === "visible" && refresh(maxAgeMs);
+    const onReturn = () => refreshIfVisible(RETURN_MS);
+    onReturn();
+    const timer = setInterval(() => refreshIfVisible(FRESH_MS), FRESH_MS);
+    window.addEventListener("focus", onReturn);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", onReturn);
+    };
+  }, [refresh]);
+  return people;
+}
+
 /** Loads everyone's profile once, and shows one card at a time. */
 export function PeopleProvider({ children }: { children: ReactNode }) {
   const [people, setPeople] = useState<Person[] | null>(null);
@@ -36,8 +61,8 @@ export function PeopleProvider({ children }: { children: ReactNode }) {
   const loadedAt = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const refresh = useCallback(() => {
-    if (Date.now() - loadedAt.current < STALE_MS) return;
+  const refresh = useCallback((maxAgeMs = STALE_MS) => {
+    if (Date.now() - loadedAt.current < maxAgeMs) return;
     loadedAt.current = Date.now();
     getJson<{ people: Person[] }>("/people").then(
       (found) => setPeople(found.people),
@@ -76,7 +101,7 @@ export function PeopleProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh]);
 
-  const value = useMemo(() => ({ people: people ?? [], isLoaded: people !== null, ...actions }), [people, actions]);
+  const value = useMemo(() => ({ people: people ?? [], isLoaded: people !== null, refresh, ...actions }), [people, refresh, actions]);
   return (
     <PeopleContext value={value}>
       {children}

@@ -1,4 +1,4 @@
-import type { Person } from "../../src/person.ts";
+import { agentLabel, type Person } from "../../src/person.ts";
 
 const GOLDEN_ANGLE = 137.508;
 /** Gives the first member a blue. */
@@ -8,6 +8,17 @@ const AGENT_TURN = 111;
 
 export function findPerson(people: Person[], name: string): Person | undefined {
   return people.find((person) => person.name.toLowerCase() === name.toLowerCase());
+}
+
+/** Whom a mention names: a member, or an agent as "Claude via alice". */
+export function whoIs(people: Person[], mentioned: string): { name: string; agent: string | null } {
+  const isMentioned = (name: string) => name.toLowerCase() === mentioned.toLowerCase();
+  for (const { name, agents } of people) {
+    if (isMentioned(name)) return { name, agent: null };
+    const agent = agents.find((agent) => isMentioned(agentLabel(agent.name, name)));
+    if (agent) return { name, agent: agent.name };
+  }
+  return { name: mentioned, agent: null };
 }
 
 /** A colour that belongs to one member. Steps of the golden angle never land on a hue twice and keep members who joined

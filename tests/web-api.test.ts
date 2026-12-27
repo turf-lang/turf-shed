@@ -401,3 +401,19 @@ test("open known issues are listed by name, and a search finds closed ones too",
   for (let i = 0; i < SEARCH_LIMIT; i++) await add(`Release ${i}`);
   expect(await found("release")).toHaveLength(SEARCH_LIMIT);
 });
+
+test("what waits for a member comes with their news, and nobody sees another's", async () => {
+  const draft = await createDraft(db, alice, content);
+  const proposal = { outcome: "One arena per module", reason: "Speed" };
+  const own = await call("alice", "POST", "/channels/general/decisions", { ...proposal, owner: "Bob" });
+  expect(own.status).toBe(201);
+  await call("alice", "POST", "/channels/general/messages", { body: "@Bob see above" });
+
+  const forAlice = (await call("alice", "GET", "/for-you")).body;
+  expect(forAlice).toEqual({ drafts: [draft], proposals: [], news: [] });
+  const forBob = (await call("bob", "GET", "/for-you")).body;
+  expect(forBob.drafts).toEqual([]);
+  expect(forBob.proposals).toMatchObject([{ outcome: "One arena per module", owner: "Bob" }]);
+  expect(forBob.news[0]).toMatchObject({ message: { body: "@Bob see above" }, subject: null, start: null, newCount: 1 });
+  expect(forBob.news[1]).toMatchObject({ message: { body: "Proposed a decision" }, subject: "One arena per module" });
+});

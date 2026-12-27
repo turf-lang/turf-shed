@@ -41,6 +41,7 @@ maintainer has approved that exact command.
 - `app/_lib/use-search.ts`: how every search waits for a pause in the typing and avoids asking twice.
 - `app/_ui/finder.tsx`: the box that Ctrl+K and Ctrl+F open, with its keys and results.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
+- `app/for-you/`: what waits for the viewer, what was said to them, and the agents.
 - `app/channels/`: chat. `use-chat.ts` loads the channel list and the messages, and asks again when a signal
   arrives or time has passed.
 - `app/handoffs/`: the handoff list, and a handoff's page or review.
@@ -60,6 +61,7 @@ maintainer has approved that exact command.
 - `src/message.ts`, `src/messages.ts`, `src/message-input.ts`: the same three parts for channels and messages.
 - `src/decision.ts`, `src/decisions.ts`, `src/decision-input.ts`: the same three parts for decisions.
 - `src/known-issue.ts`, `src/known-issues.ts`, `src/known-issue-input.ts`: the same three parts for known issues.
+- `src/news.ts`: what was said to a member: mentions, and replies in threads they wrote in.
 - `src/calls.ts`: which messages call an agent, and which session listens for them.
 - `src/live.ts`: the connection every open page keeps, and telling those pages that something changed. A route that changes
   what others can see uses `announces`.

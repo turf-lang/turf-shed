@@ -18,7 +18,7 @@ type Props = {
   open: string | null;
   viewer: string | null;
   /** The page that is open, when it is not a channel. */
-  section: "handoffs" | "decisions" | "known-issues" | null;
+  section: "for-you" | "handoffs" | "decisions" | "known-issues" | null;
   markRead: (channel: Channel) => Promise<void>;
   isAdding: boolean;
   setIsAdding: (isAdding: boolean) => void;
@@ -29,6 +29,7 @@ type Props = {
 export function Sidebar(props: Props) {
   const { channels, toReview, toDecide, open, viewer, section, markRead, isAdding, setIsAdding, openSettings, openSwitcher } = props;
   const openMenu = useContextMenu();
+  const newsCount = channels?.reduce((sum, channel) => sum + channel.newsCount, 0) ?? 0;
 
   function menuFor(channel: Channel): MenuItem[] {
     const path = `/channels/${channel.name}`;
@@ -58,6 +59,11 @@ export function Sidebar(props: Props) {
             <Icon name="search" className="sidebar-icon" />
             Find…
           </button>
+          <Link className="sidebar-link" href="/for-you" aria-current={section === "for-you" ? "page" : undefined}>
+            <Icon name="for-you" className="sidebar-icon" />
+            For you
+            {newsCount > 0 && <span className="count">{newsCount > 99 ? "99+" : newsCount} new</span>}
+          </Link>
           <Link className="sidebar-link" href="/handoffs" aria-current={section === "handoffs" ? "page" : undefined}>
             <Icon name="handoff" className="sidebar-icon" />
             Handoffs

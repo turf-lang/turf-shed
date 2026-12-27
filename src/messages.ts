@@ -126,7 +126,20 @@ export async function listChannels(db: D1Database, memberId: string): Promise<Ch
         COALESCE((
           SELECT MAX(message_id) FROM message_mentions
           WHERE member_id = ?1 AND channel_id = c.id AND message_id > COALESCE(r.last_read_id, 0)
-        ), 0) AS mentionId
+        ), 0) AS mentionId,
+        (SELECT COUNT(*) FROM (
+          SELECT 1 FROM message_mentions
+          WHERE member_id = ?1 AND channel_id = c.id AND message_id > COALESCE(r.last_read_id, 0)
+          LIMIT 100
+        )) + (SELECT COUNT(DISTINCT thread_id) FROM (
+          SELECT n.thread_id FROM thread_news n
+          WHERE n.member_id = ?1 AND n.channel_id = c.id AND n.message_id > COALESCE(r.last_read_id, 0)
+            AND NOT EXISTS (
+              SELECT 1 FROM message_mentions x
+              WHERE x.member_id = ?1 AND x.channel_id = c.id AND x.message_id = n.message_id
+            )
+          LIMIT 100
+        )) AS newsCount
       FROM channels c
       LEFT JOIN channel_reads r ON r.channel_id = c.id AND r.member_id = ?1
       ORDER BY c.id`,
@@ -211,6 +224,15 @@ export async function readThread(
 export async function getMessage(db: D1Database, id: number): Promise<Message | null> {
   const row = await db.prepare(`${SELECT_MESSAGES} WHERE m.id = ?1`).bind(id).first<MessageRow>();
   return row && toMessage(row);
+}
+
+/** In no particular order. */
+export async function getMessages(db: D1Database, ids: number[]): Promise<Message[]> {
+  const { results } = await db
+    .prepare(`${SELECT_MESSAGES} WHERE m.id IN (SELECT value FROM json_each(?1))`)
+    .bind(JSON.stringify(ids))
+    .all<MessageRow>();
+  return results.map(toMessage);
 }
 
 /** The newest messages and replies that hold every word. Posts that only announce a handoff, a decision or a known issue

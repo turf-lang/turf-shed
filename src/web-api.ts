@@ -33,6 +33,7 @@ import {
   searchMessages,
   setPinned,
 } from "./messages.ts";
+import { listNews } from "./news.ts";
 import { parseSearch, SEARCH_LIMIT } from "./search.ts";
 
 export const webApi = new Hono<LoggedInEnv>();
@@ -125,6 +126,16 @@ webApi.get("/search", async (c) => {
     listKnownIssues(c.env.DB, { states: KNOWN_ISSUE_STATES, words }, SEARCH_LIMIT),
   ]);
   return c.json({ messages, handoffs, decisions, knownIssues });
+});
+
+webApi.get("/for-you", async (c) => {
+  const { memberId } = c.var.actor;
+  const [drafts, proposals, news] = await Promise.all([
+    listHandoffs(c.env.DB, memberId, { state: "draft" }),
+    listDecisions(c.env.DB, ["proposed"]),
+    listNews(c.env.DB, memberId),
+  ]);
+  return c.json({ drafts, proposals: proposals.filter(({ owner }) => owner === c.var.memberName), news });
 });
 
 // What someone can go to by name. It is one request because it is asked for each time the switcher opens.

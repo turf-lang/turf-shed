@@ -1,0 +1,24 @@
+import type { News } from "../../src/message.ts";
+import { threadSubject, writerOf } from "./threads.ts";
+import { formatAge } from "./time.ts";
+
+const SUBJECT_LENGTH = 60;
+
+/** Says why a line is in someone's news, for below what was written. */
+export function describeNews({ message, subject: about, start, newCount }: News, viewer: string | null): string {
+  const place = `in #${message.channel}, ${formatAge(message.createdAt)}`;
+  if (about !== null && newCount < 2) {
+    const event = message.body.split(":")[0]!;
+    return `${writerOf(message)} ${event[0]!.toLowerCase()}${event.slice(1)} ${place}`;
+  }
+  if (start === null) return `${writerOf(message)} mentioned you ${place}`;
+  const whose = start.author === viewer && start.agent === null ? "your thread" : "the thread";
+  const subject = threadSubject(start);
+  const thread = subject ? `${whose} “${shorten(subject)}”` : whose === "your thread" ? whose : "a thread of yours";
+  return newCount > 1 ? `${newCount} new replies in ${thread} ${place}` : `${writerOf(message)} replied in ${thread} ${place}`;
+}
+
+function shorten(text: string): string {
+  const letters = Array.from(text);
+  return letters.length > SUBJECT_LENGTH ? `${letters.slice(0, SUBJECT_LENGTH).join("").trimEnd()}…` : text;
+}
