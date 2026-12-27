@@ -28,3 +28,26 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+
+  # Apart from the checks, so that both run at once.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # A dry run sends nothing to Cloudflare, so the settings only need the right shape.
+      - run: |
+          cat > .env.deploy <<'SETTINGS'
+          CLOUDFLARE_ACCOUNT_ID=00000000000000000000000000000000
+          SHED_DATABASE_ID=00000000-0000-0000-0000-000000000000
+          SHED_DOMAIN=shed.example.com
+          SETTINGS
+      - run: pnpm ship
