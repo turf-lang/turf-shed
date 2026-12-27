@@ -328,7 +328,7 @@ function Item({ item, choose, isDanger = false, isBusy = false, hasFocus = false
   );
 }
 
-const ICONS = {
+export const ICONS = {
   reply: "M8 5 3.5 9.5 8 14M3.5 9.5H12a4.5 4.5 0 0 1 4.5 4.5v1.5",
   thread: "M3.5 4.5h13v9H9l-3.5 3v-3h-2zM7 8h6M7 10.5h3.5",
   handoff: "M5 3h7l3 3v11H5zM8 9h4M8 12.5h4",

@@ -1,18 +1,25 @@
 import type { NoteBlock } from "../_lib/notes.ts";
 import { parseNotes } from "../_lib/notes.ts";
+import type { Target } from "../_lib/references.ts";
 import { Parts } from "./parts.tsx";
 
-type Props = { text: string; mentions?: string[]; viewer?: string; className?: string };
+type Reader = {
+  viewer?: string;
+  /** The one reference that is shown as a link. */
+  target?: Target | null;
+};
 
-export function Notes({ text, mentions, viewer, className = "notes" }: Props) {
+type Props = Reader & { text: string; mentions?: string[]; className?: string };
+
+export function Notes({ text, mentions, className = "notes", ...reader }: Props) {
   return (
     <div className={className}>
-      <Blocks blocks={parseNotes(text, mentions)} viewer={viewer} />
+      <Blocks blocks={parseNotes(text, mentions)} {...reader} />
     </div>
   );
 }
 
-function Blocks({ blocks, viewer }: { blocks: NoteBlock[]; viewer?: string }) {
+function Blocks({ blocks, ...reader }: Reader & { blocks: NoteBlock[] }) {
   return blocks.map((block, index) => {
     if (block.kind === "code") {
       return (
@@ -24,7 +31,7 @@ function Blocks({ blocks, viewer }: { blocks: NoteBlock[]; viewer?: string }) {
     if (block.kind === "list") {
       const items = block.items.map((item, at) => (
         <li key={at}>
-          <Blocks blocks={item} viewer={viewer} />
+          <Blocks blocks={item} {...reader} />
         </li>
       ));
       return block.start === null ? (
@@ -38,7 +45,7 @@ function Blocks({ blocks, viewer }: { blocks: NoteBlock[]; viewer?: string }) {
     const Tag = block.kind === "heading" ? "h3" : "p";
     return (
       <Tag key={index}>
-        <Parts parts={block.parts} viewer={viewer} />
+        <Parts parts={block.parts} {...reader} />
       </Tag>
     );
   });

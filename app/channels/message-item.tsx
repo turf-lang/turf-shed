@@ -44,6 +44,10 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
   const router = useRouter();
   const openMenu = useContextMenu();
   const post = useRef<HTMLElement>(null);
+  const { mentionedDecision, mentionedKnownIssue } = message;
+  // The thread already shows what came of it.
+  const decision = message.decisions.some((one) => one.id === mentionedDecision?.id) ? null : mentionedDecision;
+  const knownIssue = message.knownIssues.some((one) => one.id === mentionedKnownIssue?.id) ? null : mentionedKnownIssue;
   const chosen = target?.id === id ? target : null;
 
   useEffect(() => {
@@ -56,8 +60,8 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
   function menuItems(): MenuItem[] {
     if (deletedAt) return [];
     const { handoff } = message;
-    const decisionId = message.decisionId ?? message.decisions.at(-1)?.id;
-    const knownIssueId = message.knownIssueId ?? message.knownIssues.at(-1)?.id;
+    const decisionId = message.decisionId ?? message.decisions.at(-1)?.id ?? message.mentionedDecision?.id;
+    const knownIssueId = message.knownIssueId ?? message.knownIssues.at(-1)?.id ?? message.mentionedKnownIssue?.id;
     const link = `/channels/${message.channel}/${message.threadId ?? id}`;
     const items: (MenuItem | false)[] = [
       !isInThread && {
@@ -173,6 +177,8 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
             </p>
           )}
           {message.handoff && <HandoffCard handoff={message.handoff} />}
+          {decision && <DecisionCard decision={decision} />}
+          {knownIssue && <KnownIssueCard knownIssue={knownIssue} />}
           {!isInThread && message.decisions.map((decision) => <DecisionCard key={decision.id} decision={decision} />)}
           {!isInThread &&
             message.knownIssues.map((knownIssue) => <KnownIssueCard key={knownIssue.id} knownIssue={knownIssue} />)}

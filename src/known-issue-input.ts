@@ -53,15 +53,16 @@ export const KNOWN_ISSUE_STATES: readonly KnownIssueState[] = ["open", "closed"]
 
 export type KnownIssueFilter = { states: readonly KnownIssueState[]; repo?: string; words?: string[] };
 
-/** Without a state, a search covers every known issue, and a plain list only the open ones. */
+/** Takes one state, or both with a comma between them. Without a state, a search covers every known issue, and a plain list only the open ones. */
 export function parseKnownIssueFilter({ state, repo, q }: { state?: unknown; repo?: unknown; q?: unknown }): KnownIssueFilter {
-  const found = KNOWN_ISSUE_STATES.find((one) => one === state);
+  const given = state === undefined ? undefined : (String(state).split(",") as KnownIssueState[]);
+  const isKnown = given?.every((one) => KNOWN_ISSUE_STATES.includes(one)) ?? true;
   assertValid([
-    ...(state === undefined || found ? [] : [`state must be one of: ${KNOWN_ISSUE_STATES.join(", ")}`]),
+    ...(isKnown ? [] : [`state must be one of: ${KNOWN_ISSUE_STATES.join(", ")}`]),
     ...(repo === undefined ? [] : RULES.repo!(repo)),
   ]);
   const words = q === undefined ? [] : parseSearch(q);
-  const states = found ? [found] : words.length > 0 ? KNOWN_ISSUE_STATES : (["open"] as const);
+  const states = given ?? (words.length > 0 ? KNOWN_ISSUE_STATES : (["open"] as const));
   return { states, repo: repo as string | undefined, words };
 }
 

@@ -8,6 +8,7 @@ import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.t
 import { type NoteBlock, parseNotes, plainText } from "../app/_lib/notes.ts";
 import { agentHueOf, hueOf } from "../app/_lib/people.ts";
 import { findPlaces, listPlaces, type Place } from "../app/_lib/places.ts";
+import { type Choice, narrowChoices, referenceTyped, targetOf, targetPath } from "../app/_lib/references.ts";
 import { parsePreferences } from "../app/_lib/preferences.ts";
 import { type Answer, isAnswered, isSearchable, narrow, searchLoaded, wordsIn } from "../app/_lib/search.ts";
 import { threadSubject } from "../app/_lib/threads.ts";
@@ -530,4 +531,33 @@ test("a GitHub issue has one short form and one address", () => {
   expect(shortenGithubLink("acme/compiler")).toBe("acme/compiler");
   expect(shortGithub("acme/compiler#12")).toBe("compiler#12");
   expect(githubUrl("acme/compiler#12")).toBe("https://github.com/acme/compiler/issues/12");
+});
+
+test("a reference is its own part of a message, also in bold and lists, but not in code", () => {
+  const part = (body: string) => JSON.stringify(parseNotes(body, ["Alice"]));
+  const reference = (text: string) => JSON.stringify({ kind: "reference", text }).slice(0, -1);
+  expect(part("- **@issue:7** for @Alice")).toContain(reference("@issue:7"));
+  expect(part("- **@issue:7** for @Alice")).toContain(JSON.stringify({ kind: "mention", text: "@Alice" }));
+  expect(part("`@issue:7`")).not.toContain("reference");
+  expect(plainText("See @decision:12.")).toBe("See @decision:12.");
+});
+
+test("the list of references opens after the colon, and a number or a part of the title narrows it", () => {
+  expect(referenceTyped("Issue:lex")).toEqual({ kind: "issue", rest: "lex" });
+  expect([referenceTyped("issue"), referenceTyped("issues:7"), referenceTyped("alice")]).toEqual([null, null, null]);
+  const choice = (id: number, title: string): Choice => ({ kind: "issue", id, title, note: null });
+  const ids = (typed: string) =>
+    narrowChoices([choice(12, "Release builds stop"), choice(7, "The lexer loops"), choice(1, "Hover is late")], typed).map(({ id }) => id);
+  expect(ids("")).toEqual([12, 7, 1]);
+  expect(ids("1")).toEqual([1, 12]);
+  expect(ids("LEX")).toEqual([7]);
+  expect(ids("nothing")).toEqual([]);
+});
+
+test("a message leads to the decision or the known issue it points to", () => {
+  const issue = message(1, { mentionedKnownIssue: { id: 7, problem: "Stops", state: "open", hasWorkaround: false } });
+  const decision = message(2, { mentionedDecision: { id: 12, outcome: "Never", state: "decided" } });
+  expect([issue, decision, message(3)].map(targetOf)).toEqual([{ kind: "issue", id: 7 }, { kind: "decision", id: 12 }, null]);
+  expect(targetPath(targetOf(issue)!)).toBe("/known-issues/7");
+  expect(targetPath(targetOf(decision)!)).toBe("/decisions/12");
 });

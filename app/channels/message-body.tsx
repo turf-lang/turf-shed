@@ -1,8 +1,15 @@
 import type { Message } from "../../src/message.ts";
+import { targetOf } from "../_lib/references.ts";
 import { Notes } from "../_ui/notes.tsx";
 
-type Props = { message: Pick<Message, "body" | "mentions">; viewer: string };
-
-export function MessageBody({ message, viewer }: Props) {
-  return <Notes className="notes post-body" text={message.body} mentions={message.mentions} viewer={viewer} />;
+export function MessageBody({ message, viewer }: { message: Message; viewer: string }) {
+  return (
+    <Notes
+      className="notes post-body"
+      text={message.body}
+      mentions={message.mentions}
+      viewer={viewer}
+      target={targetOf(message)}
+    />
+  );
 }

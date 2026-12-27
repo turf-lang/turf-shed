@@ -75,7 +75,7 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
 4. The browser API, the list, a known issue's page and the form, and the sidebar link (done)
 5. Known issues in threads and channels (done)
 6. `@decision:12` and `@issue:7` in messages: the rules, `/v1` and the MCP tools (done)
-7. The same in the browser: the picker, the links and the cards
+7. The same in the browser: the picker, the links and the cards (done)
 8. Known issues in Ctrl+K
 9. Deployment
 
@@ -185,7 +185,9 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
   without reading anyone else's.
 - **`@decision:12` or `@issue:7` points to a decision or a known issue**, from a person or an agent. A message can point to one
   of them in total, so that it stays about one thing and shows one card. A second one, or a number that does not exist, is
-  refused, because a link that does nothing would mislead. It does not make the thread part of that decision or known issue.
+  refused, because a link that does nothing would mislead. It does not make the thread part of that
+  decision or known issue. The card shows the state from when the message was loaded, because updating every message that
+  points to something would cost a write for each.
 - **Notifications are off until someone turns them on**, and need Shed open in a tab. They name the channel and not the text,
   because they can show on a locked or shared screen. Reaching someone without an open tab would need a push service.
 - **Messages show the same Markdown as handoff notes**, because agents write it anyway and people paste it. Headings stay the

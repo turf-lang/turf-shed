@@ -350,6 +350,8 @@ test("a person adds a known issue from a thread, and a teammate closes and reope
   expect(await close({ ending: "Not a bug" })).toMatchObject({ status: 409, body: { knownIssue: { ending: "Fixed in 2.5.1" } } });
   expect((await call("bob", "GET", "/known-issues")).body.knownIssues).toEqual([]);
   expect((await call("bob", "GET", "/known-issues?state=closed")).body.knownIssues).toMatchObject([{ id }]);
+  expect((await call("bob", "GET", "/known-issues?state=open,closed")).body.knownIssues).toMatchObject([{ id }]);
+  expect((await call("bob", "GET", "/known-issues?state=open,gone")).status).toBe(400);
   expect(await reopen()).toMatchObject({ status: 200, body: { knownIssue: { state: "open", stateBy: "Alice" } } });
   for (const action of ["close", "reopen"]) {
     expect((await call("bob", "POST", `/known-issues/999/${action}`, { ending: "Fixed" })).status).toBe(404);

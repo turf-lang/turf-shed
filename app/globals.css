@@ -1928,6 +1928,15 @@ button.sidebar-link {
   color: var(--on-accent);
 }
 
+:is(.post, .pin) a.mention {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+:is(.post, .pin) a.mention:hover {
+  text-decoration: underline;
+}
+
 .floating .mention-list {
   width: 320px;
 }
@@ -1980,6 +1989,18 @@ button.sidebar-link {
 
 .mention-list li[aria-selected="true"] {
   background: var(--soft);
+}
+
+.mention-list .sidebar-icon {
+  margin-inline: 4px;
+  color: var(--quiet);
+}
+
+.mention-note {
+  flex: none;
+  margin-left: auto;
+  font-size: 0.875rem;
+  font-weight: 400;
 }
 
 .mention-list .avatar {

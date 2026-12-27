@@ -1,7 +1,9 @@
-import { findMentions } from "../../src/mentions.ts";
+import { findMentions, findReferences, type Reference } from "../../src/mentions.ts";
 
 export type Part = { kind: "text" | "code" | "link" | "mention"; text: string };
-export type NotePart = Part | { kind: "strong" | "em"; parts: NotePart[] } | { kind: "named-link"; text: string; href: string };
+/** What a text points to, whether or not it exists. */
+type ReferencePart = { kind: "reference"; text: string; to: Pick<Reference, "kind" | "id"> };
+export type NotePart = Part | ReferencePart | { kind: "strong" | "em"; parts: NotePart[] } | { kind: "named-link"; text: string; href: string };
 
 export type NoteBlock =
   | { kind: "text" | "heading"; parts: NotePart[] }
@@ -139,13 +141,17 @@ function splitText(text: string): Part[] {
   return parts;
 }
 
-function markMentions(part: Part, names: string[]): Part[] {
+function markMentions(part: Part, names: string[]): (Part | ReferencePart)[] {
   if (part.kind !== "text") return [part];
-  const parts: Part[] = [];
+  const parts: (Part | ReferencePart)[] = [];
   let at = 0;
-  for (const { start, end } of findMentions(part.text, names)) {
+  const found = [...findMentions(part.text, names), ...findReferences(part.text)].sort((a, b) => a.start - b.start);
+  for (const mention of found) {
+    const { start, end } = mention;
+    if (start < at) continue;
     if (start > at) parts.push({ kind: "text", text: part.text.slice(at, start) });
-    parts.push({ kind: "mention", text: part.text.slice(start, end) });
+    const text = part.text.slice(start, end);
+    parts.push("id" in mention ? { kind: "reference", text, to: mention } : { kind: "mention", text });
     at = end;
   }
   if (at < part.text.length) parts.push({ kind: "text", text: part.text.slice(at) });
