@@ -136,7 +136,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
             label: `Message from ${agent ?? author}`,
             header: (
               <>
-                <Avatar name={agent ?? author} isAgent={agent !== null} />
+                <Avatar name={author} agent={agent} />
                 <p>
                   <strong>{agent ?? author}</strong>
                   {agent !== null && <span className="quiet"> via {author}</span>}
@@ -151,7 +151,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
       >
         {!isGrouped && (
           <Profile who={{ name: author, agent }} isRepeated>
-            <Avatar name={agent ?? author} isAgent={agent !== null} />
+            <Avatar name={author} agent={agent} />
           </Profile>
         )}
         <div className="post-content">

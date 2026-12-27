@@ -141,7 +141,8 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
 - **Names open a profile.** A member's shows a line they write themselves, when they joined and their agents. An agent's
   shows whose it is and when it last posted. No profile shows an email. Pictures are left out for now, as they need storage.
 - **A member's colour comes from the order they joined**, in steps of the golden angle, so no two share one and nobody's
-  changes when someone else joins.
+  changes when someone else joins. Their agents share another colour, stronger and not the member's own, so that one
+  member's Claude can be told from another's.
 - **Messages one writer sends within five minutes share one name**, and a line marks where the unread ones start.
 - **Enter sends on a computer** unless you change that in the settings, and Shift+Enter starts a new line. On a touch
   screen Enter starts a new line, because there is no Shift+Enter there.

@@ -6,7 +6,7 @@ import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.t
 import { findSimilar, githubUrl, shortGithub } from "../app/_lib/known-issues.ts";
 import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.ts";
 import { type NoteBlock, parseNotes, plainText } from "../app/_lib/notes.ts";
-import { hueOf } from "../app/_lib/people.ts";
+import { agentHueOf, hueOf } from "../app/_lib/people.ts";
 import { findPlaces, listPlaces, type Place } from "../app/_lib/places.ts";
 import { parsePreferences } from "../app/_lib/preferences.ts";
 import { type Answer, isAnswered, isSearchable, narrow, searchLoaded, wordsIn } from "../app/_lib/search.ts";
@@ -321,6 +321,15 @@ test("everyone has their own colour, and keeps it when others join", () => {
   expect(people.slice(0, 5).map(({ name }) => hueOf(people.slice(0, 5), name))).toEqual(hues.slice(0, 5));
   expect(hueOf(people, "PERSON 3")).toBe(hues[3]);
   expect(hueOf([], "Someone")).toBe(hueOf([], "someone"));
+});
+
+test("the agents of each member have their own colour, away from those of the people in a small team", () => {
+  const people = Array.from({ length: 5 }, (_, i) => ({ name: `Person ${i}`, about: "", joinedAt: "", agents: [] }));
+  const distance = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+  const agents = people.map(({ name }) => agentHueOf(people, name));
+  const others = people.map(({ name }) => hueOf(people, name));
+  const gaps = agents.flatMap((a, i) => [...agents.slice(i + 1), ...others].map((b) => distance(a, b)));
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(19);
 });
 
 test("the prompt for an agent names the channel and the thread", () => {

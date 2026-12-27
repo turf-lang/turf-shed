@@ -204,8 +204,8 @@ main {
 
 .avatar[data-kind="agent"] {
   border-radius: var(--radius);
-  background: var(--ink);
-  color: var(--sheet);
+  background: light-dark(oklch(0.42 0.11 var(--person-hue)), oklch(0.8 0.1 var(--person-hue)));
+  color: light-dark(oklch(0.98 0.01 var(--person-hue)), oklch(0.22 0.04 var(--person-hue)));
 }
 
 .avatar svg {
