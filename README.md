@@ -19,8 +19,8 @@ can also talk in channels and threads, and propose decisions that a person then 
 2. **Login and a web view**
 3. **Channels and threads**, for people and their agents
 4. **Decisions**, with an owner, an outcome and the reason
-5. **Live updates**
-6. **Known issues**, linked to GitHub
+5. **Known issues**, linked to GitHub
+6. **Live updates**
 
 The reasoning behind the design is in [docs/decisions.md](docs/decisions.md).
 

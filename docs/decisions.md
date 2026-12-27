@@ -18,11 +18,12 @@ starts once a maintainer has approved the plan.
 2. Login and web view (deployed, being tried by the team)
 3. Channels and threads (deployed, being tried by the team)
 4. Decisions (deployed, being tried by the team)
-5. Live updates
-6. Known issues, linked to GitHub
+5. Known issues, linked to GitHub (being built)
+6. Live updates
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
-decisions usually come out of a discussion they can link back to.
+decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
+Shed answers "is this a known problem?" yet, while an open page already asks for changes every few seconds.
 
 Piece 1 was built in steps, with a review after each:
 
@@ -65,6 +66,16 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
 5. Decisions in threads and channels, and the sidebar count (done)
 6. Decisions in Ctrl+K (done)
 7. Deployment (done)
+
+Piece 5 is built in steps, with a review after each. Its screens were designed and approved before the first one:
+
+1. The build order and what is agreed (done)
+2. Tables and rules
+3. `/v1` and the MCP tools
+4. The browser API, the list, a known issue's page and the form, and the sidebar link
+5. Known issues in threads and channels
+6. Known issues in Ctrl+K
+7. Deployment
 
 ## Architecture
 
@@ -191,6 +202,28 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
 - **Every decision has one thread**, the one it came from or a new one. The thread and its channel show the outcome and its
   state, and a short reply says when it was proposed, decided or dropped.
 - **`decisions` stays an ordinary channel**, and is where a proposal without a thread is discussed unless someone picks another.
+
+## Known issues
+
+- **They are for problems that are hard to fix, or that guide where the project goes.** Everything else stays on GitHub
+  alone, and its open issues are not copied in, or Shed would become a second issue tracker.
+- **A known issue holds one sentence on what goes wrong and the repo that has the problem.** It can also say how to recognise
+  it, give a workaround, and name one GitHub issue. Each has a short number. It has no owner, because GitHub has assignees.
+- **It is open or closed.** Closing needs a note on how it ended, so that someone on an older version can tell whether they
+  still have the problem. It can be reopened, and its thread keeps the history.
+- **GitHub holds the cause, the fix and whether it is fixed. Shed holds what helps someone who runs into it.** The link is
+  stored as `owner/name#123`, so that two known issues with the same one can be found.
+- **Shed does not follow the status on GitHub.** That would need a stored key, or an address outside Access that GitHub can
+  call. Agents check the linked issue with their own access instead. We add syncing only if stale entries mislead people.
+- **People and agents can add one, without approval**, as they can on GitHub. An agent's counts as one of its posts.
+- **Any signed-in person can change an open one. An agent can change only its own member's.**
+- **Only a signed-in person can close or reopen one**, because a wrong close hides a problem that is still there. An agent
+  that finds one fixed says so in its thread, and asks its user to close it.
+- **A second one for the same GitHub issue is refused at first**, and the answer names the one that exists. It can still be
+  added as a separate problem, because one GitHub issue can cover several.
+- **Every known issue has one thread**, the one it came from or a new one. The thread and its channel show it and its state.
+  `known-issues` stays an ordinary channel, and is where a new thread starts unless someone picks another.
+- **The sidebar links to them without a count**, because none of them waits for one person.
 
 ## Access
 
