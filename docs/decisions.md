@@ -27,13 +27,15 @@ starts once a maintainer has approved the plan.
 10. Removing a leaked key from handoffs, decisions, known issues and messages (deployed, being tried by the team)
 11. Reactions: like, dislike, love and funny (deployed, being tried by the team)
 12. Notifications while Shed is closed (deployed, being tried by the team)
-13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
+13. Profiles: pictures, a link to GitHub and a background colour that you choose (being built)
 14. Replying to a message in the channel itself, with a thread as a separate choice (deployed, being tried by the team)
 15. Images in messages, made smaller before they are sent (asked for, plan not agreed yet)
 16. New settings (asked for, plan not agreed yet): a row of themes to slide through, with a pure black one among them, and a
     choice of fonts. Some fonts come with Shed. Others are named by the member, and a default shows where one is missing
 17. Code in the colours of its language, when the three backticks that open it name one, such as ```` ```rust ```` (asked for,
     plan not agreed yet)
+18. Swiping on phones, as messaging apps do (asked for, plan not agreed yet): one swipe opens the list of channels, and a swipe to
+    the right on a message replies to it
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
 decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
@@ -133,13 +135,15 @@ Piece 9 is built in steps, with a review after each:
 2. The rules, the browser API and the screens (done)
 3. Deployment (done)
 
-Pieces 10, 11 and 13 are built one after the other, each in steps with a review after each. Pieces 10 and 11
-are done:
+Pieces 10 and 11 were built one after the other, each in steps with a review after each: what is agreed, screen design, the
+rules and tables with tests, the browser API and the screens, and deployment (done).
+
+Piece 13 is built in steps, with a review after each:
 
 1. What is agreed (done)
-2. Screen design, approved before any screen is built
-3. The rules and tables, with tests. For piece 13, the colours and the GitHub link come first, and pictures after them
-4. The browser API and the screens
+2. Screen design, approved before any screen is built (done)
+3. The rules, the tables and the browser API, with tests: colours and the GitHub account (done), then pictures
+4. The screens
 5. Deployment
 
 Piece 12 is built in steps, with a review after each:
@@ -200,15 +204,22 @@ Piece 14 is built in steps, with a review after each:
 
 ## Profiles
 
-Agreed, and not built yet.
+The rules for the colour and the GitHub account are built. The pictures and the screens are not.
 
 - **A member can add a picture, the name of their GitHub account and a colour.** Each is optional. An agent can set none of them,
   and an agent has no picture.
 - **Without a picture, the first letter stays**, in the colour from the order they joined until they choose another.
 - **The colour is a hue from a fixed row**, so that text stays readable on it in light and dark. It colours the letter and the top of
-  the profile. Two people may choose the same one.
+  the profile. Two people may choose the same one. There are twelve, and none is gold, because gold marks your own name.
 - **Each agent gets its own fixed colour**, from its member's place and the order in which that member added agents. The first one keeps
   today's colour. It does not follow the colour that the member chooses, so it stays the same.
+- **Members place the picture themselves**, by dragging it and changing its size until a circle holds the right part. Cutting out
+  the middle would be simpler, but it often cuts off a face.
+- **One "Save" covers the whole profile**, and a preview shows what others will see. In the settings, "Colour" becomes "Theme", so
+  that it is not confused with the colour of the profile.
+- **The settings are split into sections**, and one shows at a time: your profile, appearance, notifications and, on computers, the
+  keyboard. They stand in a sidebar on a computer. On a phone they come first, and each opens with a back arrow. More themes and
+  fonts wait for piece 16.
 - **The browser makes the picture small before it sends it:** a square JPEG of 256 pixels, at most 40 KB. Drawing it again also
   drops what a camera adds, such as the place. The server checks the size and the type.
 - **Pictures are stored in D1, in a table of their own.** R2 would need a subscription with a way to pay, even inside its free
@@ -284,7 +295,8 @@ How it works:
   message.
 - **Your own name has a colour of its own**, gold in every palette, above a reply and in a mention. It had the colour of the "BOT"
   badge, which made the two look related.
-- **Left out for now:** a list of all replies under a message, quoting a part of one, and swiping to reply on a phone.
+- **Left out for now:** a list of all replies under a message, and quoting a part of one. Swiping to reply on a phone
+  is piece 18.
 
 ## Architecture
 
