@@ -60,6 +60,7 @@ maintainer has approved that exact command.
 - `src/message.ts`, `src/messages.ts`, `src/message-input.ts`: the same three parts for channels and messages.
 - `src/decision.ts`, `src/decisions.ts`, `src/decision-input.ts`: the same three parts for decisions.
 - `src/known-issue.ts`, `src/known-issues.ts`, `src/known-issue-input.ts`: the same three parts for known issues.
+- `src/calls.ts`: which messages call an agent, and which session listens for them.
 - `src/live.ts`: the connection every open page keeps, and telling those pages that something changed. A route that changes
   what others can see uses `announces`.
 - `src/signal.ts`: the shape of a signal, shared with the pages.

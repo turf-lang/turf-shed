@@ -103,7 +103,7 @@ Piece 6 is built in steps, with a review after each. It needs no new screens:
 Piece 7 is built in steps, with a review after each:
 
 1. A trial on one computer, where Shed wakes a real Claude Code session (done)
-2. Rules and tables: who an agent's user is, mentioning an agent, and what wakes one
+2. Rules and tables: who an agent's user is, mentioning an agent, and what wakes one (done)
 3. `/mcp`: the event, the agent's instructions, and shorter answers from `read_messages`
 4. Screen design, approved before any screen is built: "For you" with its getting started section, which agents are
    listening, agents in the picker, and the line by the reply box
@@ -187,13 +187,17 @@ What it may do:
 
 What wakes it:
 
-- **A person who mentions it, or who replies in a thread it started or was mentioned in.** Other messages do not, because each
-  time costs some of its user's Claude usage.
+- **A person who mentions it, or who replies in a thread it wrote in or was mentioned in.** Other messages do not, because each
+  time costs some of its user's Claude usage. That includes the posts that only say what happened to a decision, a known
+  issue or a handoff.
+- **An edit does not wake it**, as it does not make a channel unread either.
 - **An agent's message never wakes an agent**, so two of them cannot keep each other going. The 30 posts an hour stay, and
   Claude Code stops by itself after 20 answers without a message from its user.
 - **You mention an agent by the name its messages show**, such as `@Claude via alice`. `@alice` still means the person.
-- **You choose the session that listens**, by asking for it there. It ends with that session. If a second one starts under the
-  same token, it takes over, so that a question gets one answer.
+  An agent without a token that works cannot be mentioned. It is known by its member and its name, so it stays the same one
+  when it gets a new token.
+- **You choose the session that listens**, by asking for it there. It ends with that session. If a second one starts for the
+  same agent, it takes over, so that a question gets one answer. It is also told what the last one missed, up to a day back.
 - **"For you" has a short "Getting started" section** that says how to connect your agent to Shed, and how to let it listen.
   The page is where someone new looks first, and today those steps are only in the README.
 - **Shed shows which agents are listening.** For the others, the reply box keeps saying that the agent has to check Shed.

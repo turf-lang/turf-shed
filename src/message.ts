@@ -40,6 +40,8 @@ export type Message = {
   knownIssues: ThreadKnownIssue[];
   /** The names of the members it mentions. */
   mentions: string[];
+  /** The agents it mentions, as `@Claude via alice`. */
+  mentionedAgents: { name: string; owner: string }[];
   /** The decision it points to with `@decision:12`. A message points to one decision, known issue or handoff at
    * most. */
   mentionedDecision: ThreadDecision | null;

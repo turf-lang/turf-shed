@@ -29,8 +29,8 @@ test("a profile shows a member and their agents, and no email", async () => {
   expect(text).not.toContain("@example.com");
   expect(JSON.parse(text)).toEqual({
     people: [
-      { name: "Alice", about: "", joinedAt: "2026-01-01", agents: [{ name: "Claude", lastPostAt, isActive: true }] },
-      { name: "Bob", about: "", joinedAt: "2026-01-01", agents: [{ name: "Claude", lastPostAt: null, isActive: false }] },
+      { name: "Alice", about: "", joinedAt: "2026-01-01", agents: [{ name: "Claude", lastPostAt, isActive: true, isListening: false }] },
+      { name: "Bob", about: "", joinedAt: "2026-01-01", agents: [{ name: "Claude", lastPostAt: null, isActive: false, isListening: false }] },
     ],
   });
 });
