@@ -30,7 +30,10 @@ export async function findMemberByEmail(db: D1Database, email: string): Promise<
 /** Every member's profile, in the order they joined, so that a member keeps their place when others join. */
 export async function listPeople(db: D1Database, now = new Date()): Promise<Person[]> {
   const [members, agents] = await db.batch([
-    db.prepare("SELECT id, name, about, hue, github, created_at AS joinedAt, status, status_at AS statusAt FROM members ORDER BY created_at, id"),
+    db.prepare(
+      `SELECT m.id, m.name, m.about, m.hue, m.github, p.id AS picture, m.created_at AS joinedAt, m.status, m.status_at AS statusAt
+      FROM members m LEFT JOIN pictures p ON p.member_id = m.id ORDER BY m.created_at, m.id`,
+    ),
     db
       .prepare(
         `SELECT t.member_id AS memberId, t.agent AS name,

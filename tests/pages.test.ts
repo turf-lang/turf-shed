@@ -29,6 +29,7 @@ const person = (name: string, ...agents: Person["agents"]): Person => ({
   about: "",
   hue: null,
   github: null,
+  picture: null,
   joinedAt: "2026-01-01",
   status: null,
   statusAt: null,

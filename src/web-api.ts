@@ -39,6 +39,7 @@ import {
   takeReactionBack,
 } from "./messages.ts";
 import { listNews } from "./news.ts";
+import { readPicture, removePicture, savePicture } from "./pictures.ts";
 import { publicKeyOf, readSigningKey } from "./push.ts";
 import { parseSearch, SEARCH_LIMIT } from "./search.ts";
 import { TOKEN_LIMIT } from "./token.ts";
@@ -70,6 +71,15 @@ webApi.patch("/me", announces("people"), async (c) =>
 webApi.put("/me/status", announces("people"), async (c) =>
   c.json(await setStatus(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw))),
 );
+
+webApi.put("/me/picture", announces("people"), async (c) =>
+  c.json({ picture: await savePicture(c.env.DB, c.var.actor.memberId, await c.req.arrayBuffer()) }),
+);
+
+webApi.delete("/me/picture", announces("people"), async (c) => {
+  await removePicture(c.env.DB, c.var.actor.memberId);
+  return c.body(null, 204);
+});
 
 webApi.get("/me/tokens", async (c) => c.json({ tokens: await listTokens(c.env.DB, c.var.actor.memberId) }));
 
@@ -116,6 +126,12 @@ webApi.get("/live", (c) =>
 );
 
 webApi.get("/people", async (c) => c.json({ people: await listPeople(c.env.DB) }));
+
+// Browsers may keep these, or every page would load them all again. A new picture has a new address.
+webApi.get("/pictures/:id", async (c) => {
+  const jpeg = await readPicture(c.env.DB, c.req.param("id"));
+  if (!jpeg) return c.json({ error: "There is no such picture" }, 404);
+  return c.body(jpeg, 200, { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=31536000, immutable" });
 });
 
 webApi.get("/members", async (c) => c.json({ members: (await listMembers(c.env.DB)).map(({ name }) => name) }));

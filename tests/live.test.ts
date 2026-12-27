@@ -202,6 +202,9 @@ test("a changed profile is announced, so that open pages show it", async () => {
   const page = await connect();
   await send("PATCH", "/api/me", { hue: 330 });
   await vi.waitFor(() => expect(page.received.join()).toContain("people"));
+  page.received.length = 0;
+  expect((await send("DELETE", "/api/me/picture")).status).toBe(204);
+  await vi.waitFor(() => expect(page.received.join()).toContain("people"));
 });
 
 test("reading, private changes and refused changes are not announced", async () => {

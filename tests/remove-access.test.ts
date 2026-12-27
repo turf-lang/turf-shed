@@ -52,6 +52,12 @@ test("takes the name of the member's GitHub account away, and nobody else's", as
   expect(results).toEqual([{ id: "alice", github: null }, { id: "bob", github: "bob" }]);
 });
 
+test("deletes the member's picture, and nobody else's", async () => {
+  await db.prepare("INSERT INTO pictures (id, member_id, jpeg) SELECT id, id, x'ff' FROM members").run();
+  await run("alice");
+  expect((await db.prepare("SELECT member_id FROM pictures").all()).results).toEqual([{ member_id: "bob" }]);
+});
+
 test("keeps the member's messages and handoffs, under their name", async () => {
   const actor = { memberId: "alice", agent: null, tokenId: null };
   await postMessage(db, actor, "general", { body: "Still here" });

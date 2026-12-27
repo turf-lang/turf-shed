@@ -1,4 +1,5 @@
 export const ABOUT_LIMIT = 190;
+export const PICTURE_BYTES = 40 * 1024;
 
 /** The colours a member can choose from. There is no gold, because that marks the reader's own name. */
 export const HUES = [22, 48, 125, 150, 175, 200, 230, 255, 280, 305, 330, 355] as const;
@@ -21,6 +22,8 @@ export type ChosenStatus = { status: Status | null; statusAt: string | null };
 /** What a profile shows of a member. Their email is never part of it. */
 export type Person = ChosenStatus & Profile & {
   name: string;
+  /** The id of their picture. */
+  picture: string | null;
   joinedAt: string;
   /** In the order they were added, which decides their colours. */
   agents: AgentProfile[];

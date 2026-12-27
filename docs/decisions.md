@@ -142,7 +142,7 @@ Piece 13 is built in steps, with a review after each:
 
 1. What is agreed (done)
 2. Screen design, approved before any screen is built (done)
-3. The rules, the tables and the browser API, with tests: colours and the GitHub account (done), then pictures
+3. The rules, the tables and the browser API, with tests: colours and the GitHub account, then pictures (done)
 4. The screens
 5. Deployment
 
@@ -204,7 +204,7 @@ Piece 14 is built in steps, with a review after each:
 
 ## Profiles
 
-The rules for the colour and the GitHub account are built. The pictures and the screens are not.
+The rules are built. The screens are not.
 
 - **A member can add a picture, the name of their GitHub account and a colour.** Each is optional. An agent can set none of them,
   and an agent has no picture.

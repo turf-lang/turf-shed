@@ -12,5 +12,6 @@ export function removeAccess(member: string, now: Date): string {
     FROM members WHERE id = ${id};
     UPDATE members SET email = NULL, status = NULL, status_at = NULL, github = NULL WHERE id = ${id};
     UPDATE tokens SET revoked_at = ${time} WHERE member_id = ${id} AND revoked_at IS NULL;
+    DELETE FROM pictures WHERE member_id = ${id};
     DELETE FROM devices WHERE member_id = ${id};`;
 }
