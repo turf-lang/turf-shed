@@ -185,7 +185,8 @@ another app.
 ## Web view
 
 - **Three handoff screens first:** the list (your drafts, then the current handoffs), a handoff with its branch's history, and the
-  review of your own draft beside the handoff it would replace. Search, editing and token management come later.
+  review of your own draft beside the handoff it would replace. Changing a draft stays with the agent, and an admin manages
+  tokens from the command line.
 - **turf-shed is laid out like Discord**, because the team already knows it: a sidebar that stays on every page, panes that
   touch and differ by shade, and compact rows. Corners are 4px, or 8px on cards; only people's avatars are round.
 - **The app is a muted green unless someone picks another colour.** Every shade comes from one hue, so the palettes differ in
