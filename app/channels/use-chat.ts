@@ -38,6 +38,8 @@ export function useChat(channel: string | null) {
     async function open(name: string): Promise<Channel[]> {
       const list = getJson<{ channels: Channel[] }>("/channels", signal);
       const messages = getJson<Page>(`${pathOf(name)}/messages`, signal);
+      // When both fail, only the messages' error is handled below.
+      list.catch(() => {});
       // The list still has to appear beside a channel that does not exist.
       const page = await messages.catch(async (error) => {
         setChannels((await list).channels);

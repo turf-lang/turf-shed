@@ -3,7 +3,7 @@ import { PageFrame } from "./_ui/page-frame.tsx";
 
 export default function NotFoundPage() {
   return (
-    <PageFrame>
+    <PageFrame title="Page not found">
       <NotFoundMessage />
     </PageFrame>
   );

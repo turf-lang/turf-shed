@@ -4,65 +4,80 @@ import { type FormEvent, useEffect, useState } from "react";
 import type { Handoff } from "../../src/handoff.ts";
 import type { Channel } from "../../src/message.ts";
 import { ApiError, createChannel, getJson } from "../_lib/api.ts";
-import { Avatar } from "../_ui/avatar.tsx";
-import { Wordmark } from "../_ui/wordmark.tsx";
+import { Avatar } from "./avatar.tsx";
+import { HomeLink } from "./home-link.tsx";
 
-type Props = { channels: Channel[]; open: string | null; viewer: string };
+type Props = {
+  /** Null until the list has loaded. */
+  channels: Channel[] | null;
+  open: string | null;
+  viewer: string | null;
+  isInHandoffs: boolean;
+};
 
-export function Sidebar({ channels, open, viewer }: Props) {
+export function Sidebar({ channels, open, viewer, isInHandoffs }: Props) {
   const [isAdding, setIsAdding] = useState(false);
   const draftCount = useDraftCount();
   return (
     <nav className="sidebar" aria-label="Main">
-      <Wordmark />
-      <div className="sidebar-group">
-        <div className="sidebar-title">
-          <h2>Channels</h2>
-          <button
-            className="icon-button"
-            aria-label={isAdding ? "Cancel" : "New channel"}
-            aria-expanded={isAdding}
-            onClick={() => setIsAdding(!isAdding)}
-          >
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <path d={isAdding ? "M5 5l10 10M15 5 5 15" : "M10 4v12M4 10h12"} />
-            </svg>
-          </button>
-        </div>
-        {isAdding && <NewChannel onDone={() => setIsAdding(false)} />}
-        <ul>
-          {channels.map(({ name, unread }) => (
-            <li key={name}>
-              <Link
-                className="sidebar-link"
-                href={`/channels/${name}`}
-                aria-current={name === open ? "page" : undefined}
-                data-unread={unread || undefined}
-              >
-                <span className="hash" aria-hidden="true">
-                  #
-                </span>
-                {name}
-                {unread && (
-                  <span className="dot">
-                    <span className="visually-hidden">Unread</span>
-                  </span>
-                )}
-              </Link>
-            </li>
-          ))}
-        </ul>
+      <div className="sidebar-header">
+        <HomeLink />
       </div>
-      <div className="sidebar-group">
-        <Link className="sidebar-link" href="/handoffs">
+      <div className="sidebar-scroll">
+        <Link className="sidebar-link" href="/handoffs" aria-current={isInHandoffs ? "page" : undefined}>
+          <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 3h7l3 3v11H5zM8 9h4M8 12.5h4" />
+          </svg>
           Handoffs
           {draftCount > 0 && <span className="count">{draftCount} to review</span>}
         </Link>
+        {channels && (
+          <div>
+            <div className="sidebar-title">
+              <h2>Channels</h2>
+              <button
+                className="icon-button"
+                aria-label={isAdding ? "Cancel" : "New channel"}
+                aria-expanded={isAdding}
+                onClick={() => setIsAdding(!isAdding)}
+              >
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d={isAdding ? "M5 5l10 10M15 5 5 15" : "M10 4v12M4 10h12"} />
+                </svg>
+              </button>
+            </div>
+            {isAdding && <NewChannel onDone={() => setIsAdding(false)} />}
+            <ul>
+              {channels.map(({ name, unread }) => (
+                <li key={name}>
+                  <Link
+                    className="sidebar-link"
+                    href={`/channels/${name}`}
+                    aria-current={name === open ? "page" : undefined}
+                    data-unread={unread || undefined}
+                  >
+                    <span className="hash" aria-hidden="true">
+                      #
+                    </span>
+                    <span className="clipped">{name}</span>
+                    {unread && (
+                      <span className="unread">
+                        <span className="visually-hidden">Unread</span>
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
-      <p className="sidebar-me">
-        <Avatar name={viewer} />
-        <span className="me-name">{viewer}</span>
-      </p>
+      {viewer !== null && (
+        <p className="user-card">
+          <Avatar name={viewer} />
+          <span className="clipped">{viewer}</span>
+        </p>
+      )}
     </nav>
   );
 }

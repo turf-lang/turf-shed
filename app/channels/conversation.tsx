@@ -2,10 +2,10 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { arrange, selectMessages } from "../_lib/chat.ts";
 import { Chevron } from "../_ui/chevron.tsx";
-import { MissingPane } from "./chat-shell.tsx";
 import { Composer } from "./composer.tsx";
 import { MessageItem } from "./message-item.tsx";
 import { MessageLog } from "./message-log.tsx";
+import { MissingPane } from "./missing-pane.tsx";
 import type { Chat, Conversation as Loaded } from "./use-chat.ts";
 
 type Props = { channel: string; conversation: Loaded | null; chat: Chat; viewer: string };

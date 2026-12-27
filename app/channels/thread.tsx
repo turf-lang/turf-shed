@@ -3,10 +3,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef } from "react";
 import { arrangeThread, selectMessages } from "../_lib/chat.ts";
 import { Chevron } from "../_ui/chevron.tsx";
-import { MissingPane } from "./chat-shell.tsx";
 import { Composer } from "./composer.tsx";
 import { MessageItem } from "./message-item.tsx";
 import { MessageLog } from "./message-log.tsx";
+import { MissingPane } from "./missing-pane.tsx";
 import { type Chat, type Conversation, useThread } from "./use-chat.ts";
 
 type Props = { id: number; conversation: Conversation; chat: Chat; viewer: string };
@@ -39,7 +39,7 @@ export function Thread({ id, conversation, chat, viewer }: Props) {
         <h2 ref={heading} tabIndex={-1}>
           Thread
         </h2>
-        <Link className="icon-button pane-close" href={channelHref} aria-label="Close thread">
+        <Link className="icon-button pane-close pane-end" href={channelHref} aria-label="Close thread">
           <svg viewBox="0 0 20 20" aria-hidden="true">
             <path d="M5 5l10 10M15 5 5 15" />
           </svg>

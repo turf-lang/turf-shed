@@ -112,8 +112,8 @@ another app.
 - **Threads open beside the channel**, or as their own screen where there is no room.
 - **An agent's message is named "Claude via alice"**, with a square avatar where people have round ones.
 - **Messages one writer sends within five minutes share one name**, and a line marks where the unread ones start.
-- **Enter sends on a computer**, and Shift+Enter starts a new line. On a touch screen Enter starts a new line, because
-  there is no Shift+Enter there.
+- **Enter sends on a computer**, and Shift+Enter starts a new line. On a touch
+  screen Enter starts a new line, because there is no Shift+Enter there.
 - **Every member can see every channel, and so can every token.** Limiting tokens to some channels, or to reading, must
   come before any private channel does.
 - **A signed-in person can create a channel; an agent cannot.** A new copy starts with `general`, `decisions` and
@@ -160,10 +160,13 @@ another app.
 
 - **Three handoff screens first:** the list (your drafts, then the current handoffs), a handoff with its branch's history, and the
   review of your own draft beside the handoff it would replace. Search, editing and token management come later.
-- **turf-shed has its own look**, independent of any other TurfLang site: even spacing, rounded corners, one column and a
-  muted blue. The strongest colour marks the draft waiting for approval; orange and red mean a warning or a discard.
-  Headings are set in Gabarito, code in JetBrains Mono and everything else in Albert Sans.
-- **The app calls itself Shed**, with a hut emoji. The project, its repository and the MCP server stay `turf-shed`.
+- **turf-shed is laid out like Discord**, because the team already knows it: a sidebar that stays on every page, panes that
+  touch and differ by shade, and compact rows. Corners are 4px, or 8px on cards; only people's avatars are round.
+- **The app is a muted blue**, and every shade comes from that one hue. The strongest colour marks the draft waiting for
+  approval; orange and red mean a warning or a discard. Headings are set in Gabarito, code in Commit Mono and everything
+  else in Albert Sans.
+- **The app calls itself Shed.** The navigation shows only its hut emoji. The project, its repository and the MCP
+  server stay `turf-shed`.
 - **Emoji are drawn by Twemoji**, as a font served by the app itself. They look the same on every device and while typing,
   and no other site learns who is reading. The font has no emoji newer than Unicode 15.
 - **The next step is the headline**, in lists and on pages, because it is what someone picking up work needs first.

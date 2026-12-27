@@ -61,8 +61,14 @@ export function Composer({ draftKey, label, send }: Props) {
           aria-label={label}
           aria-describedby={problem ? problemId : undefined}
         />
-        <button className="button primary" disabled={isSending || !text.trim()}>
-          {isSending ? "Sending" : "Send"}
+        <button
+          className="icon-button composer-send"
+          aria-label={isSending ? "Sending" : "Send"}
+          disabled={isSending || !text.trim()}
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3.5 3.5 17 10 3.5 16.5 5.5 10zM5.5 10H11" />
+          </svg>
         </button>
       </div>
     </form>

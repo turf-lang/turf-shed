@@ -1,12 +1,13 @@
 import type { Viewport } from "next";
-import { Albert_Sans, Gabarito, JetBrains_Mono } from "next/font/google";
+import { Albert_Sans, Gabarito } from "next/font/google";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
+import "./_fonts/commit-mono.css";
+import { AppShell } from "./_ui/app-shell.tsx";
 import "./globals.css";
 
 const text = Albert_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-text" });
 const heading = Gabarito({ subsets: ["latin", "latin-ext"], variable: "--font-heading" });
-const mono = JetBrains_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-mono", preload: false });
 
 // The font also draws digits, for keycap emoji. The range keeps it away from ordinary text, and unloaded until needed.
 const emoji = localFont({
@@ -26,15 +27,17 @@ const emoji = localFont({
 export const viewport: Viewport = {
   colorScheme: "light dark",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f1f3f7" },
-    { media: "(prefers-color-scheme: dark)", color: "#14161c" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#1b1f27" },
   ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={[text, heading, mono, emoji].map((font) => font.variable).join(" ")}>
-      <body>{children}</body>
+    <html lang="en" className={[text, heading, emoji].map((font) => font.variable).join(" ")}>
+      <body>
+        <AppShell>{children}</AppShell>
+      </body>
     </html>
   );
 }

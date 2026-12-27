@@ -29,7 +29,8 @@ maintainer has approved that exact command.
   from the Next.js dev server. Tests use neither.
 - `app/`: the web pages (Next.js App Router), with their own `tsconfig.json`. They get data only from `/api`. `_ui/` holds
   shared components, and `_lib/` the data loading and the logic that tests cover.
-- `app/channels/`: chat. Its layout stays in place between channels, and `use-chat.ts` loads and polls the messages.
+- `app/_ui/app-shell.tsx`: the sidebar and chat, which stay in place between all pages.
+- `app/channels/`: chat. `use-chat.ts` loads and polls the channel list and the messages.
 - `app/handoffs/`: the handoff list, and a handoff's page or review.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
 - `src/mcp.ts`: the MCP server at `/mcp`: its tools, and the instructions agents receive.

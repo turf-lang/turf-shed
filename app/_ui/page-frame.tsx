@@ -1,11 +1,17 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
-import { TopBar } from "./top-bar.tsx";
+import { Chevron } from "./chevron.tsx";
 
-export function PageFrame({ children }: { children: ReactNode }) {
+export function PageFrame({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <>
-      <TopBar />
+    <div className="page">
+      <header className="pane-header">
+        <Link className="icon-button pane-back" href="/channels" aria-label="All channels">
+          <Chevron direction="left" />
+        </Link>
+        <p className="pane-title">{title}</p>
+      </header>
       <main className="column">{children}</main>
-    </>
+    </div>
   );
 }
