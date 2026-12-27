@@ -55,6 +55,8 @@ maintainer has approved that exact command.
 - `src/message.ts`, `src/messages.ts`, `src/message-input.ts`: the same three parts for channels and messages.
 - `src/decision.ts`, `src/decisions.ts`, `src/decision-input.ts`: the same three parts for decisions.
 - `src/known-issue.ts`, `src/known-issues.ts`, `src/known-issue-input.ts`: the same three parts for known issues.
+- `src/live.ts`: the connection every open page keeps, and telling those pages that something changed. A route that changes
+  what others can see uses `announces`.
 - `src/search.ts`: what can be searched for. The queries are in `src/messages.ts` and `src/handoffs.ts`.
 - `src/mentions.ts`: finding `@Name` in a message, shared with the pages.
 - `src/handoff-input.ts`: what a valid handoff looks like. `src/input.ts`: the checks it shares with messages.

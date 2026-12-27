@@ -88,7 +88,7 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
 Piece 6 is built in steps, with a review after each. It needs no new screens:
 
 1. What is agreed (done)
-2. The server: the connection, and the signal after each change
+2. The server: the connection, and the signal after each change (done)
 3. Chat and the sidebar
 4. The decision, known issue and handoff pages
 5. Deployment, then measuring what it really uses

@@ -25,6 +25,7 @@ import {
   getKnownIssue,
   listKnownIssues,
 } from "./known-issues.ts";
+import { announce, type Topic } from "./live.ts";
 import type { MessageContent, MessageRange } from "./message-input.ts";
 import {
   AGENT_HOURLY_LIMIT,
@@ -121,10 +122,16 @@ type KnownIssueInput = Partial<KnownIssueContent> & {
 export const mcp = new Hono<AuthenticatedEnv>();
 
 mcp.all("/", requireToken, (c) =>
-  createMcpHandler(() => createServer(c.env.DB, c.var.actor, c.req.url), { maxRequestBodySize: MAX_BODY_BYTES }).fetch(c.req.raw),
+  createMcpHandler(() => createServer(c.env, c.var.actor, c.req.url), { maxRequestBodySize: MAX_BODY_BYTES }).fetch(c.req.raw),
 );
 
-function createServer(db: D1Database, actor: Actor, requestUrl: string): McpServer {
+function createServer(env: Env, actor: Actor, requestUrl: string): McpServer {
+  const db = env.DB;
+  const respondAndAnnounce = async (topic: Topic, run: () => Promise<CallToolResult>) => {
+    const result = await respond(run);
+    if (!result.isError) announce(env, topic);
+    return result;
+  };
   const server = new McpServer({ name: "turf-shed", version: packageJson.version }, { instructions: INSTRUCTIONS });
 
   server.registerTool(
@@ -226,7 +233,7 @@ function createServer(db: D1Database, actor: Actor, requestUrl: string): McpServ
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     ({ channel, ...content }) =>
-      respond(async () => {
+      respondAndAnnounce("messages", async () => {
         const result = await postMessage(db, actor, channel, content);
         return result.outcome === "posted" ? json({ message: result.message }) : failure(POST_ERRORS[result.outcome]);
       }),
@@ -296,7 +303,7 @@ function createServer(db: D1Database, actor: Actor, requestUrl: string): McpServ
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     ({ id, channel, ...fields }) =>
-      respond(async () => {
+      respondAndAnnounce("decisions", async () => {
         if (id !== undefined) {
           const result = await changeProposal(db, actor, id, { ...fields, channel });
           return result.outcome === "saved"
@@ -383,7 +390,7 @@ function createServer(db: D1Database, actor: Actor, requestUrl: string): McpServ
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     ({ id, channel, ...fields }) =>
-      respond(async () => {
+      respondAndAnnounce("known-issues", async () => {
         if (id !== undefined) {
           const result = await changeKnownIssue(db, actor, id, { ...fields, channel });
           if (result.outcome === "saved") return json(withKnownIssueUrl(result.knownIssue, requestUrl));

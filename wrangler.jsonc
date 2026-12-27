@@ -19,6 +19,13 @@
     // Signs you in without Access, on localhost only. Set it in .dev.vars, never here.
     "LOCAL_LOGIN_EMAIL": ""
   },
+  "durable_objects": {
+    "bindings": [{ "name": "LIVE", "class_name": "LiveUpdates" }]
+  },
+  "exports": {
+    // The free plan offers no other storage. Nothing is stored.
+    "LiveUpdates": { "type": "durable-object", "storage": "sqlite" }
+  },
   "d1_databases": [
     {
       "binding": "DB",

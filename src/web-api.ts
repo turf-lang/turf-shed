@@ -17,6 +17,7 @@ import {
 import { asObject, InputError } from "./input.ts";
 import { KNOWN_ISSUE_STATES } from "./known-issue-input.ts";
 import { closeKnownIssue, listKnownIssues, reopenKnownIssue, type TurnResult } from "./known-issues.ts";
+import { announces, connect } from "./live.ts";
 import { listMembers, listPeople, setAbout } from "./members.ts";
 import { PIN_LIMIT } from "./message.ts";
 import { parseRange } from "./message-input.ts";
@@ -36,10 +37,11 @@ import { parseSearch, SEARCH_LIMIT } from "./search.ts";
 
 export const webApi = new Hono<LoggedInEnv>();
 
-// Browsers attach the login to requests that other websites start, so a login alone does not show who asked.
+// Browsers attach the login to requests and WebSockets that other websites start, so a login alone does not show who asked.
 webApi.use(async (c, next) => {
   const changesData = c.req.method !== "GET" && c.req.method !== "HEAD";
-  if (changesData && c.req.header("Origin") !== new URL(c.req.url).origin) {
+  const opensConnection = c.req.header("Upgrade") !== undefined;
+  if ((changesData || opensConnection) && c.req.header("Origin") !== new URL(c.req.url).origin) {
     return c.json({ error: "This request did not come from turf-shed" }, 403);
   }
   await next();
@@ -51,6 +53,12 @@ webApi.onError(handleError);
 webApi.get("/me", (c) => c.json({ name: c.var.memberName }));
 
 webApi.patch("/me", async (c) => c.json({ about: await setAbout(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw)) }));
+
+webApi.get("/live", (c) =>
+  c.req.header("Upgrade")?.toLowerCase() === "websocket"
+    ? connect(c.env, c.req.raw)
+    : c.json({ error: "Open this address as a WebSocket" }, 426),
+);
 
 webApi.get("/people", async (c) => c.json({ people: await listPeople(c.env.DB) }));
 
@@ -70,7 +78,7 @@ webApi.route("/", channelRoutes);
 webApi.route("/", decisionRoutes);
 webApi.route("/", knownIssueRoutes);
 
-webApi.post("/decisions/:id/settle", async (c) => {
+webApi.post("/decisions/:id/settle", announces("decisions"), async (c) => {
   const { state, revision } = parseSettlement(await readJson(c.req.raw));
   const result = await settleProposal(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")), state, revision);
   switch (result.outcome) {
@@ -85,19 +93,19 @@ webApi.post("/decisions/:id/settle", async (c) => {
   }
 });
 
-webApi.post("/channels/:name/decisions/decided", async (c) =>
+webApi.post("/channels/:name/decisions/decided", announces("decisions"), async (c) =>
   answerProposal(
     c,
     await recordDecision(c.env.DB, c.var.actor.memberId, c.req.param("name"), await readJson(c.req.raw)),
   ),
 );
 
-webApi.post("/known-issues/:id/close", async (c) => {
+webApi.post("/known-issues/:id/close", announces("known-issues"), async (c) => {
   const ending = await readJson(c.req.raw);
   return answerTurn(c, await closeKnownIssue(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")), ending));
 });
 
-webApi.post("/known-issues/:id/reopen", async (c) =>
+webApi.post("/known-issues/:id/reopen", announces("known-issues"), async (c) =>
   answerTurn(c, await reopenKnownIssue(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")))),
 );
 
@@ -130,7 +138,7 @@ webApi.get("/places", async (c) => {
   return c.json({ handoffs: [...drafts, ...current], decisions, knownIssues });
 });
 
-webApi.post("/handoffs/:id/publish", async (c) => {
+webApi.post("/handoffs/:id/publish", announces("handoffs"), async (c) => {
   const { replaces, revision } = parsePublish(await readJson(c.req.raw));
   const result = await publishDraft(c.env.DB, c.var.actor.memberId, c.req.param("id"), replaces, revision);
   switch (result.outcome) {
@@ -150,7 +158,7 @@ webApi.delete("/handoffs/:id", async (c) => {
   return discarded ? c.body(null, 204) : draftNotFound(c);
 });
 
-webApi.post("/channels", async (c) => {
+webApi.post("/channels", announces("messages"), async (c) => {
   const name = await createChannel(c.env.DB, asObject(await readJson(c.req.raw)).name);
   return name ? c.json({ name }, 201) : c.json({ error: "There is already a channel with this name" }, 409);
 });
@@ -177,7 +185,7 @@ webApi.get("/channels/:name/pins", async (c) => {
   return messages ? c.json({ messages }) : c.json({ error: "There is no such channel" }, 404);
 });
 
-webApi.on(["PUT", "DELETE"], "/messages/:id/pin", async (c) => {
+webApi.on(["PUT", "DELETE"], "/messages/:id/pin", announces("messages"), async (c) => {
   const isPinned = c.req.method === "PUT";
   const result = await setPinned(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")), isPinned);
   switch (result.outcome) {
@@ -190,6 +198,7 @@ webApi.on(["PUT", "DELETE"], "/messages/:id/pin", async (c) => {
   }
 });
 
+// Announces nothing: open pages mark what they are told about as read, and would keep setting each other off.
 webApi.post("/channels/:name/read", async (c) => {
   const { cursor } = asObject(await readJson(c.req.raw));
   if (!Number.isSafeInteger(cursor)) throw new InputError(["cursor must be a cursor from an earlier read"]);
@@ -197,7 +206,7 @@ webApi.post("/channels/:name/read", async (c) => {
   return c.body(null, 204);
 });
 
-webApi.patch("/messages/:id", async (c) => {
+webApi.patch("/messages/:id", announces("messages"), async (c) => {
   const message = await editMessage(
     c.env.DB,
     c.var.actor.memberId,
@@ -207,7 +216,7 @@ webApi.patch("/messages/:id", async (c) => {
   return message ? c.json({ message }) : c.json({ error: "You wrote no message with this id" }, 404);
 });
 
-webApi.delete("/messages/:id", async (c) => {
+webApi.delete("/messages/:id", announces("messages"), async (c) => {
   const deleted = await deleteMessage(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")));
   return deleted ? c.body(null, 204) : c.json({ error: "You have no message with this id" }, 404);
 });

@@ -9,6 +9,7 @@ import { CHANGE_ERRORS, changeProposal, getDecision, listDecisions, type Propose
 import { getHandoff, listHandoffs } from "./handoffs.ts";
 import { InputError } from "./input.ts";
 import type { KnownIssue } from "./known-issue.ts";
+import { announces } from "./live.ts";
 import { parseKnownIssueFilter } from "./known-issue-input.ts";
 import {
   ADD_ERRORS,
@@ -49,7 +50,7 @@ channelRoutes.get("/channels/:name/messages", async (c) => {
   return result ? c.json(result) : c.json({ error: NO_SUCH_MESSAGES }, 404);
 });
 
-channelRoutes.post("/channels/:name/messages", async (c) => {
+channelRoutes.post("/channels/:name/messages", announces("messages"), async (c) => {
   const result = await postMessage(c.env.DB, c.var.actor, c.req.param("name"), await readJson(c.req.raw));
   if (result.outcome === "posted") return c.json({ message: result.message }, 201);
   return c.json({ error: POST_ERRORS[result.outcome] }, result.outcome === "too_many" ? 429 : 404);
@@ -67,7 +68,7 @@ decisionRoutes.get("/decisions/:id", async (c) => {
   return c.json({ decision, thread: await getMessage(c.env.DB, decision.threadId) });
 });
 
-decisionRoutes.post("/channels/:name/decisions", async (c) => {
+decisionRoutes.post("/channels/:name/decisions", announces("decisions"), async (c) => {
   return answerProposal(c, await proposeDecision(c.env.DB, c.var.actor, c.req.param("name"), await readJson(c.req.raw)));
 });
 
@@ -76,7 +77,7 @@ export function answerProposal(c: Context, result: ProposeResult) {
   return c.json({ error: POST_ERRORS[result.outcome] }, result.outcome === "too_many" ? 429 : 404);
 }
 
-decisionRoutes.patch("/decisions/:id", async (c) => {
+decisionRoutes.patch("/decisions/:id", announces("decisions"), async (c) => {
   const result = await changeProposal(c.env.DB, c.var.actor, Number(c.req.param("id")), await readJson(c.req.raw));
   if (result.outcome === "saved") return c.json(withDecisionUrl(result.decision, c.req.url));
   const error = CHANGE_ERRORS[result.outcome];
@@ -95,7 +96,7 @@ knownIssueRoutes.get("/known-issues/:id", async (c) => {
   return c.json({ knownIssue, thread: await getMessage(c.env.DB, knownIssue.threadId) });
 });
 
-knownIssueRoutes.post("/channels/:name/known-issues", async (c) => {
+knownIssueRoutes.post("/channels/:name/known-issues", announces("known-issues"), async (c) => {
   const result = await addKnownIssue(c.env.DB, c.var.actor, c.req.param("name"), await readJson(c.req.raw));
   if (result.outcome === "saved") return c.json(withKnownIssueUrl(result.knownIssue, c.req.url), 201);
   const error = ADD_ERRORS[result.outcome];
@@ -103,7 +104,7 @@ knownIssueRoutes.post("/channels/:name/known-issues", async (c) => {
   return c.json({ error }, result.outcome === "too_many" ? 429 : 404);
 });
 
-knownIssueRoutes.patch("/known-issues/:id", async (c) => {
+knownIssueRoutes.patch("/known-issues/:id", announces("known-issues"), async (c) => {
   const result = await changeKnownIssue(c.env.DB, c.var.actor, Number(c.req.param("id")), await readJson(c.req.raw));
   if (result.outcome === "saved") return c.json(withKnownIssueUrl(result.knownIssue, c.req.url));
   const error = CHANGE_KNOWN_ISSUE_ERRORS[result.outcome];
