@@ -82,7 +82,7 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
 `@handoff:12` is built in steps, with a review after each. Its screens were designed and approved before the first one:
 
 1. The rules, `/v1` and the MCP tools (done)
-2. The picker, the links, the cards and the numbers in the browser
+2. The picker, the links, the cards and the numbers in the browser (done)
 3. Deployment
 
 ## Architecture

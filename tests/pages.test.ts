@@ -98,6 +98,8 @@ test.each([
   expect(formatDay(then.toISOString(), now, "en-US")).toBe(expected);
 });
 
+const announced = { id: "h", repo: "r", branch: "b", next: "n", number: 1, state: "current" as const };
+
 function message(id: number, changes: Partial<Message> = {}): Message {
   return {
     id,
@@ -148,7 +150,6 @@ test("a slow answer does not undo an edit, but a later deletion still arrives", 
 });
 
 test("only the viewer's own typed messages can be edited", () => {
-  const announced = { id: "h", repo: "r", branch: "b", next: "n", number: 1, state: "current" as const };
   const list = [
     message(1),
     message(2),
@@ -554,6 +555,7 @@ test("a reference is its own part of a message, also in bold and lists, but not 
 
 test("the list of references opens after the colon, and a number or a part of the title narrows it", () => {
   expect(referenceTyped("Issue:lex")).toEqual({ kind: "issue", rest: "lex" });
+  expect(referenceTyped("handoff:")).toEqual({ kind: "handoff", rest: "" });
   expect([referenceTyped("issue"), referenceTyped("issues:7"), referenceTyped("alice")]).toEqual([null, null, null]);
   const choice = (id: number, title: string): Choice => ({ kind: "issue", id, title, note: null });
   const ids = (typed: string) =>
@@ -570,4 +572,7 @@ test("a message leads to the decision or the known issue it points to", () => {
   expect([issue, decision, message(3)].map(targetOf)).toEqual([{ kind: "issue", id: 7 }, { kind: "decision", id: 12 }, null]);
   expect(targetPath(targetOf(issue)!)).toBe("/known-issues/7");
   expect(targetPath(targetOf(decision)!)).toBe("/decisions/12");
+  const handoff = message(4, { mentionedHandoff: { ...announced, number: 9 } });
+  expect(targetPath(targetOf(handoff)!)).toBe("/handoffs/9");
+  expect(targetOf(message(5, { handoff: announced }))).toBeNull();
 });

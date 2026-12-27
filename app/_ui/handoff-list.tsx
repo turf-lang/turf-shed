@@ -31,7 +31,7 @@ export function HandoffList({ handoffs }: { handoffs: Handoff[] }) {
 }
 
 function HandoffRow({ handoff }: { handoff: Handoff }) {
-  const { id, author, branch, commit, next, blockers, pushed, updatedAt, publishedAt } = handoff;
+  const { id, number, author, branch, commit, next, blockers, pushed, updatedAt, publishedAt } = handoff;
   const isCurrent = handoff.state === "current";
   const openMenu = useContextMenu();
   const path = `/handoffs/${id}`;
@@ -66,6 +66,7 @@ function HandoffRow({ handoff }: { handoff: Handoff }) {
       <span className="row-text">
         <span className="row-next">{plainText(next)}</span>
         <span className="quiet">
+          {number !== null && `Handoff ${number}, `}
           {author} on {branch}, {formatAge(publishedAt ?? updatedAt)}
         </span>
       </span>

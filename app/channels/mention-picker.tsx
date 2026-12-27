@@ -7,11 +7,12 @@ import { type Choice, narrowChoices, referenceTyped } from "../_lib/references.t
 import { Avatar } from "../_ui/avatar.tsx";
 import { Icon, type IconName } from "../_ui/icon.tsx";
 
-const MOST_SHOWN = 6;
+const MOST_SHOWN = 5;
 
 const KINDS: { word: string; icon: IconName; about: string }[] = [
   { word: "decision:", icon: "decision", about: "Mention a decision" },
   { word: "issue:", icon: "known-issue", about: "Mention a known issue" },
+  { word: "handoff:", icon: "handoff", about: "Mention a handoff" },
 ];
 
 /** `text` goes after the @. An unfinished one leads to a second list. */
@@ -27,7 +28,7 @@ function loadMembers(): Promise<string[]> {
   return members;
 }
 
-/** Suggests teammates, decisions and known issues while an @ is being typed. Spread `field` on the text field, and offer it each key first. */
+/** Suggests teammates, decisions, known issues and handoffs while an @ is being typed. Spread `field` on the text field, and offer it each key first. */
 export function useMentionPicker(
   textarea: RefObject<HTMLTextAreaElement | null>,
   text: string,
@@ -149,7 +150,7 @@ function offerChoices(choices: Choice[], kind: Choice["kind"], typed: string): O
     isFinished: true,
     row: (
       <ReferenceRow
-        icon={note === "closed" ? "check" : kind === "decision" ? "decision" : "known-issue"}
+        icon={note === "closed" ? "check" : kind === "issue" ? "known-issue" : kind}
         title={title}
         note={note ? `${id}, ${note}` : `${id}`}
       />

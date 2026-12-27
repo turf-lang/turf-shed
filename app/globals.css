@@ -700,7 +700,7 @@ h2.next {
   color: var(--quiet);
 }
 
-.decision-state:is([data-state="proposed"], [data-state="open"]) {
+.decision-state:is([data-state="proposed"], [data-state="open"], [data-state="current"]) {
   color: var(--ink);
 }
 
