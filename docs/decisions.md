@@ -18,7 +18,7 @@ starts once a maintainer has approved the plan.
 2. Login and web view (deployed, being tried by the team)
 3. Channels and threads (deployed, being tried by the team)
 4. Decisions (deployed, being tried by the team)
-5. Known issues, linked to GitHub (being built)
+5. Known issues, linked to GitHub (deployed, being tried by the team)
 6. Live updates
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
@@ -77,7 +77,7 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
 6. `@decision:12` and `@issue:7` in messages: the rules, `/v1` and the MCP tools (done)
 7. The same in the browser: the picker, the links and the cards (done)
 8. Known issues in Ctrl+K (done)
-9. Deployment
+9. Deployment (done)
 
 ## Architecture
 
