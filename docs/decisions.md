@@ -28,8 +28,7 @@ starts once a maintainer has approved the plan.
 11. Reactions: like, dislike, love and funny (deployed, being tried by the team)
 12. Notifications while Shed is closed (deployed, being tried by the team)
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
-14. Replying to a message in the channel itself, with a thread as a separate choice (needed every day, so it comes before 13;
-    being built)
+14. Replying to a message in the channel itself, with a thread as a separate choice (deployed, being tried by the team)
 15. Images in messages, made smaller before they are sent (asked for, plan not agreed yet)
 16. New settings (asked for, plan not agreed yet): a row of themes to slide through, with a pure black one among them, and a
     choice of fonts. Some fonts come with Shed. Others are named by the member, and a default shows where one is missing
@@ -161,7 +160,7 @@ Piece 14 is built in steps, with a review after each:
 2. Screen design, approved before any screen is built (done)
 3. The rules, the tables, the browser API, `/v1` and the MCP tools, with tests (done)
 4. The screens (done)
-5. Deployment
+5. Deployment (done)
 
 ## Removing a leaked key
 
