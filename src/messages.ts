@@ -2,8 +2,8 @@ import type { Actor } from "./handoffs.ts";
 import { listAgents, listMembers } from "./members.ts";
 import { assertValid } from "./input.ts";
 import { findMentions, findReferences, type Reference } from "./mentions.ts";
-import { type Channel, type Message, MESSAGE_PAGE, PIN_LIMIT } from "./message.ts";
-import { parseChannelName, parseEdit, parseMessage, parseRange } from "./message-input.ts";
+import { type Channel, type Message, MESSAGE_PAGE, PIN_LIMIT, type Reaction, type ReactionKind, REACTIONS } from "./message.ts";
+import { parseChannelName, parseEdit, parseMessage, parseRange, parseReaction } from "./message-input.ts";
 import { agentLabel } from "./person.ts";
 import { hasEveryWord, SEARCH_LIMIT } from "./search.ts";
 import { HOUR_MS } from "./tokens.ts";
@@ -73,7 +73,9 @@ const SELECT_MESSAGES = `
     (SELECT json_group_array(n.name) FROM members n
       WHERE n.id IN (SELECT value FROM json_each(m.mentions))) AS mentions,
     (SELECT json_group_array(json_object('name', named.value ->> 'agent', 'owner', n.name))
-      FROM json_each(m.mentioned_agents) named JOIN members n ON n.id = named.value ->> 'memberId') AS mentionedAgents
+      FROM json_each(m.mentioned_agents) named JOIN members n ON n.id = named.value ->> 'memberId') AS mentionedAgents,
+    (SELECT json_group_array(json_object('kind', e.kind, 'name', n.name) ORDER BY e.created_at, n.name)
+      FROM reactions e JOIN members n ON n.id = e.member_id WHERE e.message_id = m.id) AS reactions
   FROM messages m
   JOIN channels c ON c.id = m.channel_id
   JOIN members a ON a.id = m.author_id
@@ -87,7 +89,7 @@ const IS_UNREAD = `
 
 const NEXT_CHANGE = "(SELECT COALESCE(MAX(change_order), 0) + 1 FROM messages)";
 
-type JsonList = "mentions" | "mentionedAgents" | "decisions" | "knownIssues";
+type JsonList = "mentions" | "mentionedAgents" | "decisions" | "knownIssues" | "reactions";
 type JsonObject = "handoff" | "mentionedDecision" | "mentionedKnownIssue" | "mentionedHandoff";
 
 type MessageRow = Omit<Message, JsonList | JsonObject> &
@@ -96,12 +98,19 @@ type MessageRow = Omit<Message, JsonList | JsonObject> &
 
 const parseOrNull = (json: string | null) => (json === null ? null : JSON.parse(json));
 
+function groupReactions(rows: { kind: ReactionKind; name: string }[]): Reaction[] {
+  return REACTIONS.map((kind) => ({ kind, by: rows.filter((row) => row.kind === kind).map(({ name }) => name) })).filter(
+    ({ by }) => by.length > 0,
+  );
+}
+
 const toMessage = ({ changeOrder, ...row }: MessageRow): Message => ({
   ...row,
   mentions: JSON.parse(row.mentions),
   mentionedAgents: JSON.parse(row.mentionedAgents),
   decisions: JSON.parse(row.decisions),
   knownIssues: JSON.parse(row.knownIssues),
+  reactions: groupReactions(JSON.parse(row.reactions)),
   handoff: parseOrNull(row.handoff),
   mentionedDecision: parseOrNull(row.mentionedDecision),
   mentionedKnownIssue: parseOrNull(row.mentionedKnownIssue),
@@ -182,8 +191,8 @@ export async function listMessages(db: D1Database, channel: string, before?: num
   return found ? { messages: (page!.results as MessageRow[]).reverse().map(toMessage), cursor: found.cursor } : null;
 }
 
-/** Messages and replies posted, edited, pinned or deleted after the cursor, in the order that happened. A full page may have more
- * after it. Returns null when there is no such channel. */
+/** Messages and replies posted, edited, pinned, reacted to or deleted after the cursor, in the order that happened. A full
+ * page may have more after it. Returns null when there is no such channel. */
 export async function listChanges(db: D1Database, channel: string, after: number): Promise<MessagePage | null> {
   if (!(await findChannelId(db, channel))) return null;
   const { results } = await db
@@ -443,6 +452,63 @@ export async function setPinned(db: D1Database, memberId: string, id: number, is
   if (!message) return { outcome: "not_found" };
   if (isPinned && message.pinnedAt === null) return { outcome: "too_many" };
   return { outcome: "done", message: toMessage(message) };
+}
+
+/** Gives the member's only reaction to any message that is not deleted, in place of an earlier one. Only a person reacts,
+ * so it takes a member and not an actor. Repeating it changes nothing. Returns null when there is no such message. */
+export async function react(db: D1Database, memberId: string, id: number, input: unknown): Promise<Message | null> {
+  const kind = parseReaction(input);
+  return changeReaction(
+    db,
+    id,
+    // The message changes first, because only the old reaction tells whether there is anything to change.
+    showReactionChanged(db, memberId, id, "NOT EXISTS", kind),
+    db
+      .prepare(
+        `INSERT INTO reactions (message_id, member_id, kind, created_at)
+        SELECT id, ?2, ?3, ?4 FROM messages WHERE id = ?1 AND deleted_at IS NULL
+        ON CONFLICT (message_id, member_id) DO UPDATE SET kind = excluded.kind, created_at = excluded.created_at
+        WHERE kind <> excluded.kind`,
+      )
+      .bind(id, memberId, kind, new Date().toISOString()),
+  );
+}
+
+/** Takes the member's reaction away, if there is one. Returns null when there is no such message. */
+export async function takeReactionBack(db: D1Database, memberId: string, id: number): Promise<Message | null> {
+  return changeReaction(
+    db,
+    id,
+    showReactionChanged(db, memberId, id, "EXISTS", null),
+    db.prepare("DELETE FROM reactions WHERE message_id = ?1 AND member_id = ?2").bind(id, memberId),
+  );
+}
+
+/** Gives the message the next number when the member has, or has not, a reaction of this kind. Null stands for any kind. */
+function showReactionChanged(
+  db: D1Database,
+  memberId: string,
+  id: number,
+  condition: "EXISTS" | "NOT EXISTS",
+  kind: ReactionKind | null,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE messages SET change_order = ${NEXT_CHANGE}
+      WHERE id = ?1 AND deleted_at IS NULL AND ${condition} (
+        SELECT 1 FROM reactions WHERE message_id = ?1 AND member_id = ?2 AND (?3 IS NULL OR kind = ?3)
+      )`,
+    )
+    .bind(id, memberId, kind);
+}
+
+async function changeReaction(db: D1Database, id: number, ...changes: D1PreparedStatement[]): Promise<Message | null> {
+  const results = await db.batch<MessageRow>([
+    ...changes,
+    db.prepare(`${SELECT_MESSAGES} WHERE m.id = ?1 AND m.deleted_at IS NULL`).bind(id),
+  ]);
+  const row = results.at(-1)!.results[0];
+  return row ? toMessage(row) : null;
 }
 
 /** The latest pin first. Returns null when there is no such channel. */

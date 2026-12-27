@@ -24,8 +24,8 @@ starts once a maintainer has approved the plan.
    (deployed, being tried by the team)
 8. Who is typing, and a status that each person sets themselves (deployed, being tried by the team)
 9. Adding your own agents on the web page (deployed, being tried by the team)
-10. Removing a leaked key from handoffs, decisions, known issues and messages (built, not deployed yet)
-11. Reactions: like, dislike, love and funny (planned)
+10. Removing a leaked key from handoffs, decisions, known issues and messages (deployed, being tried by the team)
+11. Reactions: like, dislike, love and funny (built, not deployed yet)
 12. Notifications while Shed is closed (later, after piece 13)
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
 
@@ -127,7 +127,8 @@ Piece 9 is built in steps, with a review after each:
 2. The rules, the browser API and the screens (done)
 3. Deployment (done)
 
-Pieces 10, 11 and 13 are built one after the other, each in steps with a review after each. Piece 10 is built up to step 4:
+Pieces 10, 11 and 13 are built one after the other, each in steps with a review after each. Piece 10 is done, and piece 11 is
+built up to step 4:
 
 1. What is agreed (done)
 2. Screen design, approved before any screen is built
@@ -136,8 +137,6 @@ Pieces 10, 11 and 13 are built one after the other, each in steps with a review 
 5. Deployment
 
 ## Removing a leaked key
-
-Built, and not deployed yet.
 
 - **Replace the key first.** Removing it here does not make it safe: teammates and agents may have read it, Cloudflare can restore
   the last 7 days, and files in `backups/` keep it. The screen says so before anything else.
@@ -163,7 +162,7 @@ Built, and not deployed yet.
 
 ## Reactions
 
-Agreed, and not built yet.
+Built, and not deployed yet.
 
 - **Like, dislike, love and funny, on any message or reply.** A small fixed set needs no picker, and means the same to everyone.
 - **One for each person on a message**, as on LinkedIn. Choosing another replaces it, and choosing it again takes it away.

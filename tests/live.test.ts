@@ -133,6 +133,10 @@ test("each change that others can see is announced once, by its kind", async () 
   await expectSignal("messages");
   await send("DELETE", `/api/messages/${message.id}/pin`);
   await expectSignal("messages");
+  await send("PUT", `/api/messages/${message.id}/reaction`, { kind: "like" });
+  await expectSignal("messages");
+  await send("DELETE", `/api/messages/${message.id}/reaction`);
+  await expectSignal("messages");
   await send("DELETE", `/api/messages/${message.id}`);
   await expectSignal("messages");
 

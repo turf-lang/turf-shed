@@ -1,7 +1,7 @@
 import type { Decision } from "../../src/decision.ts";
 import type { KnownIssue } from "../../src/known-issue.ts";
 import type { LeakPlace } from "../../src/leak.ts";
-import type { Message } from "../../src/message.ts";
+import type { Message, ReactionKind } from "../../src/message.ts";
 import type { ChosenStatus, Status } from "../../src/person.ts";
 import type { NewToken } from "../../src/token.ts";
 
@@ -47,6 +47,12 @@ export async function editMessage(id: number, body: string): Promise<Message> {
 export async function setPinned(id: number, isPinned: boolean): Promise<Message> {
   const response = await request(`/messages/${id}/pin`, { method: isPinned ? "PUT" : "DELETE" });
   return (await response.json()).message;
+}
+
+/** Null takes the reaction away. */
+export async function setReaction(id: number, kind: ReactionKind | null): Promise<Message> {
+  const options = kind === null ? { method: "DELETE" } : { method: "PUT", body: JSON.stringify({ kind }) };
+  return (await (await request(`/messages/${id}/reaction`, options)).json()).message;
 }
 
 export async function deleteMessage(id: number): Promise<void> {

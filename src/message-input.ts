@@ -1,4 +1,5 @@
 import { asObject, assertValid, findTextProblems, isBlank, isText } from "./input.ts";
+import { REACTIONS, type ReactionKind } from "./message.ts";
 
 const MAX_BODY_LENGTH = 4_000;
 const MAX_NAME_LENGTH = 40;
@@ -24,6 +25,16 @@ export function parseMessage(input: unknown, allowed = FIELDS): MessageContent {
 
 export function parseEdit(input: unknown): string {
   return parseMessage(input, ["body"]).body;
+}
+
+export function parseReaction(input: unknown): ReactionKind {
+  const { kind, ...others } = asObject(input);
+  const isKnown = REACTIONS.some((one) => one === kind);
+  assertValid([
+    ...(Object.keys(others).length > 0 ? ["there is an unknown field; allowed: kind"] : []),
+    ...(isKnown ? [] : [`kind must be one of ${REACTIONS.join(", ")}`]),
+  ]);
+  return kind as ReactionKind;
 }
 
 /** `after` is a cursor. `before` and `thread` are message ids. */

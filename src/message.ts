@@ -7,6 +7,13 @@ export const MESSAGE_PAGE = 50;
 /** Per channel, so the list stays short enough to read. */
 export const PIN_LIMIT = 50;
 
+/** In the order they are shown. The database allows the same ones. */
+export const REACTIONS = ["like", "dislike", "love", "funny"] as const;
+export type ReactionKind = (typeof REACTIONS)[number];
+
+/** Everyone who reacted to a message in the same way, the earliest first. */
+export type Reaction = { kind: ReactionKind; by: string[] };
+
 export type Channel = {
   name: string;
   /** The channel's latest change. Pass it as `after` to read only what changes later. */
@@ -52,6 +59,8 @@ export type Message = Redaction & {
   mentionedKnownIssue: ThreadKnownIssue | null;
   /** The handoff it points to with `@handoff:12`. */
   mentionedHandoff: MessageHandoff | null;
+  /** Only the kinds that someone chose, in the order of `REACTIONS`. A person has one on a message at most. */
+  reactions: Reaction[];
   /** For a reply, the count and time are those of the thread it belongs to. */
   replyCount: number;
   lastReplyAt: string | null;

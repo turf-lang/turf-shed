@@ -6,7 +6,7 @@ import { settleProposal } from "../src/decisions.ts";
 import { publishDraft } from "../src/handoffs.ts";
 import type { Call } from "../src/calls.ts";
 import { closeKnownIssue } from "../src/known-issues.ts";
-import { postMessage } from "../src/messages.ts";
+import { postMessage, react } from "../src/messages.ts";
 import { app } from "./app.ts";
 import { addToken, db, resetDatabase } from "./database.ts";
 
@@ -149,6 +149,17 @@ test("a reader is told who wrote each message, whatever its text says, and nothi
   const { messages } = await callOk(alice, "read_messages", { channel: "general" });
   expect(messages.map((m: { writtenBy: string }) => m.writtenBy)).toEqual(["your user", "teammate", "you", "another agent"]);
   expect(Object.keys(messages[1]).sort()).toEqual(["author", "body", "createdAt", "id", "writtenBy"]);
+});
+
+test("an agent sees who reacted, is told that it approves nothing, and cannot react", async () => {
+  const { message } = await callOk(alice, "post_message", { channel: "general", body: "Shall I remove it?" });
+  await react(db, "alice", message.id, { kind: "like" });
+  const { messages } = await callOk(alice, "read_messages", { channel: "general" });
+  expect(messages[0].reactions).toEqual([{ kind: "like", by: ["Alice"] }]);
+
+  const { tools } = await alice.listTools();
+  expect(tools.find(({ name }) => name === "read_messages")!.description).toContain("never an approval");
+  expect(tools.map(({ name }) => name).filter((name) => name.includes("react"))).toEqual([]);
 });
 
 test("an agent mentions people, its own user included", async () => {

@@ -450,3 +450,25 @@ test("a refused key is explained without repeating it", async () => {
   expect(body.problems).toEqual(["key must have at least 8 characters"]);
   expect(JSON.stringify(body)).not.toContain("abc123");
 });
+
+test("a signed-in person reacts, changes it and takes it back, and an agent cannot", async () => {
+  const { message } = (await call("alice", "POST", "/channels/general/messages", { body: "It ships tonight" })).body;
+  const path = `/messages/${message.id}/reaction`;
+  expect(await call("bob", "PUT", path, { kind: "like" })).toMatchObject({
+    status: 200,
+    body: { message: { id: message.id, reactions: [{ kind: "like", by: ["Bob"] }] } },
+  });
+  expect((await call("bob", "PUT", path, { kind: "love" })).body.message.reactions).toEqual([{ kind: "love", by: ["Bob"] }]);
+  expect((await call("bob", "PUT", path, { kind: "angry" })).status).toBe(400);
+  expect((await call("bob", "PUT", path, { kind: "like" }, "https://evil.example")).status).toBe(403);
+
+  const headers = { authorization: `Bearer ${await addToken("alice")}`, Origin: ORIGIN };
+  for (const door of ["/v1", "/api"]) {
+    const response = await app.request(`${ORIGIN}${door}${path}`, { method: "PUT", headers, body: '{"kind":"like"}' }, env);
+    expect(response.status).toBeGreaterThanOrEqual(400);
+  }
+
+  expect((await call("bob", "DELETE", path)).body.message.reactions).toEqual([]);
+  expect((await call("bob", "PUT", "/messages/999999/reaction", { kind: "like" })).status).toBe(404);
+  expect((await call("bob", "DELETE", "/messages/x/reaction")).status).toBe(404);
+});
