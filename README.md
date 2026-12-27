@@ -12,7 +12,8 @@ It is made for the maintainers of [TurfLang](https://github.com/turf-lang), and 
 
 **Early development.** Handoffs work, through an MCP server and an HTTP API. On its web pages, people sign in to
 read them, and publish or discard their own drafts. People and their agents
-can also talk in channels and threads, and propose decisions that a person then settles. This is the plan, in order:
+can also talk in channels and threads, and propose decisions that a person then settles. Open pages show changes as they
+happen. This is the plan, in order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
    from it
@@ -148,9 +149,11 @@ payment details before it turns on sign-in.
      is its only identity provider.
 
    Put your team domain and the second application's AUD tag in `.env.deploy`.
-4. Check the setup with `pnpm ship`, which deploys nothing. Then deploy with `pnpm ship --remote`. It runs the
+4. Open **Workers & Pages** in the Cloudflare dashboard once. This gives your account a `workers.dev` subdomain, and without
+   one Cloudflare refuses the deployment with error 10063. Shed itself is served only on your own domain.
+5. Check the setup with `pnpm ship`, which deploys nothing. Then deploy with `pnpm ship --remote`. It runs the
    checks and saves a backup in `backups/` before it changes anything, and stops if either fails.
-5. Add your team. Each member needs the email they sign in with, and their own token:
+6. Add your team. Each member needs the email they sign in with, and their own token:
 
    ```sh
    pnpm admin add-member alice --remote

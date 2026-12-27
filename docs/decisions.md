@@ -19,7 +19,7 @@ starts once a maintainer has approved the plan.
 3. Channels and threads (deployed, being tried by the team)
 4. Decisions (deployed, being tried by the team)
 5. Known issues, linked to GitHub (deployed, being tried by the team)
-6. Live updates (being built)
+6. Live updates (deployed, being tried by the team)
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
 decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
@@ -91,7 +91,8 @@ Piece 6 is built in steps, with a review after each. It needs no new screens:
 2. The server: the connection, and the signal after each change (done)
 3. Chat and the sidebar (done)
 4. The decision, known issue and handoff pages (done)
-5. Deployment, then measuring what it really uses
+5. Deployment (done)
+6. Measuring what it really uses, after a normal working day
 
 ## Architecture
 
