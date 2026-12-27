@@ -1,10 +1,11 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { excerpt } from "../_lib/excerpt.ts";
+import { ICONS } from "./context-menu.tsx";
 import { Loading } from "./loading.tsx";
 
 export type Option = {
   key: string;
-  icon: "channel" | "handoff" | "decision";
+  icon: "channel" | "handoff" | "decision" | "known-issue";
   content: ReactNode;
   choose: () => void;
 };
@@ -110,11 +111,6 @@ export function FoundText({ source, text, words, title = "" }: FoundTextProps) {
     </span>
   );
 }
-
-const ICONS = {
-  handoff: "M5 3h7l3 3v11H5zM8 9h4M8 12.5h4",
-  decision: "M4 4h12v12H4zM7 10.2l2.2 2.2L13.2 8",
-};
 
 function Icon({ name }: { name: Option["icon"] }) {
   if (name === "channel") {

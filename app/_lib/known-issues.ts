@@ -23,9 +23,9 @@ function tellingWords(text: string): Set<string> {
   return new Set(text.toLowerCase().match(/[\p{L}\p{N}_]{3,}/gu));
 }
 
-/** Without the owner, which is nearly always the same. */
-export function shortGithub(github: string): string {
-  return github.slice(github.indexOf("/") + 1);
+/** A repo or a GitHub issue without the owner, which is nearly always the same. */
+export function withoutOwner(name: string): string {
+  return name.slice(name.indexOf("/") + 1);
 }
 
 export function githubUrl(github: string): string {

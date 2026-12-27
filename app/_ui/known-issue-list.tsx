@@ -1,5 +1,5 @@
 import type { KnownIssue } from "../../src/known-issue.ts";
-import { shortGithub } from "../_lib/known-issues.ts";
+import { withoutOwner } from "../_lib/known-issues.ts";
 import { formatAge, formatDate, formatMoment } from "../_lib/time.ts";
 import { Chevron } from "./chevron.tsx";
 import { copyLink, openInNewTab, useContextMenu } from "./context-menu.tsx";
@@ -62,5 +62,5 @@ function KnownIssueRow({ knownIssue }: { knownIssue: KnownIssue }) {
 
 function describe({ id, github, state, ending, createdAt, stateAt }: KnownIssue): string {
   if (state === "closed") return `Known issue ${id}, closed ${formatDate(stateAt!)}: ${ending}`;
-  return `Known issue ${id}, ${github ? shortGithub(github) : "not on GitHub"}, added ${formatAge(createdAt)}`;
+  return `Known issue ${id}, ${github ? withoutOwner(github) : "not on GitHub"}, added ${formatAge(createdAt)}`;
 }

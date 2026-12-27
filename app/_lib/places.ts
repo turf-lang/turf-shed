@@ -1,10 +1,12 @@
 import type { Decision } from "../../src/decision.ts";
 import type { Handoff } from "../../src/handoff.ts";
+import type { KnownIssue } from "../../src/known-issue.ts";
 import type { Channel } from "../../src/message.ts";
+import { withoutOwner } from "./known-issues.ts";
 import { plainText } from "./notes.ts";
 
 export type Place = {
-  kind: "channel" | "handoff" | "decision";
+  kind: "channel" | "handoff" | "decision" | "known-issue";
   href: string;
   label: string;
   detail: string;
@@ -12,8 +14,10 @@ export type Place = {
   number?: number;
 };
 
+export type Names = { handoffs: Handoff[]; decisions: Decision[]; knownIssues: KnownIssue[] };
+
 /** Everywhere the switcher can go. Mentions come first, then other unread channels. */
-export function listPlaces(channels: Channel[], handoffs: Handoff[], decisions: Decision[]): Place[] {
+export function listPlaces(channels: Channel[], { handoffs, decisions, knownIssues }: Names): Place[] {
   const urgency = ({ unread, mentionId }: Channel) => (mentionId > 0 ? 2 : unread ? 1 : 0);
   const urgentFirst = [...channels].sort((a, b) => urgency(b) - urgency(a));
   return [
@@ -28,6 +32,10 @@ export function listPlaces(channels: Channel[], handoffs: Handoff[], decisions: 
     ...decisions.map(({ id, outcome, owner, state }): Place => {
       const detail = `Decision ${id}, ${owner}${state === "proposed" ? ", proposed" : ""}`;
       return { kind: "decision", href: `/decisions/${id}`, label: outcome, detail, number: id };
+    }),
+    ...knownIssues.map(({ id, problem, repo }): Place => {
+      const detail = `Known issue ${id}, ${withoutOwner(repo)}`;
+      return { kind: "known-issue", href: `/known-issues/${id}`, label: problem, detail, number: id };
     }),
   ];
 }

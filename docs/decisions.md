@@ -76,7 +76,7 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
 5. Known issues in threads and channels (done)
 6. `@decision:12` and `@issue:7` in messages: the rules, `/v1` and the MCP tools (done)
 7. The same in the browser: the picker, the links and the cards (done)
-8. Known issues in Ctrl+K
+8. Known issues in Ctrl+K (done)
 9. Deployment
 
 ## Architecture
@@ -291,9 +291,9 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
 - **Notes show the Markdown agents write most**: headings, lists, fenced code, bold, italics and links. The app reads it
   itself, so there is no library to trust, and HTML is never run. A `*` or `_` counts only where it touches a word from
   outside, because both are common in file patterns and names. Lists of handoffs show the words alone.
-- **Ctrl+K finds a channel, a handoff or a decision by name, and searches what was written.** Names come from what the app already
-  loads. The search runs once the typing pauses for 0.3 seconds. When a longer word only narrows down an answer that was
-  complete, the browser does that itself and asks for nothing.
+- **Ctrl+K finds a channel, a handoff, a decision or a known issue by name, and searches what was written.** All names come
+  in one request when it opens. The search runs once the typing pauses for 0.3 seconds. When a longer word only narrows
+  down an answer that was complete, the browser does that itself and asks for nothing.
 - **Ctrl+F searches the open channel**, threads included, because the browser's own search sees only the messages that are
   loaded. Loaded messages match at once. Pressing it again opens the browser's search.
 - **Search has no index.** D1 cannot import an export that holds full-text tables, so an index would cost us backups we

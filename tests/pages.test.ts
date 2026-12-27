@@ -3,7 +3,7 @@ import { arrange, arrangeThread, lastEditable, mergeMessages, pollDelay, selectM
 import { groupByMonth } from "../app/_lib/decisions.ts";
 import { closestMatch, excerpt } from "../app/_lib/excerpt.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
-import { findSimilar, githubUrl, shortGithub } from "../app/_lib/known-issues.ts";
+import { findSimilar, githubUrl, withoutOwner } from "../app/_lib/known-issues.ts";
 import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.ts";
 import { type NoteBlock, parseNotes, plainText } from "../app/_lib/notes.ts";
 import { agentHueOf, hueOf } from "../app/_lib/people.ts";
@@ -461,14 +461,19 @@ test("a post about a decision or a known issue is not the viewer's to edit", () 
   expect(lastEditable([message(1), message(2, { decisionId: 3 }), message(3, { knownIssueId: 3 })], "Alice")?.id).toBe(1);
 });
 
-test("a decision is found by its outcome, and its whole number puts it first", () => {
+test("a decision or a known issue is found by name, and its whole number puts it first", () => {
   const decision = (id: number, outcome: string, state = "decided") => ({ id, outcome, state, owner: "Bob" }) as Decision;
-  const places = listPlaces([], [], [decision(121, "Use spaces"), decision(12, "Traps on overflow", "proposed")]);
+  const places = listPlaces([], {
+    handoffs: [],
+    decisions: [decision(121, "Use spaces"), decision(12, "Traps on overflow", "proposed")],
+    knownIssues: [{ id: 7, problem: "Release builds stop", repo: "acme/compiler" } as KnownIssue],
+  });
   const found = (typed: string) => findPlaces(places, typed).map(({ detail }) => detail);
   expect(found("overflow")).toEqual(["Decision 12, Bob, proposed"]);
   expect(found("12")).toEqual(["Decision 12, Bob, proposed", "Decision 121, Bob"]);
   expect(found("decision 121")).toEqual(["Decision 121, Bob"]);
   expect(found("#12")).toEqual([]);
+  expect([found("release"), found("known issue 7"), found("7")]).toEqual(Array(3).fill(["Known issue 7, compiler"]));
 });
 
 test("a search is asked again only when the last answer cannot cover it", () => {
@@ -498,6 +503,9 @@ test("an answer is narrowed down to what holds every word typed since", () => {
   const { messages, handoffs, decisions } = narrow(found, ["parser", "SPANS"]);
   expect([messages, handoffs, decisions].map((results) => results.map(({ id }) => id))).toEqual([[1], ["a"], [12]]);
   expect(narrow(found, ["decision", "12"]).decisions).toHaveLength(1);
+  const closed = { id: 7, repo: "acme/compiler", github: null, problem: "Stops", symptoms: "T0", workaround: "", ending: "Fixed in 2.5" };
+  const issues = (typed: string) => narrow({ knownIssues: [closed as KnownIssue] }, wordsIn(typed)).knownIssues.length;
+  expect([issues("known issue 7"), issues("t0 COMPILER"), issues("fixed"), issues("null")]).toEqual([1, 1, 1, 0]);
 });
 
 test("loaded messages are found newest first, as the server would find them", () => {
@@ -529,7 +537,7 @@ test("a new known issue is compared with those that share enough telling words, 
 test("a GitHub issue has one short form and one address", () => {
   expect(shortenGithubLink(" https://github.com/acme/compiler/issues/12#top ")).toBe("acme/compiler#12");
   expect(shortenGithubLink("acme/compiler")).toBe("acme/compiler");
-  expect(shortGithub("acme/compiler#12")).toBe("compiler#12");
+  expect(withoutOwner("acme/compiler#12")).toBe("compiler#12");
   expect(githubUrl("acme/compiler#12")).toBe("https://github.com/acme/compiler/issues/12");
 });
 

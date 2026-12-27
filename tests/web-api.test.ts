@@ -296,8 +296,8 @@ test("one request lists what a person can go to by name, without other people's 
   const dropped = (await call("alice", "POST", "/channels/general/decisions", proposal)).body.decision;
   await call("alice", "POST", `/decisions/${dropped.id}/settle`, { state: "dropped", revision: dropped.revision });
 
-  expect((await call("alice", "GET", "/places")).body).toEqual({ handoffs: [draft], decisions: [decision] });
-  expect((await call("bob", "GET", "/places")).body).toEqual({ handoffs: [], decisions: [decision] });
+  expect((await call("alice", "GET", "/places")).body).toEqual({ handoffs: [draft], decisions: [decision], knownIssues: [] });
+  expect((await call("bob", "GET", "/places")).body).toEqual({ handoffs: [], decisions: [decision], knownIssues: [] });
   expect((await call("stranger", "GET", "/places")).status).toBe(403);
 });
 
@@ -385,4 +385,19 @@ test("a person is told why a message with two references is not sent", async () 
   expect(await post(`@issue:${id} or @decision:1`)).toMatchObject(refused);
   const edit = { body: `@issue:${id} or @decision:1` };
   expect(await call("bob", "PATCH", `/messages/${sent.body.message.id}`, edit)).toMatchObject(refused);
+});
+
+test("open known issues are listed by name, and a search finds closed ones too", async () => {
+  const add = async (problem: string, more = {}) =>
+    (await call("alice", "POST", "/channels/general/known-issues", { ...knownIssue, problem, ...more })).body.knownIssue;
+  const open = await add("Release builds stop", { symptoms: "error: cannot find type T0" });
+  const closed = await add("The lexer loops");
+  await call("alice", "POST", `/known-issues/${closed.id}/close`, { ending: "Fixed in 2.5.1" });
+  expect((await call("bob", "GET", "/places")).body.knownIssues).toEqual([open]);
+  const found = async (q: string) => (await call("bob", "GET", `/search?${new URLSearchParams({ q })}`)).body.knownIssues;
+  expect(await found("t0 cannot")).toEqual([open]);
+  expect(await found("2.5.1")).toMatchObject([{ id: closed.id, state: "closed" }]);
+  expect(await found("nothing")).toEqual([]);
+  for (let i = 0; i < SEARCH_LIMIT; i++) await add(`Release ${i}`);
+  expect(await found("release")).toHaveLength(SEARCH_LIMIT);
 });

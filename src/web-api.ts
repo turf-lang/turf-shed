@@ -15,7 +15,8 @@ import {
   readRoutes,
 } from "./http.ts";
 import { asObject, InputError } from "./input.ts";
-import { closeKnownIssue, reopenKnownIssue, type TurnResult } from "./known-issues.ts";
+import { KNOWN_ISSUE_STATES } from "./known-issue-input.ts";
+import { closeKnownIssue, listKnownIssues, reopenKnownIssue, type TurnResult } from "./known-issues.ts";
 import { listMembers, listPeople, setAbout } from "./members.ts";
 import { PIN_LIMIT } from "./message.ts";
 import { parseRange } from "./message-input.ts";
@@ -109,22 +110,24 @@ function answerTurn(c: Context, result: TurnResult) {
 
 webApi.get("/search", async (c) => {
   const words = parseSearch(c.req.query("q"));
-  const [messages, handoffs, decisions] = await Promise.all([
+  const [messages, handoffs, decisions, knownIssues] = await Promise.all([
     searchMessages(c.env.DB, words),
     searchHandoffs(c.env.DB, c.var.actor.memberId, words),
     listDecisions(c.env.DB, DECISION_STATES, words, SEARCH_LIMIT),
+    listKnownIssues(c.env.DB, { states: KNOWN_ISSUE_STATES, words }, SEARCH_LIMIT),
   ]);
-  return c.json({ messages, handoffs, decisions });
+  return c.json({ messages, handoffs, decisions, knownIssues });
 });
 
 // What someone can go to by name. It is one request because it is asked for each time the switcher opens.
 webApi.get("/places", async (c) => {
-  const [drafts, current, decisions] = await Promise.all([
+  const [drafts, current, decisions, knownIssues] = await Promise.all([
     listHandoffs(c.env.DB, c.var.actor.memberId, { state: "draft" }),
     listHandoffs(c.env.DB, c.var.actor.memberId, { state: "current" }),
     listDecisions(c.env.DB, ["proposed", "decided"]),
+    listKnownIssues(c.env.DB, { states: ["open"] }),
   ]);
-  return c.json({ handoffs: [...drafts, ...current], decisions });
+  return c.json({ handoffs: [...drafts, ...current], decisions, knownIssues });
 });
 
 webApi.post("/handoffs/:id/publish", async (c) => {

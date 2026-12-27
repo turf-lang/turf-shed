@@ -1,29 +1,30 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import type { Decision } from "../../src/decision.ts";
-import type { Handoff } from "../../src/handoff.ts";
 import type { Channel } from "../../src/message.ts";
 import { SEARCH_LIMIT } from "../../src/search.ts";
 import { getJson } from "../_lib/api.ts";
 import { closestMatch } from "../_lib/excerpt.ts";
+import { withoutOwner } from "../_lib/known-issues.ts";
 import { plainText } from "../_lib/notes.ts";
-import { findPlaces, listPlaces } from "../_lib/places.ts";
+import { findPlaces, listPlaces, type Names } from "../_lib/places.ts";
 import { formatAge } from "../_lib/time.ts";
 import { useApi } from "../_lib/use-api.ts";
 import { explainFailure, useSearch } from "../_lib/use-search.ts";
 import { Finder, FoundText, type Option } from "./finder.tsx";
 
-const loadNames = (signal: AbortSignal) => getJson<{ handoffs: Handoff[]; decisions: Decision[] }>("/places", signal);
+const loadNames = (signal: AbortSignal) => getJson<Names>("/places", signal);
 
-/** Goes to a channel, a handoff or a decision by name, and lists what was written below the names. */
+const NO_NAMES: Names = { handoffs: [], decisions: [], knownIssues: [] };
+
+/** Goes to a channel, a handoff, a decision or a known issue by name, and lists what was written below the names. */
 export function Switcher({ channels, close }: { channels: Channel[]; close: () => void }) {
   const router = useRouter();
   const [typed, setTyped] = useState("");
   const names = useApi(loadNames);
-  const places = useMemo(() => {
-    const { handoffs, decisions } = names.status === "ready" ? names.data : { handoffs: [], decisions: [] };
-    return listPlaces(channels, handoffs, decisions);
-  }, [channels, names]);
+  const places = useMemo(
+    () => listPlaces(channels, names.status === "ready" ? names.data : NO_NAMES),
+    [channels, names],
+  );
 
   const isOnlyChannels = typed.trim().startsWith("#");
   const { words, found, failure, isSearching } = useSearch("/search", isOnlyChannels ? "" : typed);
@@ -37,6 +38,16 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
       const href = `/decisions/${id}`;
       const content = <FoundText source={source} title={title} text={text} words={words} />;
       return { key: href, icon: "decision", content, choose: () => router.push(href) };
+    });
+    const knownIssues = found.knownIssues.map((knownIssue): Option => {
+      const { id, repo, problem, symptoms, workaround, ending, state } = knownIssue;
+      const notes = Object.entries({ "Recognise it": symptoms, Workaround: workaround, "How it ended": ending ?? "" });
+      const texts = notes.map(([title, text]) => [`${title}: `, plainText(text)] as const);
+      const [title, text] = closestMatch([["", problem], ...texts], words);
+      const source = `Known issue ${id}, ${withoutOwner(repo)}${state === "closed" ? ", closed" : ""}`;
+      const href = `/known-issues/${id}`;
+      const content = <FoundText source={source} title={title} text={text} words={words} />;
+      return { key: href, icon: "known-issue", content, choose: () => router.push(href) };
     });
     const messages = found.messages.map(({ id, threadId, channel, author, agent, createdAt, body }): Option => {
       const source = `${channel}, ${agent ? `${agent} via ${author}` : author}, ${formatAge(createdAt)}`;
@@ -53,7 +64,7 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
       const content = <FoundText source={`${repo} on ${branch}, ${kind}`} title={`${title}: `} text={text} words={words} />;
       return { key: href, icon: "handoff", content, choose: () => router.push(href) };
     });
-    return [...decisions, ...messages, ...handoffs].filter(isNew);
+    return [...decisions, ...knownIssues, ...messages, ...handoffs].filter(isNew);
   }
 
   const options: Option[] = [
@@ -74,10 +85,10 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
   ];
 
   function describe(): string {
-    if (names.status === "loading") return "Loading handoffs and decisions";
+    if (names.status === "loading") return "Loading names";
     if (isSearching) return "Searching";
     if (failure) return explainFailure(failure);
-    if (names.status === "failed") return "Handoffs and decisions didn’t load, so only channels are listed by name.";
+    if (names.status === "failed") return "Some names didn’t load, so only channels are listed by name.";
     if (options.length === 0) return `Nothing matches “${typed.trim()}”.`;
     const isCut = Object.values(found).some((results) => results.length === SEARCH_LIMIT);
     return isCut ? `Showing at most ${SEARCH_LIMIT} of each. Add a word to narrow it down.` : "";
@@ -85,7 +96,7 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
 
   return (
     <Finder
-      label="Find a channel, a handoff, a decision or words in them"
+      label="Find a channel, a handoff, a decision, a known issue or words in them"
       placeholder="Find anything"
       typed={typed}
       setTyped={setTyped}
