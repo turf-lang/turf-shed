@@ -1,0 +1,36 @@
+export const KNOWN_ISSUE_LIST_LIMIT = 50;
+export const PROBLEM_LIMIT = 200;
+export const ENDING_LIMIT = 500;
+export const DETAILS_LIMIT = 10_000;
+
+export type KnownIssueState = "open" | "closed";
+
+export type KnownIssue = {
+  id: number;
+  /** The repo that has the problem, which can differ from the one that tracks it. */
+  repo: string;
+  /** The GitHub issue that tracks it: `owner/name`, a hash sign and its number. */
+  github: string | null;
+  /** What goes wrong, in one sentence. */
+  problem: string;
+  /** How to recognise it. May be empty. */
+  symptoms: string;
+  /** Empty when there is none. */
+  workaround: string;
+  state: KnownIssueState;
+  /** How it ended, while it is closed. */
+  ending: string | null;
+  author: string;
+  /** The agent that added it, for the author. */
+  agent: string | null;
+  channel: string;
+  threadId: number;
+  revision: number;
+  createdAt: string;
+  editedAt: string | null;
+  editedBy: string | null;
+  editedAgent: string | null;
+  /** When it was last closed or reopened, and by whom. */
+  stateAt: string | null;
+  stateBy: string | null;
+};

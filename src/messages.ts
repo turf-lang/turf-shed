@@ -175,13 +175,13 @@ export async function getMessage(db: D1Database, id: number): Promise<Message | 
   return row && toMessage(row);
 }
 
-/** The newest messages and replies that hold every word. Posts that only announce a handoff or a
- * decision are left out, because their words are not anyone's. A `channelId` leaves the other channels unread. */
+/** The newest messages and replies that hold every word. Posts that only announce a handoff, a decision or a known issue
+ * are left out, because their words are not anyone's. A `channelId` leaves the other channels unread. */
 export async function searchMessages(db: D1Database, words: string[], channelId?: number): Promise<Message[]> {
   const { results } = await db
     .prepare(
       `${SELECT_MESSAGES}
-      WHERE m.deleted_at IS NULL AND m.handoff_id IS NULL AND m.decision_id IS NULL
+      WHERE m.deleted_at IS NULL AND m.handoff_id IS NULL AND m.decision_id IS NULL AND m.known_issue_id IS NULL
         ${channelId === undefined ? "" : "AND m.channel_id = ?2"}
         AND ${hasEveryWord("m.body", "?1")}
       ORDER BY m.id DESC LIMIT ${SEARCH_LIMIT}`,
@@ -215,22 +215,29 @@ export async function postMessage(
 
 type NewMessage = { channelId: number; threadId: number | null; body: string; mentions: string | null; at: Date };
 
-/** What a post says about a decision, in SQL. Both parts can use `?10`, which is the parameter. */
-type AboutDecision = { decisionId: string; condition: string; parameter: number | null };
+/** What a post is about. `id` and `condition` are SQL, and both can use `?10`, which is the parameter. */
+type Subject = {
+  column: "decision_id" | "known_issue_id";
+  id: string;
+  condition: string;
+  parameter: number | string | null;
+};
+
+const NO_SUBJECT: Subject = { column: "decision_id", id: "?10", condition: "TRUE", parameter: null };
 
 /** Saves nothing when the condition is false, or when an agent has reached its limit. */
 export function insertMessage(
   db: D1Database,
   actor: Actor,
   { channelId, threadId, body, mentions, at }: NewMessage,
-  { decisionId, condition, parameter }: AboutDecision = { decisionId: "?10", condition: "TRUE", parameter: null },
+  { column, id, condition, parameter }: Subject = NO_SUBJECT,
 ): D1PreparedStatement {
   // The limit is part of the insert, so messages sent at the same moment cannot all pass it.
   return db
     .prepare(
       `INSERT INTO messages
-        (channel_id, thread_id, author_id, agent, token_id, body, created_at, mentions, decision_id, change_order)
-      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${decisionId}, ${NEXT_CHANGE}
+        (channel_id, thread_id, author_id, agent, token_id, body, created_at, mentions, ${column}, change_order)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${id}, ${NEXT_CHANGE}
       WHERE (${condition}) AND (
         ?5 IS NULL OR (SELECT COUNT(*) FROM messages WHERE token_id = ?5 AND created_at > ?8) < ${AGENT_HOURLY_LIMIT}
       )
@@ -250,17 +257,19 @@ export function insertMessage(
     );
 }
 
-/** Belongs in the batch that changes a decision at `at`. It gives the message that started the thread the next number, so
- * that open pages read it again. It does nothing when that batch changed no decision of the thread, or none that replaces one. */
+/** Belongs in the batch that changes a decision or a known issue at `at`. It gives the message that started the thread the
+ * next number, so that open pages read it again. It does nothing when that batch changed none that the thread shows. */
 export function showThreadChanged(db: D1Database, threadId: number, at: Date): D1PreparedStatement {
   return db
     .prepare(
       `UPDATE messages SET change_order = ${NEXT_CHANGE}
-      WHERE id = ?1 AND deleted_at IS NULL AND EXISTS (
+      WHERE id = ?1 AND deleted_at IS NULL AND (EXISTS (
         SELECT 1 FROM decisions d
         WHERE ?2 IN (d.created_at, d.edited_at, d.settled_at)
           AND (d.thread_id = ?1 OR d.replaces IN (SELECT id FROM decisions WHERE thread_id = ?1))
-      )`,
+      ) OR EXISTS (
+        SELECT 1 FROM known_issues k WHERE k.thread_id = ?1 AND ?2 IN (k.created_at, k.edited_at, k.state_at)
+      ))`,
     )
     .bind(threadId, at.toISOString());
 }
@@ -308,7 +317,7 @@ export async function editMessage(db: D1Database, memberId: string, id: number, 
     .prepare(
       `UPDATE messages SET body = ?3, edited_at = ?4, mentions = ?5, change_order = ${NEXT_CHANGE}
       WHERE id = ?1 AND author_id = ?2 AND agent IS NULL AND handoff_id IS NULL
-        AND decision_id IS NULL AND deleted_at IS NULL`,
+        AND decision_id IS NULL AND known_issue_id IS NULL AND deleted_at IS NULL`,
     )
     .bind(id, memberId, body, new Date().toISOString(), await mentionedIn(db, body))
     .run();

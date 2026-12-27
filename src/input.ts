@@ -24,6 +24,10 @@ export function isText(value: unknown): value is string {
   return typeof value === "string";
 }
 
+export function isRepo(value: unknown): value is string {
+  return isText(value) && /^[^\s/]+\/[^\s/]+$/.test(value);
+}
+
 export function findTextProblems(name: string, text: string, maxLength: number): string[] {
   if (text.length > maxLength) return [`${name} must be at most ${maxLength} characters`];
 

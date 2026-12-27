@@ -1,10 +1,10 @@
 import type { HandoffContent, HandoffState } from "./handoff.ts";
-import { asObject, assertValid, findTextProblems, InputError, isText } from "./input.ts";
+import { asObject, assertValid, findTextProblems, InputError, isRepo, isText } from "./input.ts";
 
 const MAX_LENGTH = 10_000;
 
 const RULES: Record<keyof HandoffContent, (value: unknown) => string | null> = {
-  repo: (value) => (isText(value) && /^[^\s/]+\/[^\s/]+$/.test(value) ? null : "must look like owner/name"),
+  repo: (value) => (isRepo(value) ? null : "must look like owner/name"),
   branch: (value) => (isText(value) && value.trim() ? null : "must not be empty"),
   commit: (value) =>
     isText(value) && /^([0-9a-f]{40}|[0-9a-f]{64})$/.test(value) ? null : "must be a full lowercase commit hash",
