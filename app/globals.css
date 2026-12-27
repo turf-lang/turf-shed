@@ -2785,7 +2785,21 @@ code .removed {
 
 
 .composer-send {
+  position: relative;
   color: var(--accent);
+}
+
+/* Only a slow connection lets this show. */
+.composer-send[data-sending]::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 2px solid transparent;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation:
+    spin 800ms linear infinite,
+    appear 200ms 500ms backwards;
 }
 
 .composer-send:disabled {
@@ -3404,6 +3418,10 @@ code .removed {
   .loading-message,
   .spinner {
     animation: none;
+  }
+
+  .composer-send[data-sending]::after {
+    animation: appear 0s 500ms backwards;
   }
 
   .menu[data-animated] {

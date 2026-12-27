@@ -28,6 +28,9 @@ starts once a maintainer has approved the plan.
 11. Reactions: like, dislike, love and funny (deployed, being tried by the team)
 12. Notifications while Shed is closed (later, after piece 13)
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
+14. Replying to a message in the channel itself, with a thread as a separate choice (asked for, plan not agreed yet)
+15. Images in messages, made smaller before they are sent (asked for, plan not agreed yet)
+16. A pure black theme (asked for, plan not agreed yet)
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
 decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
@@ -378,6 +381,8 @@ How it works:
 - **Messages one writer sends within five minutes share one name**, and a line marks where the unread ones start.
 - **Enter sends on a computer** unless you change that in the settings, and Shift+Enter starts a new line. On a touch
   screen Enter starts a new line, because there is no Shift+Enter there.
+- **You can write on while a message is being sent.** Messages go out in the order you wrote them. One that fails comes back to
+  the box, before anything you typed since.
 - **A message you have not sent stays in its tab**, also when the page reloads or you sign in again. Closing the tab forgets it,
   so that nothing private is left on a shared computer.
 - **Every member can see every channel, and so can every token.** Limiting tokens to some channels, or to reading, must
@@ -428,8 +433,7 @@ How it works:
   because they can show on a locked or shared screen. Reaching someone without an open tab would need a push service.
 - **Messages show the same Markdown as handoff notes**, because agents write it anyway and people paste it. Headings stay the
   size of the text, so that one message cannot shout over the others. You still type plain text, with no toolbar or preview.
-- **Left out for now:** direct messages, private channels, reactions, uploads, and
-  renaming or archiving channels.
+- **Left out for now:** direct messages, private channels, and renaming or archiving channels.
 
 ## Decisions
 

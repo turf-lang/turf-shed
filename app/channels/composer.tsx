@@ -22,6 +22,7 @@ export function Composer({ channel, thread, label, send, editLast }: Props) {
   const [problem, setProblem] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const waiting = useRef<string[]>([]);
   const problemId = useId();
   const notice = useTypingNotice(place);
   const picker = useMentionPicker(textarea, text, change);
@@ -35,13 +36,20 @@ export function Composer({ channel, thread, label, send, editLast }: Props) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!text.trim() || isSending) return;
+    const body = text.trim();
+    if (!body) return;
+    // The box is free at once, and what is sent from it meanwhile waits its turn.
+    change("");
+    waiting.current.push(body);
+    if (waiting.current.length > 1) return;
     setIsSending(true);
-    setProblem(null);
     try {
-      await send(text.trim());
-      change("");
+      while (waiting.current[0] !== undefined) {
+        await send(waiting.current[0]);
+        waiting.current.shift();
+      }
     } catch (error) {
+      change([...waiting.current.splice(0), readUnsent(draftKey)].filter(Boolean).join("\n"));
       setProblem(explain(error));
     }
     setIsSending(false);
@@ -73,7 +81,6 @@ export function Composer({ channel, thread, label, send, editLast }: Props) {
           rows={1}
           value={text}
           maxLength={4_000}
-          readOnly={isSending}
           onChange={(event) => {
             change(event.target.value);
             picker.track(event.target);
@@ -85,8 +92,11 @@ export function Composer({ channel, thread, label, send, editLast }: Props) {
         />
         <button
           className="icon-button composer-send"
-          aria-label={isSending ? "Sending" : "Send"}
-          disabled={isSending || !text.trim()}
+          aria-label="Send"
+          disabled={!text.trim()}
+          data-sending={isSending || undefined}
+          // The text field has to keep the focus.
+          onMouseDown={(event) => event.preventDefault()}
         >
           <Icon name="send" />
         </button>
