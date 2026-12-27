@@ -44,6 +44,11 @@ const SELECT_MESSAGES = `
     h.id AS handoffId, h.repo, h.branch, h.next, m.decision_id AS decisionId,
     (SELECT json_group_array(json_object('id', d.id, 'outcome', d.outcome, 'state', ${DECISION_STATE}) ORDER BY d.id)
       FROM decisions d WHERE d.thread_id = m.id) AS decisions,
+    m.known_issue_id AS knownIssueId,
+    (SELECT json_group_array(json_object(
+        'id', k.id, 'problem', k.problem, 'state', k.state, 'hasWorkaround', json(iif(k.workaround = '', 'false', 'true'))
+      ) ORDER BY k.id)
+      FROM known_issues k WHERE k.thread_id = m.id) AS knownIssues,
     (SELECT json_group_array(n.name) FROM members n
       WHERE n.id IN (SELECT value FROM json_each(m.mentions))) AS mentions
   FROM messages m
@@ -59,13 +64,22 @@ const IS_UNREAD = `
 
 const NEXT_CHANGE = "(SELECT COALESCE(MAX(change_order), 0) + 1 FROM messages)";
 
-type MessageRow = Omit<Message, "handoff" | "mentions" | "decisions"> &
-  Omit<AnnouncedHandoff, "id"> & { handoffId: string | null; mentions: string; decisions: string; changeOrder: number };
+type MessageRow = Omit<Message, "handoff" | "mentions" | "decisions" | "knownIssues"> &
+  Omit<AnnouncedHandoff, "id"> & {
+    handoffId: string | null;
+    mentions: string;
+    decisions: string;
+    knownIssues: string;
+    changeOrder: number;
+  };
 
-const toMessage = ({ changeOrder, handoffId, repo, branch, next, mentions, decisions, ...message }: MessageRow): Message => ({
+const toMessage = ({
+  changeOrder, handoffId, repo, branch, next, mentions, decisions, knownIssues, ...message
+}: MessageRow): Message => ({
   ...message,
   mentions: JSON.parse(mentions),
   decisions: JSON.parse(decisions),
+  knownIssues: JSON.parse(knownIssues),
   handoff: handoffId === null ? null : { id: handoffId, repo, branch, next },
 });
 

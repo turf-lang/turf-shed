@@ -1,5 +1,6 @@
 import { asObject, assertValid, findTextProblems, InputError, isRepo, isText } from "./input.ts";
-import { DETAILS_LIMIT, ENDING_LIMIT, PROBLEM_LIMIT } from "./known-issue.ts";
+import { DETAILS_LIMIT, ENDING_LIMIT, type KnownIssueState, PROBLEM_LIMIT } from "./known-issue.ts";
+import { parseSearch } from "./search.ts";
 
 const NAME_LIMIT = 200;
 
@@ -46,6 +47,22 @@ export function parseKnownIssueChanges(input: unknown): Partial<KnownIssueConten
 
 export function parseEnding(input: unknown): string {
   return parse(input, ["ending"], []).ending as string;
+}
+
+export const KNOWN_ISSUE_STATES: readonly KnownIssueState[] = ["open", "closed"];
+
+export type KnownIssueFilter = { states: readonly KnownIssueState[]; repo?: string; words?: string[] };
+
+/** Without a state, a search covers every known issue, and a plain list only the open ones. */
+export function parseKnownIssueFilter({ state, repo, q }: { state?: unknown; repo?: unknown; q?: unknown }): KnownIssueFilter {
+  const found = KNOWN_ISSUE_STATES.find((one) => one === state);
+  assertValid([
+    ...(state === undefined || found ? [] : [`state must be one of: ${KNOWN_ISSUE_STATES.join(", ")}`]),
+    ...(repo === undefined ? [] : RULES.repo!(repo)),
+  ]);
+  const words = q === undefined ? [] : parseSearch(q);
+  const states = found ? [found] : words.length > 0 ? KNOWN_ISSUE_STATES : (["open"] as const);
+  return { states, repo: repo as string | undefined, words };
 }
 
 function parse(input: unknown, required: string[], optional: string[]): Record<string, unknown> {

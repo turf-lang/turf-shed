@@ -5,6 +5,9 @@ export const DETAILS_LIMIT = 10_000;
 
 export type KnownIssueState = "open" | "closed";
 
+/** What a thread shows of the known issues it led to. */
+export type ThreadKnownIssue = Pick<KnownIssue, "id" | "problem" | "state"> & { hasWorkaround: boolean };
+
 export type KnownIssue = {
   id: number;
   /** The repo that has the problem, which can differ from the one that tracks it. */

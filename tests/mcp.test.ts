@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, expect, test } from "vitest";
 import { settleProposal } from "../src/decisions.ts";
 import { publishDraft } from "../src/handoffs.ts";
+import { closeKnownIssue } from "../src/known-issues.ts";
 import { app } from "./app.ts";
 import { addToken, db, resetDatabase } from "./database.ts";
 
@@ -54,22 +55,26 @@ test("a token is required", async () => {
   expect((await app.request("/mcp", { method: "POST" }, env)).status).toBe(401);
 });
 
-test("agents are offered no way to publish, settle decisions, create channels or delete messages", async () => {
+test("agents are offered no way to publish, settle decisions, close known issues, create channels or delete messages", async () => {
   const { tools } = await alice.listTools();
 
   expect(tools.map((tool) => tool.name).sort()).toEqual([
     "get_decision",
     "get_handoff",
+    "get_known_issue",
     "list_channels",
     "list_decisions",
     "list_handoffs",
+    "list_known_issues",
     "post_message",
     "propose_decision",
     "read_messages",
     "save_draft",
+    "save_known_issue",
   ]);
   expect(alice.getInstructions()).toContain("Only they can publish");
   expect(alice.getInstructions()).toContain("Only a signed-in person can mark a proposal as decided");
+  expect(alice.getInstructions()).toContain("Only a signed-in person can close or reopen a known issue");
 });
 
 test("one agent hands off and a teammate's agent resumes", async () => {
@@ -187,4 +192,60 @@ test("decision mistakes are explained", async () => {
   expect((await callOk(alice, "list_decisions", {})).decisions).toEqual([]);
   expect((await callOk(alice, "list_decisions", { words: "codes" })).decisions).toMatchObject([{ id, state: "dropped" }]);
   expect((await call(alice, "get_decision", { id: 999 })).failed).toBe(true);
+});
+
+test("an agent adds a known issue, and a teammate's agent finds it by its error or in the thread", async () => {
+  const { message } = await callOk(bob, "post_message", { channel: "general", body: "My release build fails." });
+  const { knownIssue, url } = await callOk(alice, "save_known_issue", {
+    channel: "general",
+    thread: message.id,
+    repo: "acme/compiler",
+    problem: "Release builds cannot find a type",
+    symptoms: "error: cannot find type T0",
+  });
+  const { id, revision } = knownIssue;
+  expect(url).toBe(`https://shed.test/known-issues/${id}`);
+  const inThread = async () => (await callOk(bob, "read_messages", { channel: "general", thread: message.id })).message.knownIssues;
+  expect(await inThread()).toEqual([{ id, problem: knownIssue.problem, state: "open", hasWorkaround: false }]);
+  await callOk(alice, "save_known_issue", { id, revision, workaround: "Use a debug build" });
+
+  const { knownIssues } = await callOk(bob, "list_known_issues", { words: "cannot T0", repo: "acme/compiler" });
+  expect(knownIssues).toMatchObject([{ id, state: "open", author: "Alice", agent: "Claude", hasWorkaround: true }]);
+  expect(knownIssues[0]).not.toHaveProperty("workaround");
+  expect((await callOk(bob, "get_known_issue", { id })).knownIssue.workaround).toBe("Use a debug build");
+
+  await closeKnownIssue(db, "bob", id, { ending: "Fixed in 2.5.1" });
+  expect((await callOk(bob, "list_known_issues", {})).knownIssues).toEqual([]);
+  expect((await callOk(bob, "list_known_issues", { words: "t0" })).knownIssues).toMatchObject([{ id, ending: "Fixed in 2.5.1" }]);
+  expect(await inThread()).toMatchObject([{ id, state: "closed", hasWorkaround: true }]);
+  const { replies } = await callOk(bob, "read_messages", { channel: "general", thread: message.id });
+  expect(replies).toMatchObject([
+    { body: "Added a known issue", knownIssueId: id, knownIssues: [] },
+    { body: "Closed this known issue: Fixed in 2.5.1", knownIssueId: id },
+  ]);
+});
+
+test("known issue mistakes are explained", async () => {
+  const content = { repo: "acme/compiler", problem: "Release builds fail", github: "acme/compiler#12" };
+  const { knownIssue } = await callOk(alice, "save_known_issue", { channel: "known-issues", ...content });
+  const { id, revision } = knownIssue;
+  for (const [client, args, reason] of [
+    [alice, content, "channel is missing"],
+    [alice, { channel: "nowhere", ...content }, "no such channel"],
+    [alice, { id, workaround: "Wait" }, "revision is missing"],
+    [alice, { id, revision: revision + 1, workaround: "Wait" }, "read it again"],
+    [bob, { id, revision, workaround: "Wait" }, "no such known issue that you can change"],
+    [bob, { channel: "known-issues", ...content }, "already names this GitHub issue"],
+  ] as const) {
+    const result = await call(client, "save_known_issue", args);
+    expect(result.failed).toBe(true);
+    expect(result.text).toContain(reason);
+  }
+  const { text } = await call(bob, "save_known_issue", { channel: "known-issues", ...content });
+  expect(JSON.parse(text).knownIssue.id).toBe(id);
+  await callOk(bob, "save_known_issue", { channel: "known-issues", ...content, separate: true });
+
+  await closeKnownIssue(db, "alice", id, { ending: "Fixed" });
+  expect((await call(alice, "save_known_issue", { id, revision, workaround: "Late" })).text).toContain("has to reopen it");
+  expect((await call(alice, "get_known_issue", { id: 999 })).failed).toBe(true);
 });

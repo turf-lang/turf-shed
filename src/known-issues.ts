@@ -1,9 +1,10 @@
 import type { Actor } from "./handoffs.ts";
 import { type KnownIssue, KNOWN_ISSUE_LIST_LIMIT, type KnownIssueState } from "./known-issue.ts";
-import { parseEnding, parseKnownIssue, parseKnownIssueChanges } from "./known-issue-input.ts";
+import { type KnownIssueFilter, parseEnding, parseKnownIssue, parseKnownIssueChanges } from "./known-issue-input.ts";
 import {
   findChannelId,
   insertMessage,
+  POST_ERRORS,
   type PostResult,
   showThreadChanged,
   skipOwnMessage,
@@ -32,6 +33,18 @@ export type TurnResult =
   /** Someone else closed or reopened it first. */
   | { outcome: "already_done"; knownIssue: KnownIssue };
 
+const DUPLICATE =
+  "Another known issue already names this GitHub issue; use that one, or set separate to true if yours is a different problem";
+
+export const ADD_ERRORS: Record<Exclude<AddResult["outcome"], "saved">, string> = { ...POST_ERRORS, duplicate: DUPLICATE };
+
+export const CHANGE_KNOWN_ISSUE_ERRORS: Record<Exclude<ChangeKnownIssueResult["outcome"], "saved">, string> = {
+  duplicate: DUPLICATE,
+  not_found: "There is no such known issue that you can change",
+  closed: "This known issue is closed; a signed-in person has to reopen it before it can change",
+  changed: "The known issue has changed since you read it; read it again before you change it",
+};
+
 const SELECT_KNOWN_ISSUES = `
   SELECT
     k.id, k.repo, k.github, k.problem, k.symptoms, k.workaround, k.state, k.ending, a.name AS author, k.agent,
@@ -51,12 +64,10 @@ export async function getKnownIssue(db: D1Database, id: number): Promise<KnownIs
   return db.prepare(`${SELECT_KNOWN_ISSUES} WHERE k.id = ?1`).bind(id).first<KnownIssue>();
 }
 
-type Filter = { states: readonly KnownIssueState[]; repo?: string; words?: string[] };
-
 /** Those that hold every word, in any of their text or their number. The newest open ones come first, then the latest closed. */
 export async function listKnownIssues(
   db: D1Database,
-  { states, repo, words = [] }: Filter,
+  { states, repo, words = [] }: KnownIssueFilter,
   limit = KNOWN_ISSUE_LIST_LIMIT,
 ): Promise<KnownIssue[]> {
   const text = `'known issue ' || k.id || ' ' || k.repo || ' ' || COALESCE(k.github, '') || ' ' || k.problem || ' '
