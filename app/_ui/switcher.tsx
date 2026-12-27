@@ -9,7 +9,7 @@ import { excerpt } from "../_lib/excerpt.ts";
 import { loadHandoffs } from "../_lib/load-handoff.ts";
 import { plainText } from "../_lib/notes.ts";
 import { findPlaces, listPlaces } from "../_lib/places.ts";
-import { formatMoment } from "../_lib/time.ts";
+import { formatAge } from "../_lib/time.ts";
 import { type FailureReason, failureReason, useApi } from "../_lib/use-api.ts";
 
 type Found = { messages: Message[]; handoffs: Handoff[] };
@@ -89,7 +89,7 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
     });
     return [
       ...found.messages.map(({ id, threadId, channel, author, agent, createdAt, body }) => {
-        const source = `#${channel}, ${agent ? `${agent} via ${author}` : author}, ${formatMoment(createdAt)}`;
+        const source = `${channel}, ${agent ? `${agent} via ${author}` : author}, ${formatAge(createdAt)}`;
         return { ...result(`/channels/${channel}/${threadId ?? id}`, "channel", source, plainText(body)), key: `message-${id}` };
       }),
       ...found.handoffs.map((handoff) => {
