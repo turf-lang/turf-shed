@@ -5,6 +5,10 @@ export const CALL_PAGE = 20;
 /** A session that listens asks every few seconds, and that is saved once a minute. */
 export const LISTENING_MS = 90_000;
 const SAVE_EVERY_MS = 60_000;
+/** A talk goes faster while it is going on, and a quiet day takes half as many requests. */
+export const ASK_AGAIN_MS = 10_000;
+export const ASK_AGAIN_IN_A_TALK_MS = 5_000;
+const TALK_MS = 2 * 60 * 1000;
 /** Nobody waits a day for an agent, so a session that starts later is not told. */
 const CATCH_UP_MS = 24 * 60 * 60 * 1000;
 
@@ -21,8 +25,8 @@ export type Call = {
 };
 
 export type Heard =
-  /** Pass `cursor` to the next `hearCalls`. */
-  | { outcome: "heard"; calls: Call[]; cursor: string; hasMore: boolean }
+  /** Pass `cursor` to the next `hearCalls`, after `askAgainMs`. */
+  | { outcome: "heard"; calls: Call[]; cursor: string; hasMore: boolean; askAgainMs: number }
   /** Another session listens for this agent now. */
   | { outcome: "replaced" };
 
@@ -45,7 +49,7 @@ export async function startListening(db: D1Database, { memberId, agent }: Agent,
     )
     .bind(memberId, agent, session, now.toISOString())
     .first<number>("heard_through");
-  return `${session}.${through}`;
+  return `${session}.${through}.0`;
 }
 
 /** The messages since `cursor` in which a person mentions the agent, or replies in a thread that it wrote in or was
@@ -54,9 +58,9 @@ export async function hearCalls(
   db: D1Database,
   { memberId, agent }: Agent,
   cursor: string,
-  now = new Date(),
+  { limit = CALL_PAGE, now = new Date() }: { limit?: number; now?: Date } = {},
 ): Promise<Heard> {
-  const [, session, after] = /^([0-9a-f-]{36})\.(\d{1,15})$/.exec(cursor) ?? [];
+  const [, session, after, lastCallAt] = /^([0-9a-f-]{36})\.(\d{1,15})\.(\d{1,15})$/.exec(cursor) ?? [];
   if (session === undefined) throw new InputError(["cursor must be one that Shed returned"]);
 
   // A batch is one transaction, so no message can land between the calls and the new cursor.
@@ -77,9 +81,9 @@ export async function hearCalls(
             WHERE (earlier.id = m.thread_id OR earlier.thread_id = m.thread_id) AND earlier.id < m.id
               AND ((earlier.author_id = ?1 AND earlier.agent = ?2) OR ${mentionsAgent("earlier")})
           ))
-        ORDER BY m.id LIMIT ${CALL_PAGE}`,
+        ORDER BY m.id LIMIT ?5`,
       )
-      .bind(memberId, agent, Number(after), new Date(now.getTime() - CATCH_UP_MS).toISOString()),
+      .bind(memberId, agent, Number(after), new Date(now.getTime() - CATCH_UP_MS).toISOString(), Math.min(limit, CALL_PAGE)),
   ]);
   const listener = listeners!.results[0] as { session: string; heardAt: string } | undefined;
   if (listener?.session !== session) return { outcome: "replaced" };
@@ -88,7 +92,7 @@ export async function hearCalls(
     ...call,
     isYourUser: call.isYourUser === 1,
   }));
-  const hasMore = calls.length === CALL_PAGE;
+  const hasMore = calls.length === Math.min(limit, CALL_PAGE);
   const through = hasMore ? calls.at(-1)!.message : (newest!.results[0] as { id: number }).id;
   // The free plan allows 50 times fewer writes a day than reads, so not every question becomes one.
   if (calls.length > 0 || now.getTime() - Date.parse(listener.heardAt) >= SAVE_EVERY_MS) {
@@ -100,5 +104,12 @@ export async function hearCalls(
       .bind(memberId, agent, session, now.toISOString(), through)
       .run();
   }
-  return { outcome: "heard", calls, cursor: `${session}.${through}`, hasMore };
+  const calledAt = calls.length > 0 ? now.getTime() : Number(lastCallAt);
+  return {
+    outcome: "heard",
+    calls,
+    cursor: `${session}.${through}.${calledAt}`,
+    hasMore,
+    askAgainMs: now.getTime() - calledAt < TALK_MS ? ASK_AGAIN_IN_A_TALK_MS : ASK_AGAIN_MS,
+  };
 }

@@ -7,6 +7,9 @@ import { countChange } from "./tokens.ts";
 /** A signed-in person has no agent and no token. */
 export type Actor = { memberId: string; agent: string | null; tokenId: string | null };
 
+/** An agent, and the name of the member it works for. */
+export type AgentActor = Actor & { agent: string; memberName: string };
+
 export type PublishResult =
   | { outcome: "published"; handoff: Handoff }
   | { outcome: "conflict"; current: Handoff | null }

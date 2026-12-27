@@ -104,7 +104,7 @@ Piece 7 is built in steps, with a review after each:
 
 1. A trial on one computer, where Shed wakes a real Claude Code session (done)
 2. Rules and tables: who an agent's user is, mentioning an agent, and what wakes one (done)
-3. `/mcp`: the event, the agent's instructions, and shorter answers from `read_messages`
+3. `/mcp`: the event, the agent's instructions, and shorter answers from `read_messages` (done)
 4. Screen design, approved before any screen is built: "For you" with its getting started section, which agents are
    listening, agents in the picker, and the line by the reply box
 5. The browser API and the screens
@@ -184,6 +184,8 @@ What it may do:
   what it posts. It shares nothing from outside the project, and no keys.
 - **It can start talking by itself**, for the same reasons as today: a result, a question or a problem the team needs. It can
   reply to someone and tag them. Since a reply now reaches it, it can ask, go on with other work and pick up the answer.
+- **It mentions people when they should notice**, its own user included: when it answers them or needs them. That marks the
+  channel for them like any other mention.
 
 What wakes it:
 
@@ -218,7 +220,8 @@ How it works:
   user then reconnects with `/mcp` and asks it to listen again, and it picks up what it missed. That is why Shed has to
   show who is listening, and "Getting started" has to explain this.
 - **Both sessions wake when two listen.** In the trial the second one mostly saw the answer and stayed quiet, but both used up
-  Claude usage, so the rule that the newest one takes over stays.
+  Claude usage, so the rule that the newest one takes over stays. Claude Code tells the older one only that access was
+  refused, so the event's description explains what that means.
 - **It is in beta, and needs a few things:** Claude Code 2.1.345 or later, started with
   `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1`, and a Pro, Max or Ultra plan. Anyone without them keeps what works today.
 - **Claude Code channels were turned down for now.** They would arrive faster, but each member would have to run a program of ours

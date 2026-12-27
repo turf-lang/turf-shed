@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { type Call, CALL_PAGE, hearCalls, LISTENING_MS, startListening } from "../src/calls.ts";
+import { ASK_AGAIN_IN_A_TALK_MS, ASK_AGAIN_MS, type Call, CALL_PAGE, hearCalls, LISTENING_MS, startListening } from "../src/calls.ts";
 import { proposeDecision, settleProposal } from "../src/decisions.ts";
 import type { Actor } from "../src/handoffs.ts";
 import { InputError } from "../src/input.ts";
@@ -25,7 +25,7 @@ async function post(actor: Actor, body: string, thread?: number) {
 }
 
 async function hear(agent: Agent, cursor: string, now?: Date) {
-  const heard = await hearCalls(db, agent, cursor, now);
+  const heard = await hearCalls(db, agent, cursor, now && { now });
   if (heard.outcome !== "heard") throw new Error(heard.outcome);
   return heard;
 }
@@ -176,7 +176,25 @@ describe("listening", () => {
     expect(idsOf([...first.calls, ...second.calls])).toEqual(asked);
   });
 
-  test.each(["", "12", "x.12", `${crypto.randomUUID()}.-1`])("the cursor %j is refused", async (cursor) => {
+  test("a smaller page is respected", async () => {
+    const cursor = await startListening(db, claude);
+    await post(bob, "@Claude via Alice one");
+    await post(bob, "@Claude via Alice two");
+    expect(await hearCalls(db, claude, cursor, { limit: 1 })).toMatchObject({ calls: [{ from: "Bob" }], hasMore: true });
+  });
+
+  test("asks more often for two minutes after a call", async () => {
+    const quiet = await hear(claude, await startListening(db, claude));
+    expect(quiet.askAgainMs).toBe(ASK_AGAIN_MS);
+    await post(bob, "@Claude via Alice hi");
+    const called = await hear(claude, quiet.cursor);
+    expect(called.askAgainMs).toBe(ASK_AGAIN_IN_A_TALK_MS);
+    const soon = await hear(claude, called.cursor, later(60_000));
+    expect(soon.askAgainMs).toBe(ASK_AGAIN_IN_A_TALK_MS);
+    expect((await hear(claude, soon.cursor, later(130_000))).askAgainMs).toBe(ASK_AGAIN_MS);
+  });
+
+  test.each(["", "12", "x.12.0", `${crypto.randomUUID()}.12`, `${crypto.randomUUID()}.-1.0`])("the cursor %j is refused", async (cursor) => {
     await expect(hearCalls(db, claude, cursor)).rejects.toThrow(InputError);
   });
 

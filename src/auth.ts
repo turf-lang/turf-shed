@@ -1,10 +1,10 @@
 import { createMiddleware } from "hono/factory";
-import type { Actor } from "./handoffs.ts";
+import type { Actor, AgentActor } from "./handoffs.ts";
 import { readLoginEmail } from "./login.ts";
 import { findMemberByEmail } from "./members.ts";
 import { authenticate } from "./tokens.ts";
 
-export type AuthenticatedEnv = { Bindings: Env; Variables: { actor: Actor } };
+export type AuthenticatedEnv = { Bindings: Env; Variables: { actor: AgentActor } };
 export type LoggedInEnv = { Bindings: Env; Variables: { actor: Actor; memberName: string } };
 
 export const MAX_BODY_BYTES = 256 * 1024;
