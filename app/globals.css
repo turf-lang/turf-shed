@@ -53,6 +53,8 @@ html {
   --panel-quiet: oklch(0.94 calc(0.02 * var(--vivid)) var(--hue));
   --warning: light-dark(#8a3c06, #ffc08f);
   --warning-soft: light-dark(#ffeada, #43291a);
+  --you: light-dark(oklch(0.89 0.115 92), oklch(0.83 0.125 90));
+  --on-you: light-dark(oklch(0.32 0.065 80), oklch(0.25 0.05 80));
   --online: light-dark(oklch(0.5 0.13 150), oklch(0.8 0.15 150));
   --away: light-dark(oklch(0.62 0.14 70), oklch(0.82 0.14 80));
   --busy: light-dark(oklch(0.55 0.19 27), oklch(0.7 0.17 25));
@@ -1784,7 +1786,7 @@ button.sidebar-link {
   padding: 4px var(--gutter);
 }
 
-/* Chosen from the search, so that the eye finds it among the others. */
+/* Where a link or a search led, so that the eye finds it among the others. */
 .post[data-found] {
   animation: found 2.5s ease-out;
 }
@@ -1804,6 +1806,82 @@ button.sidebar-link {
 .post[data-grouped] {
   padding-block: 2px;
   padding-left: calc(var(--gutter) + 40px + var(--post-gap));
+}
+
+.answered {
+  position: relative;
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  margin-bottom: 2px;
+  padding: 0 0 0 calc(40px + var(--post-gap));
+  border: 0;
+  background: none;
+  color: var(--quiet);
+  font: 400 0.875rem / 1.4 var(--text);
+  text-align: left;
+}
+
+button.answered {
+  cursor: pointer;
+}
+
+/* Joins the line to the avatar of who answers. */
+.answered::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  bottom: -3px;
+  left: 19px;
+  width: calc(17px + var(--post-gap));
+  border: solid var(--line);
+  border-width: 2px 0 0 2px;
+  border-top-left-radius: var(--radius);
+}
+
+.answered .avatar {
+  width: 18px;
+  height: 18px;
+  font-size: 0.625rem;
+}
+
+.answered strong,
+.answered .mention {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.answered strong {
+  color: var(--ink);
+}
+
+.answered-start {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.answered:hover .answered-start {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (pointer: coarse) {
+  .answered {
+    min-height: 32px;
+  }
+
+  .answered::before {
+    top: 15px;
+  }
 }
 
 .post-content {
@@ -2643,6 +2721,47 @@ code .removed {
   animation-delay: 0.3s;
 }
 
+/* Attached to the box below it. */
+.replying {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+  margin-bottom: -9px;
+  padding: 5px 5px 6px 15px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: var(--radius-small) var(--radius-small) 0 0;
+  background: var(--soft);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.replying p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.replying .icon-button {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  width: 32px;
+  height: 32px;
+}
+
+.replying + .composer-box {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+@media (pointer: coarse) {
+  .replying .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 .composer-box {
   display: flex;
   align-items: flex-end;
@@ -2694,8 +2813,8 @@ code .removed {
 }
 
 .mention[data-viewer] {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--you);
+  color: var(--on-you);
 }
 
 :is(.post, .pin) a.mention {

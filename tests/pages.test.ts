@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { claudeCommand, codexSettings, nameFor, toolOf } from "../app/_lib/agent-tools.ts";
 import { agentsIn, describeReach, listAgents, suggestAgents } from "../app/_lib/agents.ts";
-import { arrange, arrangeThread, lastEditable, mergeMessages, newsDelay, pollDelay, selectMessages, threadPrompt } from "../app/_lib/chat.ts";
+import { arrange, arrangeThread, lastEditable, mergeMessages, messagePath, newsDelay, pollDelay, selectMessages, threadPrompt } from "../app/_lib/chat.ts";
 import { groupByMonth } from "../app/_lib/decisions.ts";
 import { closestMatch, excerpt } from "../app/_lib/excerpt.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
@@ -120,6 +120,7 @@ function message(id: number, changes: Partial<Message> = {}): Message {
     id,
     channel: "general",
     threadId: null,
+    replyTo: null,
     author: "Alice",
     agent: null,
     body: `${id}`,
@@ -195,6 +196,17 @@ test("messages share a name only when the same writer continues within five minu
     message(30, { agent: "Claude", author: "Bob" }),
   ];
   expect(arrange(list, "Alice", 0).map((entry) => entry.isGrouped)).toEqual([false, true, false, false, false]);
+});
+
+test("a message that answers another one always shows its name, and the next one can share it", () => {
+  const replyTo = { id: 1, author: "Bob", agent: null, start: "Is main frozen?" };
+  const entries = arrange([message(1), message(2, { replyTo }), message(3)], "Alice", 0);
+  expect(entries.map((entry) => entry.isGrouped)).toEqual([false, false, true]);
+});
+
+test("a link to a message opens its channel, or the thread it is in", () => {
+  expect(messagePath(message(7))).toBe("/channels/general?message=7");
+  expect(messagePath(message(7, { threadId: 3 }))).toBe("/channels/general/3?message=7");
 });
 
 test("a thread announces a day only when it differs from the message that started it", () => {
@@ -674,6 +686,12 @@ test("news says why it is there", () => {
   expect(describeNews({ message: reply, subject: null, start: null, newCount: 1 }, "Bob")).toBe(
     "Claude via Alice mentioned you in #general, just now",
   );
+  const answer = message(5, { createdAt, replyTo: { id: 1, author: "Bob", agent: null, start: "Which parser" } });
+  const wordsFor = (changes: Partial<Message>) =>
+    describeNews({ message: { ...answer, ...changes }, subject: null, start: null, newCount: 1 }, "Bob");
+  expect(wordsFor({})).toBe("Alice replied to you in #general, just now");
+  expect(wordsFor({ mentions: ["Bob"] })).toBe("Alice mentioned you in #general, just now");
+  expect(wordsFor({ replyTo: { ...answer.replyTo!, agent: "Claude" } })).toBe("Alice mentioned you in #general, just now");
   expect(describeNews({ message: reply, subject: null, start, newCount: 0 }, "Bob")).toBe(
     "Claude via Alice replied in your thread “Which parser do we keep?” in #general, just now",
   );

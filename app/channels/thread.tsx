@@ -1,5 +1,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { agentsIn } from "../_lib/agents.ts";
 import { arrangeThread, lastEditable, selectMessages } from "../_lib/chat.ts";
 import type { Message } from "../../src/message.ts";
 import { Chevron } from "../_ui/chevron.tsx";
@@ -9,15 +10,17 @@ import { ThreadKnownIssueState } from "../_ui/known-issue-state.tsx";
 import Link from "../_ui/link.tsx";
 import { AgentHint } from "./agent-hint.tsx";
 import { LoadingMessages } from "../_ui/loading.tsx";
-import { Composer } from "./composer.tsx";
-import { MessageItem, type Target } from "./message-item.tsx";
+import { Composer, draftKeyOf } from "./composer.tsx";
+import { type GoTo, MessageItem } from "./message-item.tsx";
 import { MessageLog } from "./message-log.tsx";
 import { MissingPane } from "./missing-pane.tsx";
+import { useAnswering } from "./use-answering.ts";
 import { type Chat, type Conversation, useThread } from "./use-chat.ts";
+import { type Target, useTarget } from "./use-target.ts";
 
-type Props = { id: number; conversation: Conversation; chat: Chat; viewer: string; target: Target | null };
+type Props = { id: number; conversation: Conversation; chat: Chat; viewer: string; target: Target | null; goTo: GoTo };
 
-export function Thread({ id, conversation, chat, viewer, target }: Props) {
+export function Thread({ id, conversation, chat, viewer, target, goTo }: Props) {
   const { channel, messages, readThrough } = conversation;
   const thread = useThread(channel, id, chat.receive);
   const router = useRouter();
@@ -36,12 +39,9 @@ export function Thread({ id, conversation, chat, viewer, target }: Props) {
 
   useEffect(() => heading.current?.focus(), []);
 
-  // The chosen reply can be further back than the part that has loaded.
-  const { oldestId, loadEarlier } = thread;
-  const isFurtherBack = target !== null && target.id !== id && oldestId !== null && target.id < oldestId;
-  useEffect(() => {
-    if (isFurtherBack) loadEarlier(oldestId!).catch(target!.reached);
-  }, [isFurtherBack, oldestId, loadEarlier, target]);
+  const answering = useAnswering(draftKeyOf(channel, id), messages);
+  // The message that started the thread is always there.
+  useTarget(target?.id === id ? null : target, thread.oldestId, thread.loadEarlier, ({ reached }) => reached());
 
   return (
     <aside
@@ -104,6 +104,8 @@ export function Thread({ id, conversation, chat, viewer, target }: Props) {
                   chat={chat}
                   editing={editing}
                   target={target}
+                  goTo={goTo}
+                  answer={answering.choose}
                   isInThread
                 />
                 <p className="rule">{countReplies(start.replyCount)}</p>
@@ -118,12 +120,14 @@ export function Thread({ id, conversation, chat, viewer, target }: Props) {
                 chat={chat}
                 editing={editing}
                 target={target}
+                goTo={goTo}
+                answer={answering.choose}
                 isInThread
               />
             ))}
           </MessageLog>
           <AgentHint
-            messages={[start, ...entries.map(({ message }) => message)]}
+            agents={agentsIn([start, ...entries.map(({ message }) => message)])}
             viewer={viewer}
             channel={channel}
             thread={id}
@@ -132,7 +136,8 @@ export function Thread({ id, conversation, chat, viewer, target }: Props) {
             channel={channel}
             thread={id}
             label="Reply"
-            send={(body) => chat.post(channel, body, id)}
+            answering={answering}
+            send={(body, replyTo) => chat.post(channel, body, { thread: id, replyTo })}
             editLast={() => editing.set(lastEditable(entries.map((entry) => entry.message), viewer)?.id ?? null)}
           />
         </>

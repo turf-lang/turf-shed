@@ -7,8 +7,9 @@ const REPLIES_READ = 200;
 
 type Row = { messageId: number; threadId: number | null; newCount: number };
 
-/** What was said to a member, latest first: each message that mentions them, and each thread they wrote in that someone
- * else replied in, with its latest reply. What is new follows from how far they have read each channel. */
+/** What was said to a member, latest first: each message that mentions them or answers one of theirs, and each
+ * thread they wrote in that someone else replied in, with its latest reply. What is new follows from how far they have
+ * read each channel. */
 export async function listNews(db: D1Database, memberId: string): Promise<News[]> {
   const [mentions, threads] = await db.batch<Row>([
     db

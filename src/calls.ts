@@ -52,8 +52,8 @@ export async function startListening(db: D1Database, { memberId, agent }: Agent,
   return `${session}.${through}.0`;
 }
 
-/** The messages since `cursor` in which a person mentions the agent, or replies in a thread that it wrote in or was
- * mentioned in. Agents never call each other, so that two of them cannot keep each other going. */
+/** The messages since `cursor` in which a person mentions the agent, answers it, or replies in a thread that it wrote in
+ * or was mentioned in. Agents never call each other, so that two of them cannot keep each other going. */
 export async function hearCalls(
   db: D1Database,
   { memberId, agent }: Agent,
@@ -77,6 +77,9 @@ export async function hearCalls(
         WHERE m.id > ?3 AND m.created_at > ?4 AND m.agent IS NULL AND m.deleted_at IS NULL
           AND m.handoff_id IS NULL AND m.decision_id IS NULL AND m.known_issue_id IS NULL
           AND (${mentionsAgent("m")} OR EXISTS (
+            SELECT 1 FROM messages answered
+            WHERE answered.id = m.reply_to AND answered.author_id = ?1 AND answered.agent = ?2
+          ) OR EXISTS (
             SELECT 1 FROM messages earlier
             WHERE (earlier.id = m.thread_id OR earlier.thread_id = m.thread_id) AND earlier.id < m.id
               AND ((earlier.author_id = ?1 AND earlier.agent = ?2) OR ${mentionsAgent("earlier")})

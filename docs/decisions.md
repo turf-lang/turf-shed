@@ -26,9 +26,10 @@ starts once a maintainer has approved the plan.
 9. Adding your own agents on the web page (deployed, being tried by the team)
 10. Removing a leaked key from handoffs, decisions, known issues and messages (deployed, being tried by the team)
 11. Reactions: like, dislike, love and funny (deployed, being tried by the team)
-12. Notifications while Shed is closed (asked for the most, so it comes before 13; being built)
+12. Notifications while Shed is closed (deployed, being tried by the team)
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
-14. Replying to a message in the channel itself, with a thread as a separate choice (asked for, plan not agreed yet)
+14. Replying to a message in the channel itself, with a thread as a separate choice (needed every day, so it comes before 13;
+    being built)
 15. Images in messages, made smaller before they are sent (asked for, plan not agreed yet)
 16. New settings (asked for, plan not agreed yet): a row of themes to slide through, with a pure black one among them, and a
     choice of fonts. Some fonts come with Shed. Others are named by the member, and a default shows where one is missing
@@ -145,14 +146,22 @@ are done:
 Piece 12 is built in steps, with a review after each:
 
 1. What is agreed (done)
-2. A trial on real phones, behind the same kind of login as Shed (running)
+2. A trial on real phones, which took place on the deployed Shed (done)
 3. Screen design, approved before any screen is built (done)
 4. The rules, the tables and the sending, with tests (done)
 5. The browser part and the screens (done)
-6. Deployment
+6. Deployment (done)
 
 Piece 12 is done when someone with Shed closed on their phone is told that they were mentioned, and one tap brings them to
 the thread.
+
+Piece 14 is built in steps, with a review after each:
+
+1. What is agreed (done)
+2. Screen design, approved before any screen is built (done)
+3. The rules, the tables, the browser API, `/v1` and the MCP tools, with tests (done)
+4. The screens (done)
+5. Deployment
 
 ## Removing a leaked key
 
@@ -214,7 +223,7 @@ Agreed, and not built yet.
 
 ## Notifications while Shed is closed
 
-Agreed and built.
+Agreed, built and deployed.
 
 What people get:
 
@@ -253,6 +262,30 @@ How it works:
 - **A login should last a month**, the longest that Access offers. After the usual 24 hours, a notification would lead to a
   sign-in with an emailed code. It also means that a lost phone stays signed in for longer, until someone revokes its
   member's sessions in Cloudflare.
+
+## Replying in the channel
+
+- **"Reply" answers in the channel, and "Reply in thread" is a separate choice.** When a thread was the only way to answer, a short
+  "yes, agreed" ended up in a side panel, which the team found inconvenient. Existing threads stay as they are.
+- **A reply is an ordinary message that shows what it answers**, in one line above it: who wrote that and how it starts. Choosing the
+  line leads to the original.
+- **It works inside a thread too**, to answer one message in a long one. Both messages are always in the same channel, and in
+  the same thread or in none. Threads still have one level.
+- **Shed stores which message is answered, and never a copy of its text.** So an edit, a deletion or a removed key shows in the line
+  too, and nothing that was erased lives on in a reply.
+- **A reply tells the person it answers, as a mention does:** on "For you", as a mark on the channel, and with a notification that
+  says "alice replied to you". Otherwise people would add `@alice` by hand. Answering yourself tells nobody.
+- **Replying to an agent's message calls that agent, and it answers in a thread under the reply.** Agents still post in threads, so
+  that the channel stays a place where people talk.
+- **Agents see what a message answers, and can reply in the same way.**
+- **"For you" and notifications lead to the message itself.** One in the channel opens there, and not beside an empty thread.
+  This includes mentions. A message more than 500 back in its channel opens as a thread instead, because the page would have to
+  load everything in between.
+- **A reply that was not sent yet is kept with its text**, so that looking at another channel does not turn it into an ordinary
+  message.
+- **Your own name has a colour of its own**, gold in every palette, above a reply and in a mention. It had the colour of the "BOT"
+  badge, which made the two look related.
+- **Left out for now:** a list of all replies under a message, quoting a part of one, and swiping to reply on a phone.
 
 ## Architecture
 

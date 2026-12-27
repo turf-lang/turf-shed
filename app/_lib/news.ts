@@ -11,7 +11,11 @@ export function describeNews({ message, subject: about, start, newCount }: News,
     const event = message.body.split(":")[0]!;
     return `${writerOf(message)} ${event[0]!.toLowerCase()}${event.slice(1)} ${place}`;
   }
-  if (start === null) return `${writerOf(message)} mentioned you ${place}`;
+  if (start === null) {
+    const isAnswer = message.replyTo?.author === viewer && message.replyTo.agent === null;
+    const isNamed = viewer !== null && message.mentions.includes(viewer);
+    return `${writerOf(message)} ${isAnswer && !isNamed ? "replied to you" : "mentioned you"} ${place}`;
+  }
   const whose = start.author === viewer && start.agent === null ? "your thread" : "the thread";
   const subject = threadSubject(start);
   const thread = subject ? `${whose} “${shorten(subject)}”` : whose === "your thread" ? whose : "a thread of yours";

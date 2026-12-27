@@ -188,7 +188,7 @@ function NotificationControls() {
       <p className={problem ? "problem" : "quiet"} role="status">
         {problem ?? (
           <>
-            When someone mentions you, or replies in a thread you wrote in. It shows who and where, never the text.
+            When someone mentions you, replies to you, or writes in a thread you wrote in. It shows who and where, never the text.
             {isOn && <span className="desktop-only"> Your browser has to be running, but Shed can be closed.</span>}
           </>
         )}

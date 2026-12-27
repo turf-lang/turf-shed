@@ -131,7 +131,7 @@ export function Sidebar(props: Props) {
                       {mentionId > 0 && (
                         <span className="count">
                           <span aria-hidden="true">@</span>
-                          <span className="visually-hidden">You were mentioned</span>
+                          <span className="visually-hidden">You were mentioned or answered</span>
                         </span>
                       )}
                     </Link>

@@ -50,6 +50,8 @@ maintainer has approved that exact command.
   in those steps.
 - `app/channels/`: chat. `use-chat.ts` loads the channel list and the messages, and asks again when a signal
   arrives or time has passed.
+- `app/channels/use-answering.ts`: which message the box answers. `app/channels/use-target.ts`: bringing one message into view,
+  however far back. `app/_ui/message-link.tsx`: the address that names it.
 - `app/channels/reactions.tsx`: the reactions on a message, and the ways to choose one. `app/_lib/reactions.ts`: how they look
   and who is named.
 - `app/_lib/device.ts`: turning notifications on and off in this browser, and signing out, which turns them off.
@@ -77,7 +79,7 @@ maintainer has approved that exact command.
 - `src/decision.ts`, `src/decisions.ts`, `src/decision-input.ts`: the same three parts for decisions.
 - `src/known-issue.ts`, `src/known-issues.ts`, `src/known-issue-input.ts`: the same three parts for known issues.
 - `src/leak.ts`, `src/leaks.ts`: removing a leaked key from everything the team wrote, and the shape of where it was found.
-- `src/news.ts`: what was said to a member: mentions, and replies in threads they wrote in.
+- `src/news.ts`: what was said to a member: mentions, answers to their messages, and replies in threads they wrote in.
 - `src/calls.ts`: which messages call an agent, and which session listens for them.
 - `src/notifications.ts`: who is notified, when, and in what words. `src/devices.ts`: the browsers that members turned
   notifications on in. `src/push.ts`: encrypting, signing and sending one.

@@ -62,8 +62,8 @@ async function read(): Promise<Shown[]> {
   return shown.splice(0);
 }
 
-async function post(member: string, body: string, thread?: number, channel = "general"): Promise<number> {
-  const { status, body: answer } = await send(member, "POST", `/channels/${channel}/messages`, { body, thread });
+async function post(member: string, body: string, thread?: number, replyTo?: number): Promise<number> {
+  const { status, body: answer } = await send(member, "POST", "/channels/general/messages", { body, thread, replyTo });
   expect(status).toBe(201);
   return answer.message.id;
 }
@@ -104,7 +104,7 @@ describe("who is told", () => {
     const id = await post("alice", `@Bob ${TEXT}`);
     const seen = await read();
     expect(seen).toEqual([
-      { on: "bob-phone", title: "Alice mentioned you", body: "#general", navigate: `${ORIGIN}/channels/general/${id}`, tag: `thread-${id}` },
+      { on: "bob-phone", title: "Alice mentioned you", body: "#general", navigate: `${ORIGIN}/channels/general?message=${id}`, tag: `thread-${id}` },
     ]);
     expect(JSON.stringify(seen)).not.toContain(TEXT);
   });
@@ -116,6 +116,26 @@ describe("who is told", () => {
     expect((await read()).map(({ on, title }) => [on, title])).toEqual([["alice-phone", "Bob replied in your thread"]]);
     await post("alice", TEXT, thread);
     expect((await read()).map(({ on, title }) => [on, title])).toEqual([["bob-phone", "Alice replied in a thread you’re in"]]);
+  });
+
+  test("a reply in the channel tells the person it answers, and leads to it there", async () => {
+    await turnOn("bob");
+    const asked = await post("bob", TEXT);
+    const id = await post("alice", TEXT, undefined, asked);
+    const seen = await read();
+    const navigate = `${ORIGIN}/channels/general?message=${id}`;
+    expect(seen).toEqual([{ on: "bob-phone", title: "Alice replied to you", body: "#general", navigate, tag: `thread-${id}` }]);
+    expect(JSON.stringify(seen)).not.toContain(TEXT);
+  });
+
+  test("an answer to one message in a thread matters more than the number of replies", async () => {
+    await turnOn("bob");
+    const thread = await post("alice", TEXT);
+    const own = await post("bob", TEXT, thread);
+    await post("carol", TEXT, thread);
+    const id = await post("alice", TEXT, thread, own);
+    const navigate = `${ORIGIN}/channels/general/${thread}?message=${id}`;
+    expect((await read()).at(-1)).toMatchObject({ title: "Alice replied to you", navigate, tag: `thread-${thread}` });
   });
 
   test("a message that is nobody's news tells nobody", async () => {
