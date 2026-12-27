@@ -14,6 +14,7 @@ import { Conversation } from "../channels/conversation.tsx";
 import type { Target } from "../channels/message-item.tsx";
 import { Thread } from "../channels/thread.tsx";
 import { useChat } from "../channels/use-chat.ts";
+import { CrashGuard } from "./crash.tsx";
 import { ContextMenuProvider, copyLink, type MenuItem, usePageMenu } from "./context-menu.tsx";
 import { Icon } from "./icon.tsx";
 import { LoadResult } from "./load-result.tsx";
@@ -225,18 +226,21 @@ function Shell({ children }: { children: ReactNode }) {
           </main>
         )}
         {isReady && channel !== null && (
-          <Conversation
-            key={channel}
-            channel={channel}
-            conversation={conversation}
-            chat={chat}
-            viewer={viewer}
-            target={target}
-            openFinder={() => setIsFindingHere(true)}
-          />
+          <CrashGuard key={channel} className="chat-main" title={`#${channel}`}>
+            <Conversation
+              channel={channel}
+              conversation={conversation}
+              chat={chat}
+              viewer={viewer}
+              target={target}
+              openFinder={() => setIsFindingHere(true)}
+            />
+          </CrashGuard>
         )}
         {isReady && conversation && threadId !== null && (
-          <Thread key={threadId} id={threadId} conversation={conversation} chat={chat} viewer={viewer} target={target} />
+          <CrashGuard key={`${channel}/${threadId}`} className="chat-thread" title="Thread">
+            <Thread id={threadId} conversation={conversation} chat={chat} viewer={viewer} target={target} />
+          </CrashGuard>
         )}
         <ViewerContext value={viewerContext}>{children}</ViewerContext>
       </div>

@@ -33,6 +33,8 @@ maintainer has approved that exact command.
 - `app/_ui/app-shell.tsx`: the sidebar and chat, which stay in place between all pages.
 - `app/_ui/icon.tsx`: every icon. To add one, copy its shape from Phosphor Icons.
 - `app/_ui/link.tsx`: the link every page uses, which loads nothing before it is chosen.
+- `app/_ui/crash.tsx`: what shows when something crashes, in one pane of the chat, a page (`app/error.tsx`) or the whole
+  app (`app/global-error.tsx`).
 - `app/_ui/viewer.tsx`: who is signed in and the channel names, so that pages do not ask for them again.
 - `app/_lib/live.ts`: the connection the whole page shares. `app/_lib/live-connection.ts`: how it is kept open.
 - `app/_lib/use-news.ts`: how a page other than chat loads again after a signal. `app/_lib/follow.ts`: when it does.
