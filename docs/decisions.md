@@ -83,7 +83,7 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
 
 1. The rules, `/v1` and the MCP tools (done)
 2. The picker, the links, the cards and the numbers in the browser (done)
-3. Deployment
+3. Deployment (done)
 
 ## Architecture
 
