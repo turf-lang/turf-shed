@@ -7,6 +7,7 @@ import { canEdit, type Entry } from "../_lib/chat.ts";
 import { plainText } from "../_lib/notes.ts";
 import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
 import { Avatar } from "../_ui/avatar.tsx";
+import { Author, Profile } from "../_ui/people.tsx";
 import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
 import { MessageBody } from "./message-body.tsx";
 import { MessageEditor } from "./message-editor.tsx";
@@ -115,11 +116,14 @@ export function MessageItem({ entry, viewer, chat, editing, isInThread = false }
           })
         }
       >
-        {!isGrouped && <Avatar name={agent ?? author} isAgent={agent !== null} />}
+        {!isGrouped && (
+          <Profile who={{ name: author, agent }} isRepeated>
+            <Avatar name={agent ?? author} isAgent={agent !== null} />
+          </Profile>
+        )}
         <div className="post-content">
           <p className={isGrouped ? "visually-hidden" : "post-by"}>
-            <strong>{agent ?? author}</strong>
-            {agent !== null && <span className="quiet"> via {author}</span>}{" "}
+            {isGrouped ? `${agent ?? author} ` : <Author author={author} agent={agent} />}{" "}
             <time className="quiet" dateTime={createdAt} title={formatMoment(createdAt)}>
               {formatTime(createdAt)}
             </time>

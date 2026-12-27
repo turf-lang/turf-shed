@@ -1,9 +1,13 @@
-import { type ReactNode, type RefObject, useEffect, useId, useState } from "react";
+import { type FormEvent, type ReactNode, type RefObject, useEffect, useId, useState } from "react";
+import { ABOUT_LIMIT } from "../../src/person.ts";
+import { ApiError, saveAbout } from "../_lib/api.ts";
+import { findPerson } from "../_lib/people.ts";
 import { APPEARANCES, PALETTES } from "../_lib/preferences.ts";
 import { canNotify } from "../_lib/use-mention-alerts.ts";
 import { savePreferences, usePreferences } from "../_lib/use-preferences.ts";
+import { usePeople } from "./people.tsx";
 
-export function Settings({ dialog }: { dialog: RefObject<HTMLDialogElement | null> }) {
+export function Settings({ dialog, viewer }: { dialog: RefObject<HTMLDialogElement | null>; viewer: string | null }) {
   const titleId = useId();
   const { palette, appearance, enterSends, notifies } = usePreferences();
   const [isBlocked, setIsBlocked] = useState(false);
@@ -39,6 +43,7 @@ export function Settings({ dialog }: { dialog: RefObject<HTMLDialogElement | nul
             </svg>
           </button>
         </header>
+        {viewer !== null && <About viewer={viewer} />}
         <Group title="Colour">
           <div className="palettes">
             {PALETTES.map((name) => (
@@ -95,13 +100,61 @@ export function Settings({ dialog }: { dialog: RefObject<HTMLDialogElement | nul
           </p>
         </Group>
         <footer className="settings-footer">
-          <p className="quiet">Saved in this browser only.</p>
+          <p className="quiet">The rest is saved in this browser only.</p>
           <a className="button" href="/cdn-cgi/access/logout">
             Sign out
           </a>
         </footer>
       </div>
     </dialog>
+  );
+}
+
+function About({ viewer }: { viewer: string }) {
+  const { people, setAbout } = usePeople();
+  const saved = findPerson(people, viewer)?.about ?? "";
+  const [typed, setTyped] = useState<string | null>(null);
+  const [phase, setPhase] = useState<"idle" | "saving" | "saved">("idle");
+  const [problem, setProblem] = useState<string | null>(null);
+  const text = typed ?? saved;
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setPhase("saving");
+    setProblem(null);
+    try {
+      setAbout(viewer, await saveAbout(text));
+      setTyped(null);
+      setPhase("saved");
+    } catch (error) {
+      const reasons = error instanceof ApiError ? error.problems.join("; ").replace(/^about/, "it") : "";
+      setProblem(reasons ? `Not saved: ${reasons}.` : "That didn’t save. Try again.");
+      setPhase("idle");
+    }
+  }
+
+  return (
+    <Group title="About you">
+      <form className="about" onSubmit={save}>
+        <input
+          aria-label="About you"
+          placeholder="What you work on, for example"
+          maxLength={ABOUT_LIMIT}
+          value={text}
+          readOnly={phase === "saving"}
+          onChange={(event) => {
+            setTyped(event.target.value);
+            setPhase("idle");
+          }}
+        />
+        <button className="button" disabled={phase === "saving" || text === saved}>
+          {phase === "saved" ? "Saved" : "Save"}
+        </button>
+      </form>
+      <p className={problem ? "problem" : "quiet"} role="status">
+        {problem ?? "One line that everyone sees on your profile."}
+      </p>
+    </Group>
   );
 }
 

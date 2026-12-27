@@ -14,6 +14,7 @@ import { LoadResult } from "./load-result.tsx";
 import { LoadingMessages } from "./loading.tsx";
 import { PageFrame } from "./page-frame.tsx";
 import { PageTitle, UnreadContext } from "./page-title.tsx";
+import { PeopleProvider, usePeople } from "./people.tsx";
 import { Settings } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
 import { Switcher } from "./switcher.tsx";
@@ -24,7 +25,9 @@ const loadMe = (signal: AbortSignal) => getJson<{ name: string }>("/me", signal)
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <ContextMenuProvider>
-      <Shell>{children}</Shell>
+      <PeopleProvider>
+        <Shell>{children}</Shell>
+      </PeopleProvider>
     </ContextMenuProvider>
   );
 }
@@ -44,7 +47,8 @@ function Shell({ children }: { children: ReactNode }) {
   const channelsProblem = problem !== "not-found" && !channels ? problem : null;
   const failure = isChat ? (me.status === "failed" ? me.reason : channelsProblem) : null;
 
-  const isReady = viewer !== null && channels !== null;
+  const { isLoaded: arePeopleLoaded } = usePeople();
+  const isReady = viewer !== null && channels !== null && arePeopleLoaded;
   const chatView = channel === null ? "channels" : threadId === null ? "channel" : "thread";
 
   useMentionAlerts(channels);
@@ -164,7 +168,7 @@ function Shell({ children }: { children: ReactNode }) {
         )}
         {children}
       </div>
-      <Settings dialog={settings} />
+      <Settings dialog={settings} viewer={viewer} />
       {isFinding && <Switcher channels={channels ?? []} close={() => setIsFinding(false)} />}
     </UnreadContext>
   );

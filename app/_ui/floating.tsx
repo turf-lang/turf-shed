@@ -16,7 +16,7 @@ export function Floating({ anchor, children }: Props) {
     place();
 
     function place() {
-      const { top, bottom, left, width } = anchor.current!.getBoundingClientRect();
+      const { top, bottom, left } = anchor.current!.getBoundingClientRect();
       // A phone's keyboard shrinks only the visual viewport.
       const { offsetTop: start = 0, height = innerHeight } = visualViewport ?? {};
       const above = top - GAP_PX - EDGE_PX - start;
@@ -24,8 +24,8 @@ export function Floating({ anchor, children }: Props) {
       floating.style.maxHeight = "";
       const isAbove = floating.offsetHeight <= above || above >= below;
       floating.style.maxHeight = `${Math.max(0, isAbove ? above : below)}px`;
-      floating.style.maxWidth = `${width}px`;
-      floating.style.left = `${left}px`;
+      const farthest = document.documentElement.clientWidth - floating.offsetWidth - EDGE_PX;
+      floating.style.left = `${Math.max(EDGE_PX, Math.min(left, farthest))}px`;
       floating.style.top = `${isAbove ? top - GAP_PX - floating.offsetHeight : bottom + GAP_PX}px`;
     }
 

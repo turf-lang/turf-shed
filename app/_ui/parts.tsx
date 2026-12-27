@@ -1,4 +1,5 @@
 import type { NotePart } from "../_lib/notes.ts";
+import { Profile } from "./people.tsx";
 
 /** `viewer` sets apart the mentions of the person reading. */
 export function Parts({ parts, viewer }: { parts: NotePart[]; viewer?: string }) {
@@ -6,11 +7,12 @@ export function Parts({ parts, viewer }: { parts: NotePart[]; viewer?: string })
     if (part.kind === "text") return part.text;
     if (part.kind === "code") return <code key={index}>{part.text}</code>;
     if (part.kind === "mention") {
-      const isViewer = part.text.slice(1).toLowerCase() === viewer?.toLowerCase();
+      const name = part.text.slice(1);
+      const isViewer = name.toLowerCase() === viewer?.toLowerCase();
       return (
-        <span key={index} className="mention" data-viewer={isViewer || undefined}>
+        <Profile key={index} who={{ name, agent: null }} className="mention" isMarked={isViewer}>
           {part.text}
-        </span>
+        </Profile>
       );
     }
     if ("parts" in part) {

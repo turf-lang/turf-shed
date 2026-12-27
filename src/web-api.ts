@@ -3,7 +3,7 @@ import { type LoggedInEnv, requireLogin } from "./auth.ts";
 import { discardDraft, publishDraft, searchHandoffs } from "./handoffs.ts";
 import { channelRoutes, draftNotFound, handleError, limitBody, readJson, readRoutes } from "./http.ts";
 import { asObject, InputError } from "./input.ts";
-import { listMembers } from "./members.ts";
+import { listMembers, listPeople, setAbout } from "./members.ts";
 import { PIN_LIMIT } from "./message.ts";
 import { parseRange } from "./message-input.ts";
 import {
@@ -34,6 +34,10 @@ webApi.use(limitBody);
 webApi.onError(handleError);
 
 webApi.get("/me", (c) => c.json({ name: c.var.memberName }));
+
+webApi.patch("/me", async (c) => c.json({ about: await setAbout(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw)) }));
+
+webApi.get("/people", async (c) => c.json({ people: await listPeople(c.env.DB) }));
 
 webApi.get("/members", async (c) => c.json({ members: (await listMembers(c.env.DB)).map(({ name }) => name) }));
 

@@ -5,6 +5,7 @@ import { getJson } from "../_lib/api.ts";
 import { formatMoment } from "../_lib/time.ts";
 import { useApi } from "../_lib/use-api.ts";
 import { Avatar } from "../_ui/avatar.tsx";
+import { Author, Profile } from "../_ui/people.tsx";
 import { Loading } from "../_ui/loading.tsx";
 import { MessageBody } from "./message-body.tsx";
 
@@ -89,11 +90,12 @@ function Pin({ message, viewer, close }: { message: Message; viewer: string; clo
   const { id, channel, threadId, author, agent, createdAt, handoff, pinnedBy } = message;
   return (
     <article className="pin">
-      <Avatar name={agent ?? author} isAgent={agent !== null} />
+      <Profile who={{ name: author, agent }} isRepeated>
+        <Avatar name={agent ?? author} isAgent={agent !== null} />
+      </Profile>
       <div>
         <p className="post-by">
-          <strong>{agent ?? author}</strong>
-          {agent !== null && <span className="quiet"> via {author}</span>}{" "}
+          <Author author={author} agent={agent} />{" "}
           <time className="quiet" dateTime={createdAt}>
             {formatMoment(createdAt)}
           </time>

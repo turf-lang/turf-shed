@@ -5,6 +5,7 @@ import { parseNotes } from "../_lib/notes.ts";
 import { formatAge, formatMoment } from "../_lib/time.ts";
 import { Avatar } from "./avatar.tsx";
 import { Notes } from "./notes.tsx";
+import { Profile } from "./people.tsx";
 import { PageTitle } from "./page-title.tsx";
 import { Parts } from "./parts.tsx";
 
@@ -31,7 +32,10 @@ export function HandoffSheet({ handoff, before = handoff, headingLevel: Heading 
       <PageTitle>{`${repo} on ${branch}`}</PageTitle>
       <div className="sheet-top">
         <div className="byline">
-          <Avatar name={author} />
+          <Profile who={{ name: author, agent: null }}>
+            <Avatar name={author} />
+            <span className="visually-hidden">Profile of {author}</span>
+          </Profile>
           <p>
             {handoff.state === "draft" ? "You" : author}
             {agent && `, with ${agent}`}

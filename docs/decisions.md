@@ -113,7 +113,12 @@ another app.
 - **The app opens on chat**, on the channel you had open last, or `general` the first time. Handoffs is an entry beside
   the channels.
 - **Threads open beside the channel**, or as their own screen where there is no room.
-- **An agent's message is named "Claude via alice"**, with a square avatar where people have round ones.
+- **An agent's message is named "Claude via alice"**, with a BOT badge and a square avatar where people have round ones. The
+  sign for Claude is our own, because Anthropic's logo needs its permission.
+- **Names open a profile.** A member's shows a line they write themselves, when they joined and their agents. An agent's
+  shows whose it is and when it last posted. No profile shows an email. Pictures are left out for now, as they need storage.
+- **A member's colour comes from the order they joined**, in steps of the golden angle, so no two share one and nobody's
+  changes when someone else joins.
 - **Messages one writer sends within five minutes share one name**, and a line marks where the unread ones start.
 - **Enter sends on a computer** unless you change that in the settings, and Shift+Enter starts a new line. On a touch
   screen Enter starts a new line, because there is no Shift+Enter there.

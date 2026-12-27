@@ -194,29 +194,120 @@ main {
   height: 40px;
   border-radius: 50%;
   font-weight: 500;
-  background: light-dark(#d6e0f3, #33436a);
-  color: light-dark(#2f4a80, #d3dff7);
+  background: var(--soft);
 }
 
-.avatar[data-tint="1"] {
-  background: light-dark(#ffe0cf, #5a3524);
-  color: light-dark(#7d3410, #ffd5bf);
+.avatar[data-kind="person"] {
+  background: light-dark(oklch(0.9 0.055 var(--person-hue)), oklch(0.4 0.075 var(--person-hue)));
+  color: light-dark(oklch(0.42 0.115 var(--person-hue)), oklch(0.92 0.045 var(--person-hue)));
 }
 
-.avatar[data-tint="2"] {
-  background: light-dark(#eadcfb, #46326a);
-  color: light-dark(#573090, #e4d3ff);
-}
-
-.avatar[data-tint="3"] {
-  background: light-dark(#fbdbe4, #5c2c3c);
-  color: light-dark(#86244a, #ffd0dd);
-}
-
-.avatar[data-tint="agent"] {
+.avatar[data-kind="agent"] {
   border-radius: var(--radius);
   background: var(--ink);
   color: var(--sheet);
+}
+
+.avatar svg {
+  width: 60%;
+  height: 60%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bot {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 0.6875rem / 1.3 var(--text);
+  letter-spacing: 0.02em;
+  vertical-align: 1px;
+}
+
+.profile-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.profile-link:has(> .avatar) {
+  flex: none;
+  align-self: start;
+  border-radius: 50%;
+}
+
+.profile-link:has(> .avatar[data-kind="agent"]) {
+  border-radius: var(--radius);
+}
+
+.profile {
+  width: 280px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--page);
+  overflow: hidden;
+}
+
+.profile:focus {
+  outline: none;
+}
+
+.profile-banner {
+  height: 52px;
+  background: light-dark(oklch(0.78 0.09 var(--person-hue)), oklch(0.45 0.085 var(--person-hue)));
+}
+
+.profile > .avatar {
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 16px;
+  outline: 4px solid var(--page);
+  font-size: 1.5rem;
+}
+
+.profile-facts {
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px 16px;
+  font-size: 0.9375rem;
+}
+
+.profile-facts h2 {
+  font-size: 1.125rem;
+}
+
+.profile-agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.profile-agents li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.profile-agents li + li::before {
+  display: none;
+}
+
+.profile-agents .avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-small);
+  font-size: 0.75rem;
 }
 
 .chevron {
@@ -1116,6 +1207,15 @@ button.sidebar-link {
   font-weight: 600;
 }
 
+.about {
+  display: flex;
+  gap: 8px;
+}
+
+.about input {
+  flex: 1;
+}
+
 .settings-group .quiet,
 .settings-footer .quiet {
   font-size: 0.875rem;
@@ -1207,6 +1307,10 @@ button.sidebar-link {
   outline-offset: 2px;
 }
 
+.settings-footer .button {
+  flex: none;
+}
+
 .settings-footer {
   display: flex;
   align-items: center;
@@ -1232,7 +1336,8 @@ button.sidebar-link {
   font-weight: 500;
 }
 
-.new-channel input {
+.new-channel input,
+.about input {
   width: 100%;
   height: 44px;
   padding: 0 10px;
@@ -1243,7 +1348,8 @@ button.sidebar-link {
   font: inherit;
 }
 
-.new-channel input:focus {
+.new-channel input:focus,
+.about input:focus {
   border-color: var(--accent);
   outline: none;
 }
@@ -1336,7 +1442,7 @@ button.sidebar-link {
   padding: 4px var(--gutter);
 }
 
-.post > .avatar {
+.post > .profile-link {
   margin-top: 4px;
 }
 
@@ -1561,11 +1667,16 @@ button.sidebar-link {
   border-radius: var(--radius-small);
   background: var(--soft);
   font-weight: 500;
+  line-height: 1.35;
 }
 
 .mention[data-viewer] {
   background: var(--accent);
   color: var(--on-accent);
+}
+
+.floating .mention-list {
+  width: 320px;
 }
 
 .mention-list {
@@ -1579,7 +1690,7 @@ button.sidebar-link {
 .floating {
   position: fixed;
   inset: auto;
-  width: 320px;
+  max-width: calc(100vw - 16px);
   margin: 0;
   padding: 0;
   border: 0;
@@ -1843,6 +1954,10 @@ button.sidebar-link {
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .profile-link:hover strong {
+    text-decoration: underline;
+  }
+
   .row:hover {
     background: var(--soft);
   }

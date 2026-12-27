@@ -45,6 +45,11 @@ export async function deleteMessage(id: number): Promise<void> {
   await request(`/messages/${id}`, { method: "DELETE" });
 }
 
+export async function saveAbout(about: string): Promise<string> {
+  const response = await request("/me", { method: "PATCH", body: JSON.stringify({ about }) });
+  return (await response.json()).about;
+}
+
 export async function markRead(channel: string, cursor: number): Promise<void> {
   await request(`/channels/${encodeURIComponent(channel)}/read`, { method: "POST", body: JSON.stringify({ cursor }) });
 }

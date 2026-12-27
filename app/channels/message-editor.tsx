@@ -1,6 +1,6 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../_lib/api.ts";
-import { Floating } from "./floating.tsx";
+import { Floating } from "../_ui/floating.tsx";
 import { useMentionPicker } from "./mention-picker.tsx";
 import { isSendKey } from "./send-key.ts";
 

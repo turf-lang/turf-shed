@@ -31,6 +31,7 @@ maintainer has approved that exact command.
 - `app/`: the web pages (Next.js App Router), with their own `tsconfig.json`. They get data only from `/api`. `_ui/` holds
   shared components, and `_lib/` the data loading and the logic that tests cover.
 - `app/_ui/app-shell.tsx`: the sidebar and chat, which stay in place between all pages.
+- `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
 - `app/channels/`: chat. `use-chat.ts` loads and polls the channel list and the messages.
 - `app/handoffs/`: the handoff list, and a handoff's page or review.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
@@ -39,7 +40,7 @@ maintainer has approved that exact command.
   channels, and editing, pinning and deleting messages, exist only here.
 - `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel routes, request parsing and error responses.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
-- `src/login.ts`: verifying a Cloudflare Access login. `src/access-keys.ts`: fetching and keeping the keys that sign it. `src/members.ts`: finding the member it belongs to.
+- `src/login.ts`: verifying a Cloudflare Access login. `src/access-keys.ts`: fetching and keeping the keys that sign it. `src/members.ts`: finding the member it belongs to, and everyone's profiles. `src/person.ts`: the shape of a profile, shared with the pages.
 - `src/security.ts`: the security headers on every response, and the nonce that lets a page run its own scripts.
 - `src/local.ts`: whether a request is to the developer's own computer.
 - `src/handoff.ts`: the shape of a handoff, shared with the pages.

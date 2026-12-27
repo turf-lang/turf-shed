@@ -4,6 +4,7 @@ import { closestMatch, excerpt } from "../app/_lib/excerpt.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
 import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.ts";
 import { type NoteBlock, parseNotes, plainText } from "../app/_lib/notes.ts";
+import { hueOf } from "../app/_lib/people.ts";
 import { findPlaces, type Place } from "../app/_lib/places.ts";
 import { parsePreferences } from "../app/_lib/preferences.ts";
 import { formatAge, formatDay } from "../app/_lib/time.ts";
@@ -299,6 +300,16 @@ test("a page asks less often when nobody uses it, and least when it is hidden", 
   expect([pollDelay(true, 0), pollDelay(true, 119_000)]).toEqual([5_000, 5_000]);
   expect(pollDelay(true, 120_000)).toBe(30_000);
   expect(pollDelay(false, 0)).toBe(60_000);
+});
+
+test("everyone has their own colour, and keeps it when others join", () => {
+  const people = Array.from({ length: 12 }, (_, i) => ({ name: `Person ${i}`, about: "", joinedAt: "", agents: [] }));
+  const hues = people.map(({ name }) => hueOf(people, name));
+  const gaps = hues.flatMap((a, i) => hues.slice(i + 1).map((b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))));
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(19);
+  expect(people.slice(0, 5).map(({ name }) => hueOf(people.slice(0, 5), name))).toEqual(hues.slice(0, 5));
+  expect(hueOf(people, "PERSON 3")).toBe(hues[3]);
+  expect(hueOf([], "Someone")).toBe(hueOf([], "someone"));
 });
 
 test("the prompt for an agent names the channel and the thread", () => {
