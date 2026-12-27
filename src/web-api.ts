@@ -21,7 +21,7 @@ import { closeKnownIssue, listKnownIssues, reopenKnownIssue, type TurnResult } f
 import { LEAK_TOPICS } from "./leak.ts";
 import { findLeaks, removeLeaks } from "./leaks.ts";
 import { announce, announces, connect } from "./live.ts";
-import { listMembers, listPeople, setAbout, setStatus } from "./members.ts";
+import { listMembers, listPeople, setProfile, setStatus } from "./members.ts";
 import { PIN_LIMIT } from "./message.ts";
 import { parseRange } from "./message-input.ts";
 import {
@@ -64,7 +64,9 @@ webApi.onError(handleError);
 
 webApi.get("/me", (c) => c.json({ name: c.var.memberName }));
 
-webApi.patch("/me", async (c) => c.json({ about: await setAbout(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw)) }));
+webApi.patch("/me", announces("people"), async (c) =>
+  c.json(await setProfile(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw))),
+);
 
 webApi.put("/me/status", announces("people"), async (c) =>
   c.json(await setStatus(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw))),

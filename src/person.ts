@@ -1,5 +1,17 @@
 export const ABOUT_LIMIT = 190;
 
+/** The colours a member can choose from. There is no gold, because that marks the reader's own name. */
+export const HUES = [22, 48, 125, 150, 175, 200, 230, 255, 280, 305, 330, 355] as const;
+
+/** What members write and choose for their own profile. */
+export type Profile = {
+  about: string;
+  /** Null for the colour that follows from when they joined. */
+  hue: number | null;
+  /** The name of their GitHub account, as they typed it. Nobody checked that it is theirs. */
+  github: string | null;
+};
+
 export const STATUSES = ["online", "away", "busy"] as const;
 export type Status = (typeof STATUSES)[number];
 
@@ -7,10 +19,10 @@ export type Status = (typeof STATUSES)[number];
 export type ChosenStatus = { status: Status | null; statusAt: string | null };
 
 /** What a profile shows of a member. Their email is never part of it. */
-export type Person = ChosenStatus & {
+export type Person = ChosenStatus & Profile & {
   name: string;
-  about: string;
   joinedAt: string;
+  /** In the order they were added, which decides their colours. */
   agents: AgentProfile[];
 };
 

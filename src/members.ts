@@ -1,6 +1,6 @@
 import { asObject, assertValid, findTextProblems, InputError, isText } from "./input.ts";
 import { LISTENING_MS } from "./calls.ts";
-import { ABOUT_LIMIT, type AgentProfile, type ChosenStatus, type Person, STATUSES } from "./person.ts";
+import { ABOUT_LIMIT, type AgentProfile, type ChosenStatus, HUES, type Person, type Profile, STATUSES } from "./person.ts";
 
 export type Member = { id: string; name: string };
 
@@ -30,7 +30,7 @@ export async function findMemberByEmail(db: D1Database, email: string): Promise<
 /** Every member's profile, in the order they joined, so that a member keeps their place when others join. */
 export async function listPeople(db: D1Database, now = new Date()): Promise<Person[]> {
   const [members, agents] = await db.batch([
-    db.prepare("SELECT id, name, about, created_at AS joinedAt, status, status_at AS statusAt FROM members ORDER BY created_at, id"),
+    db.prepare("SELECT id, name, about, hue, github, created_at AS joinedAt, status, status_at AS statusAt FROM members ORDER BY created_at, id"),
     db
       .prepare(
         `SELECT t.member_id AS memberId, t.agent AS name,
@@ -39,7 +39,7 @@ export async function listPeople(db: D1Database, now = new Date()): Promise<Pers
           EXISTS (
             SELECT 1 FROM agent_listeners l WHERE l.member_id = t.member_id AND l.agent = t.agent AND l.heard_at > ?2
           ) AS isListening
-        FROM tokens t GROUP BY t.member_id, t.agent ORDER BY t.agent`,
+        FROM tokens t GROUP BY t.member_id, t.agent ORDER BY MIN(t.created_at), t.agent`,
       )
       .bind(now.toISOString(), new Date(now.getTime() - LISTENING_MS).toISOString()),
   ]);
@@ -59,14 +59,45 @@ export async function listPeople(db: D1Database, now = new Date()): Promise<Pers
   }));
 }
 
-/** Returns the text as it was saved, in one line. */
-export async function setAbout(db: D1Database, memberId: string, input: unknown): Promise<string> {
-  const { about } = asObject(input);
-  if (!isText(about)) throw new InputError(["about must be text"]);
-  const line = about.replace(/\s+/g, " ").trim();
-  assertValid(findTextProblems("about", line, ABOUT_LIMIT));
-  await db.prepare("UPDATE members SET about = ?2 WHERE id = ?1").bind(memberId, line).run();
-  return line;
+/** Changes the fields that are sent, and returns the whole profile as it was saved. */
+export async function setProfile(db: D1Database, memberId: string, input: unknown): Promise<Profile> {
+  const fields = asObject(input);
+  const names = Object.keys(fields);
+  const known = names.length > 0 && names.every((name) => ["about", "hue", "github"].includes(name));
+  if (!known) throw new InputError(["send about, hue or github, and nothing else"]);
+
+  const about = readAbout(fields.about);
+  const { hue } = fields;
+  const github = readGithub(fields.github);
+  assertValid([
+    ...(about === null ? ["about must be text"] : findTextProblems("about", about ?? "", ABOUT_LIMIT)),
+    ...(hue === undefined || hue === null || HUES.some((one) => one === hue) ? [] : [`hue must be ${HUES.join(", ")} or null`]),
+    ...(github === false ? ["github must be the name of a GitHub account, or null"] : []),
+  ]);
+
+  const saved = await db
+    .prepare(
+      `UPDATE members SET about = COALESCE(?2, about), hue = iif(?3, ?4, hue), github = iif(?5, ?6, github)
+      WHERE id = ?1 RETURNING about, hue, github`,
+    )
+    .bind(memberId, about ?? null, Number(hue !== undefined), hue ?? null, Number(github !== undefined), github ?? null)
+    .first<Profile>();
+  return saved!;
+}
+
+/** One line, undefined when it was not sent, or null when it is not text. */
+function readAbout(about: unknown): string | null | undefined {
+  if (about === undefined) return undefined;
+  return isText(about) ? about.replace(/\s+/g, " ").trim() : null;
+}
+
+/** The name alone, also from "@name" or the address of the profile. Empty text takes it away. False when it is no name. */
+function readGithub(github: unknown): string | null | undefined | false {
+  if (github === undefined || github === null) return github;
+  if (!isText(github)) return false;
+  const name = github.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\/|^@/i, "").replace(/\/$/, "");
+  if (name === "") return null;
+  return /^[a-z\d][a-z\d_-]{0,38}$/i.test(name) && name;
 }
 
 /** Null takes the status away. */

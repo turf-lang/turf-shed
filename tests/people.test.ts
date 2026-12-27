@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, test } from "vitest";
-import { listPeople, setAbout, setStatus } from "../src/members.ts";
+import { listPeople, setProfile, setStatus } from "../src/members.ts";
 import { postMessage } from "../src/messages.ts";
 import { authenticate } from "../src/tokens.ts";
 import { app } from "./app.ts";
@@ -29,8 +29,8 @@ test("a profile shows a member and their agents, and no email", async () => {
   expect(text).not.toContain("@example.com");
   expect(JSON.parse(text)).toEqual({
     people: [
-      { name: "Alice", about: "", joinedAt: "2026-01-01", status: null, statusAt: null, agents: [{ name: "Claude", lastPostAt, isActive: true, isListening: false }] },
-      { name: "Bob", about: "", joinedAt: "2026-01-01", status: null, statusAt: null, agents: [{ name: "Claude", lastPostAt: null, isActive: false, isListening: false }] },
+      { name: "Alice", about: "", hue: null, github: null, joinedAt: "2026-01-01", status: null, statusAt: null, agents: [{ name: "Claude", lastPostAt, isActive: true, isListening: false }] },
+      { name: "Bob", about: "", hue: null, github: null, joinedAt: "2026-01-01", status: null, statusAt: null, agents: [{ name: "Claude", lastPostAt: null, isActive: false, isListening: false }] },
     ],
   });
 });
@@ -42,14 +42,69 @@ test("members are listed in the order they joined, whatever they are called", as
 
 test("a member writes one line about themselves", async () => {
   const response = await call("PATCH", "/me", { about: "  Parser\nand spans " });
-  expect(await response.json()).toEqual({ about: "Parser and spans" });
+  expect(await response.json()).toEqual({ about: "Parser and spans", hue: null, github: null });
   expect((await listPeople(db)).map(({ about }) => about)).toEqual(["Parser and spans", ""]);
-  await setAbout(db, "alice", { about: "" });
+  await setProfile(db, "alice", { about: "" });
   expect((await listPeople(db))[0]!.about).toBe("");
 });
 
-test.each([{}, { about: 7 }, { about: "a".repeat(191) }, { about: `ghp_${"a".repeat(36)}` }])("%j is refused", async (body) => {
-  expect((await call("PATCH", "/me", body)).status).toBe(400);
+test("a member chooses a colour and names their GitHub account, and nobody else's profile changes", async () => {
+  const chosen = { about: "", hue: 330, github: "alice-parses" };
+  expect(await (await call("PATCH", "/me", { hue: 330, github: "alice-parses" })).json()).toEqual(chosen);
+  expect(await listPeople(db)).toMatchObject([chosen, { name: "Bob", hue: null, github: null }]);
+
+  expect(await setProfile(db, "alice", { about: "Parser" })).toEqual({ ...chosen, about: "Parser" });
+  expect(await setProfile(db, "alice", { hue: null })).toEqual({ about: "Parser", hue: null, github: "alice-parses" });
+  expect(await setProfile(db, "alice", { github: null })).toEqual({ about: "Parser", hue: null, github: null });
+});
+
+test.each([
+  ["https://github.com/alice-parses", "alice-parses"],
+  ["github.com/alice-parses/", "alice-parses"],
+  [" @alice-parses ", "alice-parses"],
+  ["alice_company", "alice_company"],
+  [" ", null],
+])("the GitHub account %j is saved as %j", async (github, saved) => {
+  expect((await setProfile(db, "alice", { github })).github).toBe(saved);
+});
+
+test("a change without any field is refused", async () => {
+  expect((await call("PATCH", "/me", {})).status).toBe(400);
+});
+
+test.each([
+  { name: "Bob" },
+  { about: "", memberId: "bob" },
+  { about: 7 },
+  { about: null },
+  { about: "a".repeat(191) },
+  { about: `ghp_${"a".repeat(36)}` },
+  { hue: 90 },
+  { hue: "330" },
+  { github: 7 },
+  { github: "two words" },
+  { github: "-alice" },
+  { github: "a".repeat(40) },
+  { github: "alice/compiler" },
+  { github: "https://example.com/alice" },
+  { github: "alice?tab=stars" },
+])("%j is refused, and changes nothing", async (body) => {
+  await setProfile(db, "alice", { about: "Parser", hue: 330, github: "alice" });
+  expect((await call("PATCH", "/me", { about: "New", ...body })).status).toBe(400);
+  expect((await listPeople(db))[0]).toMatchObject({ about: "Parser", hue: 330, github: "alice" });
+});
+
+test("agents are listed in the order they were added, also after the first one lost its token", async () => {
+  await addToken("alice", { revoked: "2026-01-02" });
+  await db.prepare("UPDATE tokens SET agent = 'Zed', created_at = '2025-12-31'").run();
+  await addToken("alice");
+  expect((await listPeople(db))[0]!.agents.map(({ name }) => name)).toEqual(["Zed", "Claude"]);
+});
+
+test("an agent cannot change a profile", async () => {
+  const headers = { Authorization: `Bearer ${await addToken("alice")}` };
+  const init = { method: "PATCH", headers, body: JSON.stringify({ hue: 330 }) };
+  expect((await app.request(`${ORIGIN}/v1/me`, init, env)).status).toBe(404);
 });
 
 test("a member sets their own status, which says since when, and can take it away", async () => {

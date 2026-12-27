@@ -22,11 +22,13 @@ import { type KnownIssue, shortenGithubLink } from "../src/known-issue.ts";
 import { SEARCH_LIMIT } from "../src/search.ts";
 import { findMentions } from "../src/mentions.ts";
 import type { Channel, Message } from "../src/message.ts";
-import type { Person } from "../src/person.ts";
+import { HUES, type Person } from "../src/person.ts";
 
 const person = (name: string, ...agents: Person["agents"]): Person => ({
   name,
   about: "",
+  hue: null,
+  github: null,
   joinedAt: "2026-01-01",
   status: null,
   statusAt: null,
@@ -368,10 +370,28 @@ test("everyone has their own colour, and keeps it when others join", () => {
 test("the agents of each member have their own colour, away from those of the people in a small team", () => {
   const people = Array.from({ length: 5 }, (_, i) => person(`Person ${i}`));
   const distance = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
-  const agents = people.map(({ name }) => agentHueOf(people, name));
+  const agents = people.map(({ name }) => agentHueOf(people, name, "Claude"));
   const others = people.map(({ name }) => hueOf(people, name));
   const gaps = agents.flatMap((a, i) => [...agents.slice(i + 1), ...others].map((b) => distance(a, b)));
   expect(Math.min(...gaps)).toBeGreaterThanOrEqual(19);
+});
+
+test("a chosen colour replaces a member's own, and leaves their agents and everyone else alone", () => {
+  const agent = (name: string) => ({ name, lastPostAt: null, isActive: true, isListening: false });
+  const team = [person("Alice", agent("Claude"), agent("Codex")), person("Bob", agent("Claude"))];
+  const chosen = [{ ...team[0]!, hue: 330 }, team[1]!];
+  const agentsOf = (people: Person[]) => ["Claude", "Codex"].map((name) => agentHueOf(people, "Alice", name));
+  expect(hueOf(chosen, "alice")).toBe(330);
+  expect(hueOf(chosen, "Bob")).toBe(hueOf(team, "Bob"));
+  expect(agentsOf(chosen)).toEqual(agentsOf(team));
+
+  const all = [...agentsOf(team), agentHueOf(team, "Bob", "Claude"), hueOf(team, "Alice"), hueOf(team, "Bob")];
+  const gaps = all.flatMap((a, i) => all.slice(i + 1).map((b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))));
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(19);
+});
+
+test("no colour to choose is close to the gold that marks the reader's own name", () => {
+  expect(HUES.every((hue) => Math.abs(hue - 91) > 30)).toBe(true);
 });
 
 test("the prompt for an agent names the channel and the thread", () => {
