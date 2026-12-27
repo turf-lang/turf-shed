@@ -6,13 +6,12 @@ const KEY = "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6Tl
 const OTHER_KEY = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4";
 const FIND = "/api/me/devices/find";
 const SAVE = "/api/me/devices";
-const TEST = "/api/me/devices/test";
 const REMOVE = "/api/me/devices/remove";
 const OTHERS = "/api/me/devices/remove-others";
 
 let subscription: { endpoint: string; unsubscribe: () => Promise<boolean> } | null;
 let subscriptions: number;
-let server: { key: string | null; endpoint: string | null; others: number; test: string; isReachable: boolean };
+let server: { key: string | null; endpoint: string | null; others: number; isReachable: boolean };
 let asked: [path: string, endpoint: string | null][];
 let permission: NotificationPermission;
 
@@ -32,7 +31,7 @@ function subscribeWith(key: string) {
 
 beforeEach(() => {
   [subscription, subscriptions, asked, permission] = [null, 0, [], "default"];
-  server = { key: KEY, endpoint: null, others: 0, test: "sent", isReachable: true };
+  server = { key: KEY, endpoint: null, others: 0, isReachable: true };
   const pushManager = {
     getSubscription: async () => subscription,
     subscribe: async ({ applicationServerKey }: { applicationServerKey: string }) => subscribeWith(applicationServerKey),
@@ -50,7 +49,6 @@ beforeEach(() => {
     if (!server.isReachable) throw new TypeError("no connection");
     if (path === SAVE) server.endpoint = endpoint;
     if (path === REMOVE) server.endpoint = null;
-    if (path === TEST) return Response.json({ result: server.test });
     const state = { isOn: server.endpoint !== null && server.endpoint === endpoint, others: server.others };
     return Response.json(path === FIND ? { key: server.key, ...state } : state);
   });
@@ -67,14 +65,13 @@ async function open() {
   return device;
 }
 
-test("turning them on asks the browser, saves the device and sends a test", async () => {
+test("turning them on asks the browser and saves the device", async () => {
   const device = await open();
   expect(device.read()).toMatchObject({ status: "ready", isOn: false });
   await device.turnOn();
-  expect(device.read()).toMatchObject({ isOn: true, isBusy: false, test: "sent", problem: null });
-  const endpoint = "https://push.example.net/1";
-  expect(asked).toEqual([[FIND, null], [SAVE, endpoint], [TEST, endpoint]]);
-  expect((await open()).read()).toMatchObject({ isOn: true, test: null });
+  expect(device.read()).toMatchObject({ isOn: true, isBusy: false, problem: null });
+  expect(asked).toEqual([[FIND, null], [SAVE, "https://push.example.net/1"]]);
+  expect((await open()).read()).toMatchObject({ isOn: true });
 });
 
 test("a browser that refuses says why, and a question that was closed changes nothing", async () => {
@@ -98,23 +95,15 @@ test("nothing is asked before the page knows that it can work", async () => {
   expect(ask).not.toHaveBeenCalled();
 });
 
-test("a subscription for an earlier key is replaced", async () => {
-  await subscribeWith(OTHER_KEY);
+test.each([
+  ["for an earlier key", OTHER_KEY],
+  ["that the server forgot, because it accepted nothing any more,", KEY],
+])("a subscription %s is replaced", async (_, key) => {
+  subscribeWith(key);
   const device = await open();
   await device.turnOn();
   expect(device.read()).toMatchObject({ isOn: true });
   expect(asked[1]).toEqual([SAVE, "https://push.example.net/2"]);
-});
-
-test("a device that accepts nothing any more goes off, and can be turned on again", async () => {
-  const device = await open();
-  server.test = "gone";
-  await device.turnOn();
-  expect(device.read()).toMatchObject({ isOn: false, problem: expect.stringContaining("Turn them on again") });
-  expect(subscription).toBeNull();
-  server.test = "sent";
-  await device.turnOn();
-  expect(device.read()).toMatchObject({ isOn: true, problem: null });
 });
 
 test("a failure leaves everything as it was, and says so", async () => {

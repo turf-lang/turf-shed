@@ -30,7 +30,7 @@ export function NotificationOffer({ view, openSettings }: { view: DeviceView; op
           {isOn && !problem ? (
             <p className="told">
               <Icon name="check" />
-              {view.test === "failed" ? "The test didn’t go out. Try another in the settings." : "A test is on its way"}
+              You can turn them off in the settings
             </p>
           ) : (
             <p className={problem ? "problem" : "quiet"}>

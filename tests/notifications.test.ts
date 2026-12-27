@@ -293,10 +293,9 @@ describe("devices", () => {
     expect(await find("carol", endpoint)).toMatchObject({ isOn: true });
   });
 
-  test("nobody can see, test or turn off someone else's", async () => {
+  test("nobody can see or turn off someone else's", async () => {
     const { endpoint } = await turnOn("bob");
     expect(await find("alice", endpoint)).toMatchObject({ isOn: false, others: 0 });
-    expect((await send("alice", "POST", "/me/devices/test", { endpoint })).status).toBe(404);
     await send("alice", "POST", "/me/devices/remove", { endpoint });
     await send("alice", "POST", "/me/devices/remove-others", { endpoint: "https://push.example.net/other" });
     expect(await find("bob", endpoint)).toMatchObject({ isOn: true });
@@ -315,16 +314,6 @@ describe("devices", () => {
     const { endpoint } = await turnOn("bob");
     const { results } = await db.prepare("SELECT endpoint FROM devices ORDER BY saved_at").all();
     expect(results.map((row) => row.endpoint)).toEqual([2, 3, 4, 5].map((day) => `https://push.example.net/${day}`).concat(endpoint));
-  });
-
-  test("the test goes to that device alone, and a device that is gone is forgotten", async () => {
-    const { endpoint } = await turnOn("bob");
-    await turnOn("bob", "bob-laptop");
-    expect((await send("bob", "POST", "/me/devices/test", { endpoint })).body).toEqual({ result: "sent" });
-    expect(shown.splice(0)).toMatchObject([{ on: "bob-phone", title: "Notifications work", navigate: `${ORIGIN}/for-you` }]);
-    answers.set("bob-phone", 410);
-    expect((await send("bob", "POST", "/me/devices/test", { endpoint })).body).toEqual({ result: "gone" });
-    expect(await find("bob", endpoint)).toMatchObject({ isOn: false, others: 1 });
   });
 
   test("one device that is gone or fails does not keep the others from being told", async () => {

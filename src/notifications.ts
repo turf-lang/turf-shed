@@ -150,7 +150,7 @@ function whatHappened(row: NewsRow): string {
   return row.isMention === 1 && words.endsWith(" a decision") ? `${words} for you` : words;
 }
 
-export async function forgetGone(db: D1Database, endpoints: string[]): Promise<void> {
+async function forgetGone(db: D1Database, endpoints: string[]): Promise<void> {
   if (endpoints.length === 0) return;
   await db
     .prepare("DELETE FROM devices WHERE endpoint IN (SELECT value FROM json_each(?1))")

@@ -165,7 +165,7 @@ function NotificationControls() {
     );
   }
 
-  const { isOn, others, test, problem } = view.status === "ready" ? view : NOTHING_YET;
+  const { isOn, others, problem } = view.status === "ready" ? view : NOTHING_YET;
 
   function choose(value: "on" | "off") {
     if (view.status !== "ready" || view.isBusy) return;
@@ -193,17 +193,6 @@ function NotificationControls() {
           </>
         )}
       </p>
-      {isOn && (
-        <div className="device-line">
-          <span className={test === "sent" ? "told" : test === "failed" ? "problem" : "quiet"} role="status">
-            {test === "sent" && <Icon name="check" />}
-            {test === "sent" ? "A test is on its way" : test === "failed" ? "The test didn’t go out" : "See if it works"}
-          </span>
-          <button className="button small" onClick={() => void device.sendTest()}>
-            {test === null ? "Send a test" : "Send another"}
-          </button>
-        </div>
-      )}
       {others > 0 && (
         <div className="device-line">
           <span className="quiet">{`${isOn ? "Also on" : "On"} for ${others === 1 ? "1 other device" : `${others} other devices`}`}</span>
@@ -216,7 +205,7 @@ function NotificationControls() {
   );
 }
 
-const NOTHING_YET = { isOn: null, others: 0, test: null, problem: null };
+const NOTHING_YET = { isOn: null, others: 0, problem: null };
 
 function HomeScreenSteps({ model }: { model: string }) {
   return (

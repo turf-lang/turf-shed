@@ -1,21 +1,17 @@
-import { encode64 } from "../../src/base64.ts";
 import type { DeviceState } from "../../src/device.ts";
-import { findDevice, removeDevice, removeOtherDevices, saveDevice, testDevice } from "./api.ts";
+import { findDevice, removeDevice, removeOtherDevices, saveDevice } from "./api.ts";
 
 /** Signing out does not wait longer than this for the server, or a bad connection would keep someone signed in. */
 const SIGN_OUT_MS = 3_000;
 const SIGN_OUT_PATH = "/cdn-cgi/access/logout";
 
 const BLOCKED = "Your browser blocks notifications from Shed. Allow them in its settings for this site, then try again.";
-const GONE = "This device stopped accepting notifications. Turn them on again.";
 const NOT_ON = "That didn’t work. Try again, or use another browser.";
 const NOT_SAVED = "That didn’t work. Try again.";
 
 type Ready = DeviceState & {
   status: "ready";
   isBusy: boolean;
-  /** How the last test went since the settings were opened. */
-  test: "sent" | "failed" | null;
   problem: string | null;
 };
 
@@ -56,7 +52,7 @@ export function createDevice() {
       return model ? { status: "home-screen", model } : { status: "unsupported" };
     }
     const isAllowed = Notification.permission === "granted";
-    return { status: "ready", isOn: isOn && isAllowed, others, isBusy: false, test: null, problem: null };
+    return { status: "ready", isOn: isOn && isAllowed, others, isBusy: false, problem: null };
   }
 
   /** Shows `expected` while `work` runs, and what it returns when it is done. Does one thing at a time. */
@@ -70,7 +66,7 @@ export function createDevice() {
   }
 
   async function turnOn() {
-    if (view.status !== "ready" || view.isBusy) return;
+    if (view.status !== "ready" || view.isBusy || view.isOn) return;
     // Safari asks only straight after a tap, so nothing may be waited for before this.
     const answer = Notification.requestPermission();
     const work = async (): Promise<Partial<Ready>> => {
@@ -78,22 +74,11 @@ export function createDevice() {
       if (permission !== "granted") return { isOn: false, problem: permission === "denied" ? BLOCKED : null };
       return saveDevice(await subscribe(key));
     };
-    await run({ isOn: true, test: null }, work, NOT_ON);
-    if ((view as Ready).isOn) await sendTest();
-  }
-
-  function sendTest() {
-    return run({ test: "sent" }, async () => {
-      const subscription = await findSubscription();
-      const test = subscription ? await testDevice(subscription.endpoint) : "gone";
-      if (test !== "gone") return { test };
-      await subscription?.unsubscribe();
-      return { isOn: false, test: null, problem: GONE };
-    }, NOT_SAVED);
+    await run({ isOn: true }, work, NOT_ON);
   }
 
   function turnOff() {
-    return run({ isOn: false, test: null }, async () => {
+    return run({ isOn: false }, async () => {
       const subscription = await findSubscription();
       if (subscription) {
         await removeDevice(subscription.endpoint);
@@ -120,7 +105,6 @@ export function createDevice() {
     turnOn,
     turnOff,
     turnOthersOff,
-    sendTest,
   };
 }
 
@@ -133,19 +117,11 @@ async function findSubscription(): Promise<PushSubscription | null> {
 async function subscribe(key: string) {
   await navigator.serviceWorker.register("/sw.js");
   const { pushManager } = await navigator.serviceWorker.ready;
-  let subscription = await pushManager.getSubscription();
-  // A browser refuses a second key, which it meets after Shed got a new one.
-  if (subscription && !isFor(key, subscription)) {
-    await subscription.unsubscribe();
-    subscription = null;
-  }
-  subscription ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  // One that is left over may accept nothing any more, or belong to an earlier key, which a browser refuses to change.
+  await (await pushManager.getSubscription())?.unsubscribe();
+  const subscription = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   const { endpoint, keys } = subscription.toJSON();
   return { endpoint: endpoint!, p256dh: keys!.p256dh!, auth: keys!.auth! };
-}
-
-function isFor(key: string, { options }: PushSubscription): boolean {
-  return options.applicationServerKey !== null && encode64(new Uint8Array(options.applicationServerKey)) === key;
 }
 
 /** An iPad says that it is a Mac, but no Mac has a touch screen. */

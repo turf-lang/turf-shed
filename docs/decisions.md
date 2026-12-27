@@ -244,8 +244,7 @@ What people get:
 - **A thread has one notification, which changes** when more replies come, so that a busy one does not fill the screen.
 - **Someone who is using Shed is not told at first.** What they have still not read about a minute later does notify them, so
   that a mention is not lost when they have just walked away from an open page.
-- **Each device is turned on by itself, in its settings**, and a test notification shows that it works. A member can turn off all
-  their other devices, for a phone that was lost.
+- **Each device is turned on by itself, in its settings.** A member can turn off all their other devices, for a phone that was lost.
 - **Signing out turns the device off, and removing someone's access turns off all of theirs.** A login that only ran out does
   not, or a phone would go quiet without saying so.
 - **"For you" offers to turn them on**, until the member chooses on that device. It is the page where someone new starts, and a switch that is

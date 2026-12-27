@@ -1,5 +1,5 @@
 import type { Decision } from "../../src/decision.ts";
-import type { Device, DeviceState, PushResult } from "../../src/device.ts";
+import type { Device, DeviceState } from "../../src/device.ts";
 import type { KnownIssue } from "../../src/known-issue.ts";
 import type { LeakPlace } from "../../src/leak.ts";
 import type { Message, ReactionKind } from "../../src/message.ts";
@@ -96,11 +96,6 @@ export async function findDevice(endpoint: string | null): Promise<DeviceState &
 
 export async function saveDevice(device: Device): Promise<DeviceState> {
   return (await request("/me/devices", { method: "PUT", body: JSON.stringify(device) })).json();
-}
-
-export async function testDevice(endpoint: string): Promise<PushResult> {
-  const response = await request("/me/devices/test", { method: "POST", body: JSON.stringify({ endpoint }) });
-  return (await response.json()).result;
 }
 
 export async function removeDevice(endpoint: string): Promise<void> {

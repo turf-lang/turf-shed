@@ -2,7 +2,7 @@ import { type Context, Hono } from "hono";
 import { type LoggedInEnv, requireLogin } from "./auth.ts";
 import { DECISION_STATES, parseSettlement } from "./decision-input.ts";
 import { CHANGE_ERRORS, countProposals, listDecisions, recordDecision, settleProposal } from "./decisions.ts";
-import { findDevice, parseEndpoint, parseEndpointOrNull, readDeviceState, removeDevice, removeOtherDevices, saveDevice } from "./devices.ts";
+import { parseEndpoint, parseEndpointOrNull, readDeviceState, removeDevice, removeOtherDevices, saveDevice } from "./devices.ts";
 import { discardDraft, listHandoffs, publishDraft, searchHandoffs } from "./handoffs.ts";
 import {
   answerProposal,
@@ -39,8 +39,7 @@ import {
   takeReactionBack,
 } from "./messages.ts";
 import { listNews } from "./news.ts";
-import { forgetGone, TEST_NOTIFICATION } from "./notifications.ts";
-import { publicKeyOf, push, readSigningKey } from "./push.ts";
+import { publicKeyOf, readSigningKey } from "./push.ts";
 import { parseSearch, SEARCH_LIMIT } from "./search.ts";
 import { TOKEN_LIMIT } from "./token.ts";
 import { createToken, listTokens, revokeToken } from "./tokens.ts";
@@ -100,17 +99,6 @@ webApi.put("/me/devices", async (c) => {
   return c.json(await saveDevice(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw)));
 });
 
-webApi.post("/me/devices/test", async (c) => {
-  const signingKey = readSigningKey(c.env);
-  if (!signingKey) return c.json({ error: NOT_SET_UP }, 409);
-  const device = await findDevice(c.env.DB, c.var.actor.memberId, parseEndpoint(await readJson(c.req.raw)));
-  if (!device) return c.json({ error: "Notifications are off on this device" }, 404);
-  const navigate = new URL("/for-you", c.env.SHED_URL).href;
-  const result = await push(device, { ...TEST_NOTIFICATION, navigate }, signingKey, c.env.SHED_URL);
-  if (result === "gone") await forgetGone(c.env.DB, [device.endpoint]);
-  return c.json({ result });
-});
-
 webApi.post("/me/devices/remove", async (c) => {
   await removeDevice(c.env.DB, c.var.actor.memberId, parseEndpoint(await readJson(c.req.raw)));
   return c.body(null, 204);
@@ -128,6 +116,7 @@ webApi.get("/live", (c) =>
 );
 
 webApi.get("/people", async (c) => c.json({ people: await listPeople(c.env.DB) }));
+});
 
 webApi.get("/members", async (c) => c.json({ members: (await listMembers(c.env.DB)).map(({ name }) => name) }));
 
