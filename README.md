@@ -177,6 +177,33 @@ there for 7 days, without message text, emails or tokens.
 Cloudflare can restore the database to any minute of the last 7 days on the free plan. Every deployment
 also saves a copy in `backups/`, and `pnpm backup --remote` saves one at any time.
 
+### Restore the database
+
+Either way, Shed loses everything written since that moment, so save a backup of the current state first, with
+`pnpm backup --remote`.
+
+To go back to a moment in the last 7 days, give its time in UTC:
+
+```sh
+pnpm exec wrangler d1 time-travel restore turf-shed --timestamp 2026-01-31T09:00:00Z --config wrangler.deploy.jsonc
+```
+
+Wrangler asks before it restores, and then prints how to undo it. If the database had fewer
+migrations at that time, run `pnpm ship --remote` afterwards to apply the rest.
+
+To use a file from `backups/`, load it into a new database, because the tables in the old one are in the way:
+
+1. Create the database and load the file:
+
+   ```sh
+   pnpm exec wrangler d1 create turf-shed-restored
+   pnpm exec wrangler d1 execute turf-shed-restored --remote --file backups/<file>.sql
+   ```
+
+   If Wrangler offers to add the database to your config file, say no.
+2. Put the new database's id in `.env.deploy` as `SHED_DATABASE_ID`.
+3. Run `pnpm ship --remote`, which points Shed at it. The old database stays until you delete it.
+
 ## Contributing
 
 Read [AGENTS.md](AGENTS.md) first. It covers the layout, the comment rules and the commit format, for people as well as

@@ -74,7 +74,8 @@ maintainer has approved that exact command.
 - `scripts/admin-sql.ts`: the SQL behind `pnpm admin remove-access`, apart from the command so that tests can run it.
 - `scripts/dev.ts`: starts both local servers.
 - `scripts/wrangler.ts`: runs Wrangler for the other scripts, and builds the deployment config from `.env.deploy`.
-- `.github/workflows/check.yml`: runs `pnpm check` on pull requests and on pushes to `master`.
+- `.github/workflows/check.yml`: runs `pnpm check`, and a dry run of a deployment, on pull requests and on pushes to
+  `master`.
 - `.github/dependabot.yml`: suggests updates for the actions that the workflow pins.
 - `docs/decisions.md`: agreed decisions and the build order.
 
