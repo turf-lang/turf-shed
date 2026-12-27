@@ -1,6 +1,7 @@
 import { type Handoff, type HandoffContent, type HandoffState, LIST_LIMIT } from "./handoff.ts";
 import { parseHandoff, parseHandoffChanges } from "./handoff-input.ts";
 import { announceHandoff } from "./messages.ts";
+import { hasEveryWord, SEARCH_LIMIT } from "./search.ts";
 
 /** A signed-in person has no agent and no token. */
 export type Actor = { memberId: string; agent: string | null; tokenId: string | null };
@@ -53,6 +54,19 @@ export async function listHandoffs(
       LIMIT ${LIST_LIMIT}`,
     )
     .bind(viewerId, filter.repo ?? null, filter.branch ?? null, filter.state ?? null)
+    .all<HandoffRow>();
+  return results.map(toHandoff);
+}
+
+/** The handoffs the viewer may read that hold every word, in any of their fields, latest first. */
+export async function searchHandoffs(db: D1Database, viewerId: string, words: string[]): Promise<Handoff[]> {
+  const text = "concat_ws(' ', h.repo, h.branch, h.next, h.in_progress, h.blockers, h.gotchas, h.done)";
+  const { results } = await db
+    .prepare(
+      `${SELECT_VISIBLE} AND ${hasEveryWord(text, "?2")}
+      ORDER BY h.updated_at DESC LIMIT ${SEARCH_LIMIT}`,
+    )
+    .bind(viewerId, JSON.stringify(words))
     .all<HandoffRow>();
   return results.map(toHandoff);
 }

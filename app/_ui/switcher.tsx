@@ -1,16 +1,30 @@
 import { useRouter } from "next/navigation";
-import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Channel } from "../../src/message.ts";
+import type { KeyboardEvent, ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Handoff } from "../../src/handoff.ts";
+import type { Channel, Message } from "../../src/message.ts";
+import { SEARCH_LIMIT } from "../../src/search.ts";
+import { getJson } from "../_lib/api.ts";
+import { excerpt } from "../_lib/excerpt.ts";
 import { loadHandoffs } from "../_lib/load-handoff.ts";
-import { findPlaces, listPlaces, type Place } from "../_lib/places.ts";
-import { useApi } from "../_lib/use-api.ts";
+import { plainText } from "../_lib/notes.ts";
+import { findPlaces, listPlaces } from "../_lib/places.ts";
+import { formatMoment } from "../_lib/time.ts";
+import { type FailureReason, failureReason, useApi } from "../_lib/use-api.ts";
 
-/** Finds a channel or a handoff by name. It opens as soon as it is rendered. */
+type Found = { messages: Message[]; handoffs: Handoff[] };
+type Search = { status: "loading" } | { status: "failed"; reason: FailureReason } | { status: "ready"; found: Found };
+
+type Option = { key: string; icon: "channel" | "handoff" | "search"; content: ReactNode; choose: () => void };
+
+/** Goes to a channel or a handoff by name, or searches what was written. It opens as soon as it is rendered. */
 export function Switcher({ channels, close }: { channels: Channel[]; close: () => void }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [typed, setTyped] = useState("");
   const [at, setAt] = useState(0);
+  const [search, setSearch] = useState<Search | null>(null);
+  const request = useRef<AbortController>(null);
   const listId = useId();
 
   const handoffs = useApi(loadHandoffs);
@@ -18,33 +32,125 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
     const { drafts, current } = handoffs.status === "ready" ? handoffs.data : { drafts: [], current: [] };
     return listPlaces(channels, [...drafts, ...current]);
   }, [channels, handoffs]);
-  const found = findPlaces(places, typed);
-  const chosen = Math.min(at, found.length - 1);
+
+  const query = typed.trim();
+  const options = listOptions();
+  const chosen = Math.min(at, options.length - 1);
 
   useLayoutEffect(() => dialog.current!.showModal(), []);
+  useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
     document.getElementById(`${listId}-${chosen}`)?.scrollIntoView({ block: "nearest" });
   }, [listId, chosen]);
 
-  function go({ href }: Place) {
+  function listOptions(): Option[] {
+    if (!search) return listDestinations();
+    if (search.status === "ready") return listFound(search.found);
+    return search.status === "failed" ? [searchOption()] : [];
+  }
+
+  function searchOption(): Option {
+    const content = <span className="clipped found-query">Search messages and handoffs for “{query}”</span>;
+    return { key: "search", icon: "search", content, choose: () => void runSearch() };
+  }
+
+  function listDestinations(): Option[] {
+    const found = findPlaces(places, typed).map(
+      ({ kind, href, label, detail }): Option => ({
+        key: href,
+        icon: kind,
+        content: (
+          <>
+            <span className="clipped">{label}</span>
+            <span className="quiet clipped">{detail}</span>
+          </>
+        ),
+        choose: () => go(href),
+      }),
+    );
+    if (query.replace(/\s/g, "").length < 2 || query.startsWith("#")) return found;
+    return [...found, searchOption()];
+  }
+
+  function listFound(found: Found): Option[] {
+    const words = query.split(/\s+/);
+    const result = (href: string, icon: Option["icon"], source: string, text: string): Option => ({
+      key: href + source + text,
+      icon,
+      content: (
+        <span className="found">
+          <span className="quiet">{source}</span>
+          <span className="found-text">
+            {excerpt(text, words).map(({ text, isMatch }, index) => (isMatch ? <mark key={index}>{text}</mark> : text))}
+          </span>
+        </span>
+      ),
+      choose: () => go(href),
+    });
+    return [
+      ...found.messages.map(({ id, threadId, channel, author, agent, createdAt, body }) => {
+        const source = `#${channel}, ${agent ? `${agent} via ${author}` : author}, ${formatMoment(createdAt)}`;
+        return { ...result(`/channels/${channel}/${threadId ?? id}`, "channel", source, body), key: `message-${id}` };
+      }),
+      ...found.handoffs.map((handoff) => {
+        const { id, repo, branch, author, state, next, inProgress, blockers, gotchas, done } = handoff;
+        const kind = { draft: "your draft", current: author, replaced: `${author}, replaced` }[state];
+        const notes = [next, blockers, inProgress, gotchas, done].filter((text) => text.trim()).map(plainText);
+        return { ...result(`/handoffs/${id}`, "handoff", `${repo} on ${branch}, ${kind}`, notes.join(" ")), key: id };
+      }),
+    ];
+  }
+
+  async function runSearch() {
+    request.current?.abort();
+    const { signal } = (request.current = new AbortController());
+    setSearch({ status: "loading" });
+    setAt(0);
+    try {
+      const found = await getJson<Found>(`/search?${new URLSearchParams({ q: query })}`, signal);
+      if (!signal.aborted) setSearch({ status: "ready", found });
+    } catch (error) {
+      if (!signal.aborted) setSearch({ status: "failed", reason: failureReason(error) });
+    }
+  }
+
+  function go(href: string) {
     dialog.current!.close();
     router.push(href);
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (event.nativeEvent.isComposing || found.length === 0) return;
-    if (event.key === "Enter") go(found[chosen]!);
-    else if (event.key === "ArrowDown") setAt((chosen + 1) % found.length);
-    else if (event.key === "ArrowUp") setAt((chosen - 1 + found.length) % found.length);
+    if (event.nativeEvent.isComposing || options.length === 0) return;
+    if (event.key === "Enter") options[chosen]!.choose();
+    else if (event.key === "ArrowDown") setAt((chosen + 1) % options.length);
+    else if (event.key === "ArrowUp") setAt((chosen - 1 + options.length) % options.length);
     else return;
     event.preventDefault();
+  }
+
+  function describe(): string {
+    if (search) {
+      if (search.status === "loading") return "Searching";
+      if (search.status === "failed") {
+        return search.reason === "signed-out"
+          ? "You’re signed out. Reload the page to sign in again."
+          : "The search didn’t work. Try it again.";
+      }
+      const { messages, handoffs } = search.found;
+      if (options.length === 0) return `Nothing written contains “${query}”.`;
+      const isCut = messages.length === SEARCH_LIMIT || handoffs.length === SEARCH_LIMIT;
+      return isCut ? `Showing the newest ${SEARCH_LIMIT} of each. Add a word to narrow it down.` : "";
+    }
+    if (handoffs.status === "loading") return "Loading handoffs";
+    if (handoffs.status === "failed") return "The handoffs didn’t load, so only channels are listed by name.";
+    return options.length === 0 ? "Nothing matches. Try fewer letters." : "";
   }
 
   return (
     <dialog
       ref={dialog}
       className="switcher"
-      aria-label="Go to a channel or handoff"
+      aria-label="Find"
       onClose={close}
       onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
     >
@@ -52,51 +158,64 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
         <input
           autoFocus
           role="combobox"
-          aria-expanded={found.length > 0}
+          aria-expanded={options.length > 0}
           aria-controls={listId}
-          aria-activedescendant={found.length > 0 ? `${listId}-${chosen}` : undefined}
-          aria-label="Channel or handoff"
-          placeholder="Go to a channel or handoff"
+          aria-activedescendant={options.length > 0 ? `${listId}-${chosen}` : undefined}
+          aria-label="Find a channel, a handoff or words in them"
+          placeholder="Find a channel, a handoff or words in them"
           autoCapitalize="none"
           autoComplete="off"
           spellCheck={false}
+          maxLength={200}
           value={typed}
           onChange={(event) => {
+            request.current?.abort();
+            setSearch(null);
             setTyped(event.target.value);
             setAt(0);
           }}
           onKeyDown={onKeyDown}
         />
-        <ul id={listId} role="listbox" aria-label="Places">
-          {found.map((place, index) => (
+        <ul id={listId} role="listbox" aria-label="Results">
+          {options.map((option, index) => (
             <li
-              key={place.href}
+              key={option.key}
               id={`${listId}-${index}`}
               role="option"
               aria-selected={index === chosen}
               onPointerMove={() => setAt(index)}
-              onClick={() => go(place)}
+              onClick={option.choose}
             >
-              {place.kind === "channel" ? (
-                <span className="hash" aria-hidden="true">
-                  #
-                </span>
-              ) : (
-                <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
-                  <path d="M5 3h7l3 3v11H5zM8 9h4M8 12.5h4" />
-                </svg>
-              )}
-              <span className="clipped">{place.label}</span>
-              <span className="quiet clipped">{place.detail}</span>
+              <Icon name={option.icon} />
+              {option.content}
             </li>
           ))}
         </ul>
         <p className="switcher-note quiet" role="status">
-          {handoffs.status === "loading" && "Loading handoffs"}
-          {handoffs.status === "failed" && "The handoffs didn’t load, so only channels are listed."}
-          {handoffs.status === "ready" && found.length === 0 && "Nothing matches. Try fewer letters."}
+          {describe()}
         </p>
       </div>
     </dialog>
+  );
+}
+
+function Icon({ name }: { name: Option["icon"] }) {
+  if (name === "channel") {
+    return (
+      <span className="hash" aria-hidden="true">
+        #
+      </span>
+    );
+  }
+  return (
+    <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
+      <path
+        d={
+          name === "handoff"
+            ? "M5 3h7l3 3v11H5zM8 9h4M8 12.5h4"
+            : "M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M13 13l4 4"
+        }
+      />
+    </svg>
   );
 }

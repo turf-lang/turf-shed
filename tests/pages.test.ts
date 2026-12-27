@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { arrange, arrangeThread, lastEditable, mergeMessages, parseBody, selectMessages } from "../app/_lib/chat.ts";
+import { excerpt } from "../app/_lib/excerpt.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
 import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.ts";
 import { parseNotes, plainText } from "../app/_lib/notes.ts";
@@ -327,4 +328,18 @@ test("only a mention that was not there before is announced", () => {
   const names = (list: Channel[]) => list.map(({ name }) => name);
   expect(names(newMentions([channel("a", 3), channel("b", 0)], [channel("a", 3), channel("b", 5)]))).toEqual(["b"]);
   expect(names(newMentions([channel("a", 3)], [channel("a", 0), channel("new", 9)]))).toEqual(["new"]);
+});
+
+test("an excerpt starts near the first word found and marks every one", () => {
+  const shown = (text: string, words: string[]) =>
+    excerpt(text, words)
+      .map(({ text, isMatch }) => (isMatch ? `[${text}]` : text))
+      .join("");
+  expect(shown("Fix the Parser,\nthen parse_expr", ["parse"])).toBe("Fix the [Parse]r, then [parse]_expr");
+  expect(shown("a.b(c) and axb", ["a.b(c)"])).toBe("[a.b(c)] and axb");
+  expect(shown("nothing here", ["zzz"])).toBe("nothing here");
+  const long = shown(`${"word ".repeat(60)}needle ${"word ".repeat(60)}`, ["needle"]);
+  expect(long).toMatch(/^…word .*\[needle\] word .*…$/);
+  expect(long.length).toBeLessThan(180);
+  expect(shown(`${"x".repeat(300)}needle`, ["needle"])).toContain("[needle]");
 });

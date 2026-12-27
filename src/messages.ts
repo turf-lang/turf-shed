@@ -3,6 +3,7 @@ import { listMembers } from "./members.ts";
 import { findMentions } from "./mentions.ts";
 import { type AnnouncedHandoff, type Channel, type Message, MESSAGE_PAGE, PIN_LIMIT } from "./message.ts";
 import { parseChannelName, parseEdit, parseMessage, parseRange } from "./message-input.ts";
+import { hasEveryWord, SEARCH_LIMIT } from "./search.ts";
 
 export const AGENT_HOURLY_LIMIT = 30;
 
@@ -160,6 +161,20 @@ export async function readThread(
     .bind(id, before ?? null)
     .all<MessageRow>();
   return { message: toMessage(message), replies: results.reverse().map(toMessage) };
+}
+
+/** The newest messages and replies that hold every word. Posts that only announce a handoff are left out, because the
+ * handoff itself is searched. */
+export async function searchMessages(db: D1Database, words: string[]): Promise<Message[]> {
+  const { results } = await db
+    .prepare(
+      `${SELECT_MESSAGES}
+      WHERE m.deleted_at IS NULL AND m.handoff_id IS NULL AND ${hasEveryWord("m.body", "?1")}
+      ORDER BY m.id DESC LIMIT ${SEARCH_LIMIT}`,
+    )
+    .bind(JSON.stringify(words))
+    .all<MessageRow>();
+  return results.map(toMessage);
 }
 
 export async function postMessage(

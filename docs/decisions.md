@@ -143,7 +143,7 @@ another app.
   The server decides who was mentioned and saves it with the message. An agent is not mentioned, because nothing wakes one.
 - **Notifications are off until someone turns them on**, and need Shed open in a tab. They name the channel and not the text,
   because they can show on a locked or shared screen. Reaching someone without an open tab would need a push service.
-- **Left out for now:** direct messages, private channels, reactions, uploads, search, and
+- **Left out for now:** direct messages, private channels, reactions, uploads, and
   renaming or archiving channels. Of Markdown, only `code` and fenced code are shown, because maintainers paste code.
 
 ## Access
@@ -193,5 +193,8 @@ another app.
 - **Notes show the Markdown agents write most**: headings, lists, fenced code, bold and links. The app reads it itself, so
   there is no library to trust, and HTML is never run. Italics stay as typed, because `*` is common in file patterns. Lists
   of handoffs show the words alone.
-- **Ctrl+K goes to a channel or a handoff by name.** It looks only at what the app already loads, so it is not a search
-  of messages or older handoffs.
+- **Ctrl+K finds a channel or a handoff by name, and searches what was written.** Names come from what the app already
+  loads. A search reads every message, so it runs when someone asks for it and not while they type.
+- **Search has no index.** D1 cannot import an export that holds full-text tables, so an index would cost us backups we
+  can restore. A search reads each message once, or once per word when the words are common. The free plan allows 5 million
+  rows a day, so 10,000 messages can be searched hundreds of times. Plain search also finds part of a name in code.

@@ -87,7 +87,7 @@ function Shell({ children }: { children: ReactNode }) {
         icon: "check",
         run: async () => void (await Promise.all(unread.map(chat.markChannelRead))),
       },
-      { label: "Go to…", shortcut: "g", icon: "search", run: () => setIsFinding(true) },
+      { label: "Find…", shortcut: "f", icon: "search", run: () => setIsFinding(true) },
       channels !== null && { label: "New channel", shortcut: "n", icon: "plus", run: addChannel },
       isChat
         ? { label: "Go to handoffs", shortcut: "h", icon: "handoff", run: () => router.push("/handoffs") }

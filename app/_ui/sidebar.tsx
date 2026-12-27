@@ -48,13 +48,13 @@ export function Sidebar(props: Props) {
             className="sidebar-link"
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
-            title="Go to a channel or handoff (Ctrl+K, or ⌘K on a Mac)"
+            title="Find a channel, a handoff or words in them (Ctrl+K, or ⌘K on a Mac)"
             onClick={openSwitcher}
           >
             <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
               <path d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M13 13l4 4" />
             </svg>
-            Go to…
+            Find…
           </button>
           <Link className="sidebar-link" href="/handoffs" aria-current={isInHandoffs ? "page" : undefined}>
             <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">

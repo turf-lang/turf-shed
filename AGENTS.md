@@ -43,6 +43,7 @@ maintainer has approved that exact command.
 - `src/handoff.ts`: the shape of a handoff, shared with the pages.
 - `src/handoffs.ts`: every handoff rule and query. Doors to the app call these functions and add no rules of their own.
 - `src/message.ts`, `src/messages.ts`, `src/message-input.ts`: the same three parts for channels and messages.
+- `src/search.ts`: what can be searched for. The queries are in `src/messages.ts` and `src/handoffs.ts`.
 - `src/mentions.ts`: finding `@Name` in a message, shared with the pages.
 - `src/handoff-input.ts`: what a valid handoff looks like. `src/input.ts`: the checks it shares with messages.
 - `src/secrets.ts`: the secrets that stored text must not contain.

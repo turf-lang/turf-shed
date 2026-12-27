@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { type LoggedInEnv, requireLogin } from "./auth.ts";
-import { discardDraft, publishDraft } from "./handoffs.ts";
+import { discardDraft, publishDraft, searchHandoffs } from "./handoffs.ts";
 import { channelRoutes, draftNotFound, handleError, limitBody, readJson, readRoutes } from "./http.ts";
 import { asObject, InputError } from "./input.ts";
 import { listMembers } from "./members.ts";
@@ -14,8 +14,10 @@ import {
   listChannels,
   listPins,
   markRead,
+  searchMessages,
   setPinned,
 } from "./messages.ts";
+import { parseSearch } from "./search.ts";
 
 export const webApi = new Hono<LoggedInEnv>();
 
@@ -37,6 +39,15 @@ webApi.get("/members", async (c) => c.json({ members: (await listMembers(c.env.D
 
 webApi.route("/", readRoutes);
 webApi.route("/", channelRoutes);
+
+webApi.get("/search", async (c) => {
+  const words = parseSearch(c.req.query("q"));
+  const [messages, handoffs] = await Promise.all([
+    searchMessages(c.env.DB, words),
+    searchHandoffs(c.env.DB, c.var.actor.memberId, words),
+  ]);
+  return c.json({ messages, handoffs });
+});
 
 webApi.post("/handoffs/:id/publish", async (c) => {
   const { replaces, revision } = parsePublish(await readJson(c.req.raw));

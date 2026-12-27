@@ -183,6 +183,16 @@ test("a signed-in person sees their teammates' names and nothing else about them
   expect((await call("stranger", "GET", "/members")).status).toBe(403);
 });
 
+test("a signed-in person searches messages and handoffs together", async () => {
+  await call("alice", "POST", "/channels/general/messages", { body: "Codegen is next" });
+  await createDraft(db, bob, content);
+  const found = (member: string) => call(member, "GET", "/search?q=codegen");
+  expect((await found("bob")).body).toMatchObject({ messages: [{ body: "Codegen is next" }], handoffs: [{ state: "draft" }] });
+  expect((await found("alice")).body.handoffs).toEqual([]);
+  expect((await found("stranger")).status).toBe(403);
+  expect((await call("bob", "GET", "/search?q=a")).status).toBe(400);
+});
+
 test("a person pins and unpins a teammate's message", async () => {
   const { id } = (await call("alice", "POST", "/channels/general/messages", { body: "Rule" })).body.message;
   expect(await call("bob", "PUT", `/messages/${id}/pin`)).toMatchObject({ status: 200, body: { message: { pinnedBy: "Bob" } } });
