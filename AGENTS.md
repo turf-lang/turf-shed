@@ -11,8 +11,8 @@ of direction.
 - `pnpm dev`: the app on http://localhost:8787, with live reload and a local D1 database under `.wrangler/`. The Next.js
   server behind it uses port 3000.
 - `pnpm db:migrate`: apply `migrations/` to the local database. Tests apply them to their own.
-- `pnpm admin`: add members, set the email they sign in with, create, list or revoke tokens, and
-  choose the channel where handoffs are posted.
+- `pnpm admin`: add members, set the email they sign in with, create, list or revoke tokens,
+  remove a member's access, and choose the channel where handoffs are posted.
 - `pnpm backup`: export the database to `backups/`.
 - `pnpm ship`: builds the app and does a dry run of a deployment. With `--remote` it runs the checks,
   builds, takes a backup, applies migrations and deploys, and stops at the first step that fails.
@@ -53,6 +53,7 @@ maintainer has approved that exact command.
 - `migrations/`: the D1 schema. Constraints and triggers back up the rules in `src/`.
 - `tests/`: Vitest, run inside the Workers runtime with a real local D1.
 - `scripts/`: developer tools that run on Node, never in the Worker.
+- `scripts/admin-sql.ts`: the SQL behind `pnpm admin remove-access`, apart from the command so that tests can run it.
 - `scripts/dev.ts`: starts both local servers.
 - `scripts/wrangler.ts`: runs Wrangler for the other scripts, and builds the deployment config from `.env.deploy`.
 - `.github/workflows/check.yml`: runs `pnpm check` on pull requests and on pushes to `main`.

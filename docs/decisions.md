@@ -164,6 +164,8 @@ another app.
   seconds.
 - **A login is linked to a member by email**, which an admin sets. A signed-in person whose email belongs to no member is
   refused, and clearing the email locks them out at once. The API never returns emails.
+- **One command removes a member's access**, their sign-in and all their tokens together, so none is forgotten. Their messages
+  and handoffs stay, because the team still needs them.
 - **Other sites cannot show the pages in a frame**, which could trick someone into clicking Publish.
 - **A page runs only scripts from Shed itself**, so text that slipped through as HTML could still not act as the reader. Next.js
   puts scripts inside each page, so every page is rendered when it is asked for, with a new code that marks them. Scripts

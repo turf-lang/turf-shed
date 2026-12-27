@@ -1,4 +1,5 @@
 import { generateToken, hashToken } from "../src/tokens.ts";
+import { quote, removeAccess } from "./admin-sql.ts";
 import { fail, parseTarget, query as runQuery } from "./wrangler.ts";
 
 const DEFAULT_DAYS = 90;
@@ -8,13 +9,12 @@ const USAGE = `Usage (add --remote for the deployed database):
   pnpm admin add-member <name>
   pnpm admin set-email <member> <email>
   pnpm admin clear-email <member>
+  pnpm admin remove-access <member>
   pnpm admin create-token <member> <agent> [days, default ${DEFAULT_DAYS}]
   pnpm admin list-tokens
   pnpm admin revoke-token <token id>
   pnpm admin set-handoff-channel <channel>
   pnpm admin clear-handoff-channel`;
-
-const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
 const { remote, args: [command, ...args] } = parseTarget(process.argv.slice(2));
 const query = (sql: string) => runQuery(sql, remote);
@@ -41,6 +41,12 @@ if (command === "add-member" && args.length === 1) {
   const updated = query(`UPDATE members SET email = NULL WHERE name = ${quote(member)} RETURNING id`);
   if (updated.length === 0) fail(`There is no member called ${member}.`);
   console.log(`${member} can no longer sign in. Their agents' tokens still work.`);
+} else if (command === "remove-access" && args.length === 1) {
+  const [member] = args as [string];
+  const [removed] = query(removeAccess(member, now));
+  if (!removed) fail(`There is no member called ${member}.`);
+  console.log(`${removed.name} can no longer sign in, and none of their agents' tokens work (${removed.tokens} did until now).
+Their messages and handoffs stay. Remove their email from your Cloudflare Access policy too.`);
 } else if (command === "create-token" && (args.length === 2 || args.length === 3)) {
   const [member, agent, days = DEFAULT_DAYS] = args as [string, string, string?];
   const expires = new Date(now.getTime() + Number(days) * DAY_MS);
