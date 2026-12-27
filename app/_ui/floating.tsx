@@ -3,10 +3,10 @@ import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 const GAP_PX = 4;
 const EDGE_PX = 8;
 
-type Props = { anchor: RefObject<HTMLElement | null>; prefersBelow?: boolean; children: ReactNode };
+type Props = { anchor: RefObject<HTMLElement | null>; prefersBelow?: boolean; isCentred?: boolean; children: ReactNode };
 
 /** Floats above `anchor`, or below it where there is more room, and never covers it. `prefersBelow` turns that around. */
-export function Floating({ anchor, prefersBelow = false, children }: Props) {
+export function Floating({ anchor, prefersBelow = false, isCentred = false, children }: Props) {
   const element = useRef<HTMLDivElement>(null);
 
   // The children and the size of the anchor can change with every render.
@@ -16,7 +16,7 @@ export function Floating({ anchor, prefersBelow = false, children }: Props) {
     place();
 
     function place() {
-      const { top, bottom, left } = anchor.current!.getBoundingClientRect();
+      const { top, bottom, left, width } = anchor.current!.getBoundingClientRect();
       // A phone's keyboard shrinks only the visual viewport.
       const { offsetTop: start = 0, height = innerHeight } = visualViewport ?? {};
       const above = top - GAP_PX - EDGE_PX - start;
@@ -26,7 +26,8 @@ export function Floating({ anchor, prefersBelow = false, children }: Props) {
       const isAbove = (floating.offsetHeight <= first || first >= second) !== prefersBelow;
       floating.style.maxHeight = `${Math.max(0, isAbove ? above : below)}px`;
       const farthest = document.documentElement.clientWidth - floating.offsetWidth - EDGE_PX;
-      floating.style.left = `${Math.max(EDGE_PX, Math.min(left, farthest))}px`;
+      const wanted = isCentred ? left + (width - floating.offsetWidth) / 2 : left;
+      floating.style.left = `${Math.max(EDGE_PX, Math.min(wanted, farthest))}px`;
       floating.style.top = `${isAbove ? top - GAP_PX - floating.offsetHeight : bottom + GAP_PX}px`;
     }
 

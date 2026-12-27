@@ -2,8 +2,7 @@ import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from 
 import { type Message, type Reaction, REACTIONS, type ReactionKind } from "../../src/message.ts";
 import { nameThem, REACTION_LOOKS, reactionOf, withReaction } from "../_lib/reactions.ts";
 import { Floating } from "../_ui/floating.tsx";
-
-const NAMES_AFTER_MS = 300;
+import { canHover, useHint } from "../_ui/hint.tsx";
 
 export type Reacting = {
   /** What to show, with a choice that is still being saved. */
@@ -49,9 +48,6 @@ export function useReacting(
   return { reactions, mine, hasFailed, choose: (kind) => void choose(kind) };
 }
 
-/** The same question as in the styles: without a pointer that can hover, nobody could see the names. */
-const canHover = () => matchMedia("(hover: hover) and (pointer: fine)").matches;
-
 type ReactionsProps = { reacting: Reacting; viewer: string; openPanel: () => void };
 
 /** What a message has so far, below its text. */
@@ -85,44 +81,28 @@ export function Reactions({ reacting, viewer, openPanel }: ReactionsProps) {
 type CountProps = { kind: ReactionKind; count: number; names: string; isMine: boolean; choose: () => void };
 
 function Count({ kind, count, names, isMine, choose }: CountProps) {
-  const [showsNames, setShowsNames] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { label, emoji } = REACTION_LOOKS[kind];
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  function hide() {
-    clearTimeout(timer.current);
-    setShowsNames(false);
-  }
-
+  const { target, hint } = useHint(
+    <>
+      <strong>{label}</strong>
+      {names}
+    </>,
+    { className: "reaction-names", isBelow: true },
+  );
   return (
     <>
       <button
-        ref={button}
         className="reaction"
         data-menu-area
         aria-pressed={isMine}
         aria-label={`${label}: ${names}`}
         onClick={choose}
-        onPointerEnter={(event) => {
-          if (event.pointerType === "mouse") timer.current = setTimeout(() => setShowsNames(true), NAMES_AFTER_MS);
-        }}
-        onPointerLeave={hide}
-        onFocus={(event) => event.currentTarget.matches(":focus-visible") && canHover() && setShowsNames(true)}
-        onBlur={hide}
+        {...target}
       >
         <span>{emoji}</span>
         {count}
       </button>
-      {showsNames && (
-        <Floating anchor={button} prefersBelow>
-          <div className="reaction-names" aria-hidden="true">
-            <strong>{label}</strong>
-            {names}
-          </div>
-        </Floating>
-      )}
+      {hint}
     </>
   );
 }
@@ -149,23 +129,42 @@ export function ReactionChoices({ mine, choose, hasFocus = false }: ChoicesProps
   return (
     <div ref={row} className="reaction-choices" role="toolbar" aria-label="React" onKeyDown={onKeyDown}>
       {REACTIONS.map((kind) => (
-        <button
+        <Choice
           key={kind}
-          className="reaction-choice"
-          aria-label={REACTION_LOOKS[kind].label}
-          title={REACTION_LOOKS[kind].label}
-          aria-pressed={kind === mine}
-          tabIndex={kind === (mine ?? REACTIONS[0]) ? 0 : -1}
-          onClick={(event) => {
-            // With the focus left inside, the actions would stay after the mouse has gone.
-            if (event.detail > 0) event.currentTarget.blur();
-            choose(kind);
-          }}
-        >
-          <span>{REACTION_LOOKS[kind].emoji}</span>
-        </button>
+          kind={kind}
+          isMine={kind === mine}
+          isTabStop={kind === (mine ?? REACTIONS[0])}
+          choose={() => choose(kind)}
+        />
       ))}
     </div>
+  );
+}
+
+type ChoiceProps = { kind: ReactionKind; isMine: boolean; isTabStop: boolean; choose: () => void };
+
+function Choice({ kind, isMine, isTabStop, choose }: ChoiceProps) {
+  const { label, emoji } = REACTION_LOOKS[kind];
+  const { target, hint, hide } = useHint(label);
+  return (
+    <>
+      <button
+        className="reaction-choice"
+        aria-label={label}
+        aria-pressed={isMine}
+        tabIndex={isTabStop ? 0 : -1}
+        onClick={(event) => {
+          hide();
+          // With the focus left inside, the actions would stay after the mouse has gone.
+          if (event.detail > 0) event.currentTarget.blur();
+          choose();
+        }}
+        {...target}
+      >
+        <span>{emoji}</span>
+      </button>
+      {hint}
+    </>
   );
 }
 

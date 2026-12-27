@@ -1905,6 +1905,35 @@ button.sidebar-link {
   cursor: pointer;
 }
 
+.post-action.as-icon {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+
+.post-action.as-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.hint {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--sheet);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.floating:has(> .hint) {
+  border-radius: var(--radius-small);
+}
+
+.floating:has(> .hint, > .reaction-names) {
+  pointer-events: none;
+}
+
 .post-action.danger {
   color: var(--danger);
 }
@@ -3096,6 +3125,23 @@ code .removed {
     padding-block: 6px;
   }
 
+  .post-action.as-icon {
+    width: 32px;
+  }
+
+  .post-action.as-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .post-action.as-icon:hover {
+    color: var(--ink);
+  }
+
+  .post-action.deletes:hover {
+    color: var(--danger);
+  }
+
   .post-action:hover,
   .icon-button:not(:disabled):hover {
     background: var(--soft);
@@ -3179,13 +3225,6 @@ code .removed {
   /* A page with its own way back needs only that one. */
   .page:has(.back) .pane-back.icon-button {
     display: none;
-  }
-}
-
-/* All five actions of your own message fit on one line. */
-@media (max-width: 380px) {
-  .post-actions {
-    gap: 0;
   }
 }
 
