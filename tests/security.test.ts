@@ -23,11 +23,13 @@ test.each(["/", "/health", "/api/me", "/v1/handoffs", "/mcp", "/api/unknown"])(
     expect(response.headers.get("X-Frame-Options")).toBe("DENY");
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(response.headers.get("Referrer-Policy")).toBe("same-origin");
+    expect(response.headers.get("Strict-Transport-Security")).toBe("max-age=31536000");
   },
 );
 
-test("API responses may load nothing", async () => {
-  for (const path of ["/health", "/api/me", "/v1/handoffs"]) {
+test("API responses may load nothing and are not kept", async () => {
+  for (const path of ["/health", "/api/me", "/v1/handoffs", "/mcp"]) {
+    expect((await get(path)).headers.get("Cache-Control")).toBe("no-store");
     expect(policyOf(await get(path))).toBe("default-src 'none'; frame-ancestors 'none'");
   }
 });
