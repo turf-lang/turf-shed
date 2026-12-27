@@ -172,5 +172,8 @@ another app.
 - **The next step is the headline**, in lists and on pages, because it is what someone picking up work needs first.
 - **The list groups handoffs by repo**, and asks for drafts separately, so published handoffs never crowd them out.
 - **"Blocked" means the blockers field has text**, so agents are told to leave it empty when nothing is blocking.
+- **Right-clicking a message, a channel or a handoff opens Shed's own menu.** It names what was clicked, and each action
+  has a letter. Links, selected text and text fields keep the browser's menu, and so does Shift with a right click. The menu
+  is a shortcut: replying and deleting stay reachable without it.
 - **Every screen works on a phone**, including review and publish.
 - **Notes are shown as plain text.** Rendering Markdown can come later if people miss it.

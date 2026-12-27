@@ -1,0 +1,291 @@
+import {
+  createContext,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+
+const EDGE_PX = 8;
+const DONE_MS = 700;
+
+export type MenuItem = {
+  label: string;
+  /** The letter that chooses the item while the menu is open. */
+  shortcut: string;
+  icon: keyof typeof ICONS;
+  run: () => void | Promise<void>;
+  /** Shown for a moment before the menu closes, when nothing else on the page shows that it worked. */
+  done?: string;
+  /** Asked in the menu before a destructive item runs. */
+  question?: string;
+};
+
+export type MenuContent = { label: string; header: ReactNode; items: MenuItem[] };
+
+type OpenMenu = MenuContent & { x: number; y: number; isFromPointer: boolean; target: HTMLElement };
+
+const MenuContext = createContext<(event: MouseEvent<HTMLElement>, content: MenuContent) => void>(() => {});
+
+/** Returns a function for `onContextMenu`, which leaves the browser's menu alone where people need it. */
+export function useContextMenu() {
+  return useContext(MenuContext);
+}
+
+export function ContextMenuProvider({ children }: { children: ReactNode }) {
+  const [menu, setMenu] = useState<OpenMenu | null>(null);
+  const openCount = useRef(0);
+  const hadSelection = useRef(false);
+
+  // On a Mac, the right click itself selects a word, so only a selection made before it counts.
+  useEffect(() => {
+    const remember = () => {
+      hadSelection.current = getSelection()?.isCollapsed === false;
+    };
+    document.addEventListener("pointerdown", remember, true);
+    return () => document.removeEventListener("pointerdown", remember, true);
+  }, []);
+
+  const open = useCallback((event: MouseEvent<HTMLElement>, content: MenuContent) => {
+    const target = event.currentTarget;
+    if (event.shiftKey || content.items.length === 0 || needsBrowserMenu(event.target as Element, target)) return;
+    if (hadSelection.current && selectionTouches(target)) return;
+    event.preventDefault();
+    if (selectionTouches(target)) getSelection()!.removeAllRanges();
+    openCount.current += 1;
+    setMenu({ ...content, x: event.clientX, y: event.clientY, isFromPointer: event.button === 2, target });
+  }, []);
+
+  return (
+    <MenuContext value={open}>
+      {children}
+      {menu && <Menu key={openCount.current} {...menu} close={() => setMenu(null)} />}
+    </MenuContext>
+  );
+}
+
+function needsBrowserMenu(clicked: Element, target: HTMLElement): boolean {
+  // On touch screens the same event starts a text selection.
+  if (matchMedia("(pointer: coarse)").matches) return true;
+  const link = clicked.closest("a, button, input, textarea");
+  return link !== null && link !== target && !link.hasAttribute("data-menu-area");
+}
+
+function selectionTouches(target: HTMLElement): boolean {
+  const selection = getSelection();
+  return selection !== null && !selection.isCollapsed && selection.containsNode(target, true);
+}
+
+type Phase = "choosing" | "asking" | "busy" | "done" | "failed";
+
+function Menu({ label, header, items, x, y, isFromPointer, target, close }: OpenMenu & { close: () => void }) {
+  const element = useRef<HTMLDivElement>(null);
+  const [phase, setPhase] = useState<Phase>("choosing");
+  const [chosen, setChosen] = useState<MenuItem | null>(null);
+  const isAsking = chosen?.question !== undefined;
+
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
+  useLayoutEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const menu = element.current!;
+    menu.showPopover();
+    menu.focus({ preventScroll: true });
+    target.dataset.menuOpen = "";
+    return () => {
+      delete target.dataset.menuOpen;
+      if (menu.contains(document.activeElement) || document.activeElement === document.body) {
+        before?.focus({ preventScroll: true });
+      }
+    };
+  }, [target]);
+
+  useLayoutEffect(() => {
+    const menu = element.current!;
+    const { offsetWidth: width, offsetHeight: height } = menu;
+    const opensLeft = x + width + EDGE_PX > innerWidth;
+    const opensUp = y + height + EDGE_PX > innerHeight;
+    menu.style.left = `${Math.max(EDGE_PX, opensLeft ? x - width : x)}px`;
+    menu.style.top = `${Math.max(EDGE_PX, opensUp ? y - height : y)}px`;
+    menu.style.transformOrigin = `${opensUp ? "bottom" : "top"} ${opensLeft ? "right" : "left"}`;
+  }, [x, y, isAsking]);
+
+  useEffect(() => {
+    const dismiss = () => closeRef.current();
+    function dismissOutside(event: Event) {
+      if (!element.current?.contains(event.target as Node)) dismiss();
+    }
+    document.addEventListener("pointerdown", dismissOutside, true);
+    document.addEventListener("wheel", dismissOutside, { capture: true, passive: true });
+    window.addEventListener("resize", dismiss);
+    window.addEventListener("blur", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside, true);
+      document.removeEventListener("wheel", dismissOutside, true);
+      window.removeEventListener("resize", dismiss);
+      window.removeEventListener("blur", dismiss);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (phase !== "done") return;
+    const timer = setTimeout(() => closeRef.current(), DONE_MS);
+    return () => clearTimeout(timer);
+  }, [phase]);
+
+  function choose(item: MenuItem) {
+    if (phase === "busy" || phase === "done") return;
+    setChosen(item);
+    if (item.question && phase === "choosing") setPhase("asking");
+    else void run(item);
+  }
+
+  async function run(item: MenuItem) {
+    try {
+      const running = item.run();
+      if (running) {
+        setPhase("busy");
+        await running;
+      }
+      if (item.done) setPhase("done");
+      else close();
+    } catch {
+      setPhase("failed");
+    }
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key === "Escape" || event.key === "Tab") {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const buttons = [...element.current!.querySelectorAll<HTMLElement>("[role=menuitem]")];
+    const at = buttons.indexOf(document.activeElement as HTMLElement);
+    const next = {
+      ArrowDown: (at + 1) % buttons.length,
+      ArrowUp: at <= 0 ? buttons.length - 1 : at - 1,
+      Home: 0,
+      End: buttons.length - 1,
+    }[event.key];
+    const shortcut = buttons.find((button) => button.dataset.shortcut === event.key.toLowerCase());
+    if (next === undefined && !shortcut) return;
+    event.preventDefault();
+    if (!shortcut) buttons[next!]?.focus();
+    // Holding the delete key down must not also confirm it.
+    else if (!event.repeat) shortcut.click();
+  }
+
+  return (
+    <>
+      <span className="visually-hidden" role="status">
+        {phase === "asking" && chosen?.question}
+        {phase === "done" && chosen?.done}
+        {phase === "failed" && "That didn’t work."}
+      </span>
+      <div
+        ref={element}
+        className="menu"
+        popover="manual"
+        role="menu"
+        aria-label={label}
+        tabIndex={-1}
+        data-animated={isFromPointer || undefined}
+        onKeyDown={onKeyDown}
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        <div className="menu-header" role="presentation">
+          {header}
+        </div>
+        {isAsking ? (
+          <>
+            <p className="menu-question" role="presentation">
+              {phase === "failed" ? "That didn’t work." : chosen.question}
+            </p>
+            <Item
+              item={{ ...chosen, label: phase === "failed" ? "Try again" : chosen.label }}
+              isDanger
+              isBusy={phase === "busy"}
+              choose={() => choose(chosen)}
+            />
+            <Item item={{ label: "Keep", shortcut: "k", icon: "back", run: close }} hasFocus choose={close} />
+          </>
+        ) : (
+          items.map((item) => {
+            const outcome = item.label === chosen?.label ? phase : null;
+            const shown =
+              outcome === "done" && item.done
+                ? { ...item, label: item.done, icon: "check" as const }
+                : outcome === "failed"
+                  ? { ...item, label: "That didn’t work. Try again" }
+                  : item;
+            return (
+              <Item key={item.shortcut} item={shown} isDanger={item.question !== undefined} choose={() => choose(item)} />
+            );
+          })
+        )}
+      </div>
+    </>
+  );
+}
+
+type ItemProps = {
+  item: MenuItem;
+  choose: () => void;
+  isDanger?: boolean;
+  isBusy?: boolean;
+  hasFocus?: boolean;
+};
+
+function Item({ item, choose, isDanger = false, isBusy = false, hasFocus = false }: ItemProps) {
+  return (
+    <button
+      className="menu-item"
+      role="menuitem"
+      tabIndex={-1}
+      autoFocus={hasFocus}
+      data-danger={isDanger || undefined}
+      data-shortcut={item.shortcut}
+      aria-keyshortcuts={item.shortcut}
+      aria-disabled={isBusy || undefined}
+      onClick={choose}
+      onPointerMove={(event) => event.currentTarget.focus({ preventScroll: true })}
+    >
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path d={ICONS[item.icon]} />
+      </svg>
+      {item.label}
+      <kbd aria-hidden="true">{item.shortcut.toUpperCase()}</kbd>
+    </button>
+  );
+}
+
+const ICONS = {
+  reply: "M8 5 3.5 9.5 8 14M3.5 9.5H12a4.5 4.5 0 0 1 4.5 4.5v1.5",
+  thread: "M3.5 4.5h13v9H9l-3.5 3v-3h-2zM7 8h6M7 10.5h3.5",
+  handoff: "M5 3h7l3 3v11H5zM8 9h4M8 12.5h4",
+  copy: "M7.5 7.5h9v9h-9zM12.5 7.5v-4h-9v9h4",
+  link: "M8.5 11.5a3 3 0 0 0 4.2 0l2.9-2.9a3 3 0 0 0-4.2-4.2l-1 1M11.5 8.5a3 3 0 0 0-4.2 0l-2.9 2.9a3 3 0 0 0 4.2 4.2l1-1",
+  open: "M11.5 3.5h5v5M16.5 3.5 9 11M8 4.5H3.5v12h12V12",
+  branch: "M6 3.5v8.5M6 12a2.25 2.25 0 1 0 0 4.5A2.25 2.25 0 0 0 6 12M14 3.5A2.25 2.25 0 1 0 14 8a2.25 2.25 0 0 0 0-4.5M14 8c0 3-2.5 4-6 5",
+  commit: "M10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6M2.5 10H7M13 10h4.5",
+  check: "m4 10.5 4 4 8-9",
+  trash: "M3.5 5.5h13M8 5.5v-2h4v2M5 5.5l.7 11h8.6l.7-11M8.5 9v4.5M11.5 9v4.5",
+  back: "M5 5l10 10M15 5 5 15",
+};
+
+export function openInNewTab(path: string) {
+  window.open(path, "_blank", "noopener");
+}
+
+export function copyLink(path: string): Promise<void> {
+  return navigator.clipboard.writeText(new URL(path, location.origin).href);
+}

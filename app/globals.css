@@ -1081,6 +1081,128 @@ h2.next {
   cursor: default;
 }
 
+.menu {
+  position: fixed;
+  inset: auto;
+  width: 240px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: 0 8px 24px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.5));
+  font-size: 0.9375rem;
+}
+
+.menu:focus {
+  outline: none;
+}
+
+.menu[data-animated] {
+  animation: menu-in 120ms var(--ease-out);
+}
+
+.menu-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -4px -4px 4px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 7px 7px 0 0;
+  background: var(--page);
+  line-height: 1.35;
+}
+
+.menu-header .avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 0.875rem;
+}
+
+.menu-header .quiet {
+  font-size: 0.8125rem;
+}
+
+.menu-question {
+  padding: 6px 8px;
+  font-weight: 500;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--ink);
+  font: 500 0.9375rem / 1.2 var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-item:focus {
+  outline: none;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.menu-item[data-danger] {
+  color: var(--danger);
+}
+
+.menu-item[data-danger]:focus {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.menu-item[aria-disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.menu-item svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.menu-item kbd {
+  margin-left: auto;
+  font: 0.8125rem / 1 var(--mono);
+  opacity: 0.75;
+}
+
+.post[data-menu-open] {
+  background: var(--hover);
+}
+
+.sidebar-link[data-menu-open]:not([aria-current]) {
+  background: var(--side-hover);
+  color: var(--ink);
+}
+
+.row[data-menu-open] {
+  background: var(--soft);
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
 @keyframes appear {
   from {
     opacity: 0;
@@ -1163,6 +1285,15 @@ h2.next {
 
   .post:hover {
     background: var(--hover);
+  }
+
+  .shell:has([data-menu-open]) .post:not([data-menu-open]) {
+    background: transparent;
+  }
+
+  .shell:has([data-menu-open]) .post .post-actions {
+    opacity: 0;
+    pointer-events: none;
   }
 
   .sidebar-link:hover {
@@ -1298,6 +1429,10 @@ h2.next {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .menu[data-animated] {
+    animation: none;
+  }
+
   .button {
     transition: none;
   }

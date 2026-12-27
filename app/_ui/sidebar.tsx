@@ -5,6 +5,7 @@ import type { Handoff } from "../../src/handoff.ts";
 import type { Channel } from "../../src/message.ts";
 import { ApiError, createChannel, getJson } from "../_lib/api.ts";
 import { Avatar } from "./avatar.tsx";
+import { copyLink, type MenuItem, openInNewTab, useContextMenu } from "./context-menu.tsx";
 import { HomeLink } from "./home-link.tsx";
 
 type Props = {
@@ -13,11 +14,25 @@ type Props = {
   open: string | null;
   viewer: string | null;
   isInHandoffs: boolean;
+  markRead: (channel: Channel) => Promise<void>;
 };
 
-export function Sidebar({ channels, open, viewer, isInHandoffs }: Props) {
+export function Sidebar({ channels, open, viewer, isInHandoffs, markRead }: Props) {
   const [isAdding, setIsAdding] = useState(false);
   const draftCount = useDraftCount();
+  const openMenu = useContextMenu();
+
+  function menuFor(channel: Channel): MenuItem[] {
+    const path = `/channels/${channel.name}`;
+    return [
+      ...(channel.unread
+        ? [{ label: "Mark as read", shortcut: "m", icon: "check", run: () => markRead(channel) } as const]
+        : []),
+      { label: "Open in new tab", shortcut: "o", icon: "open", run: () => openInNewTab(path) },
+      { label: "Copy link", shortcut: "l", icon: "link", run: () => copyLink(path), done: "Link copied" },
+    ];
+  }
+
   return (
     <nav className="sidebar" aria-label="Main">
       <div className="sidebar-header">
@@ -48,26 +63,36 @@ export function Sidebar({ channels, open, viewer, isInHandoffs }: Props) {
             </div>
             {isAdding && <NewChannel onDone={() => setIsAdding(false)} />}
             <ul>
-              {channels.map(({ name, unread }) => (
-                <li key={name}>
-                  <Link
-                    className="sidebar-link"
-                    href={`/channels/${name}`}
-                    aria-current={name === open ? "page" : undefined}
-                    data-unread={unread || undefined}
-                  >
-                    <span className="hash" aria-hidden="true">
-                      #
-                    </span>
-                    <span className="clipped">{name}</span>
-                    {unread && (
-                      <span className="unread">
-                        <span className="visually-hidden">Unread</span>
+              {channels.map((channel) => {
+                const { name, unread } = channel;
+                return (
+                  <li key={name}>
+                    <Link
+                      className="sidebar-link"
+                      href={`/channels/${name}`}
+                      aria-current={name === open ? "page" : undefined}
+                      data-unread={unread || undefined}
+                      onContextMenu={(event) =>
+                        openMenu(event, {
+                          label: `Channel ${name}`,
+                          header: <strong className="clipped"># {name}</strong>,
+                          items: menuFor(channel),
+                        })
+                      }
+                    >
+                      <span className="hash" aria-hidden="true">
+                        #
                       </span>
-                    )}
-                  </Link>
-                </li>
-              ))}
+                      <span className="clipped">{name}</span>
+                      {unread && (
+                        <span className="unread">
+                          <span className="visually-hidden">Unread</span>
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}

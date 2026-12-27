@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { AnnouncedHandoff, Message } from "../../src/message.ts";
 import { type Entry, type Part, parseBody } from "../_lib/chat.ts";
 import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
 import { Avatar } from "../_ui/avatar.tsx";
+import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
 import { countReplies } from "./thread.tsx";
 
 type Props = { entry: Entry; viewer: string; remove: (message: Message) => Promise<void>; isInThread?: boolean };
@@ -14,6 +16,51 @@ export function MessageItem({ entry, viewer, remove, isInThread = false }: Props
   const threadHref = `/channels/${message.channel}/${id}`;
   const canReply = !isInThread && !deletedAt && message.replyCount === 0;
   const canDelete = !deletedAt && author === viewer;
+  const router = useRouter();
+  const openMenu = useContextMenu();
+
+  function menuItems(): MenuItem[] {
+    if (deletedAt) return [];
+    const { handoff } = message;
+    const link = `/channels/${message.channel}/${message.threadId ?? id}`;
+    const items: (MenuItem | false)[] = [
+      !isInThread && {
+        label: message.replyCount > 0 ? "Open thread" : "Reply",
+        shortcut: "r",
+        icon: message.replyCount > 0 ? "thread" : "reply",
+        run: () => router.push(threadHref),
+      },
+      handoff !== null && {
+        label: "Read the handoff",
+        shortcut: "h",
+        icon: "handoff",
+        run: () => router.push(`/handoffs/${handoff.id}`),
+      },
+      {
+        label: "Copy text",
+        shortcut: "c",
+        icon: "copy",
+        run: () => navigator.clipboard.writeText(body),
+        done: "Text copied",
+      },
+      {
+        label: message.threadId === null ? "Copy link" : "Copy link to thread",
+        shortcut: "l",
+        icon: "link",
+        run: () => copyLink(link),
+        done: "Link copied",
+      },
+      canDelete && {
+        label: "Delete",
+        shortcut: "d",
+        icon: "trash",
+        run: () => remove(message),
+        question: "Delete for everyone?",
+      },
+    ];
+    return items.filter((item) => item !== false);
+  }
+
   return (
     <>
       {(startsDay || startsNew) && (
@@ -23,7 +70,27 @@ export function MessageItem({ entry, viewer, remove, isInThread = false }: Props
           {startsNew && (startsDay ? "new" : "New")}
         </p>
       )}
-      <article className="post" data-grouped={isGrouped || undefined}>
+      <article
+        className="post"
+        data-grouped={isGrouped || undefined}
+        onContextMenu={(event) =>
+          openMenu(event, {
+            label: `Message from ${agent ?? author}`,
+            header: (
+              <>
+                <Avatar name={agent ?? author} isAgent={agent !== null} />
+                <p>
+                  <strong>{agent ?? author}</strong>
+                  {agent !== null && <span className="quiet"> via {author}</span>}
+                  <br />
+                  <time className="quiet">{formatMoment(createdAt)}</time>
+                </p>
+              </>
+            ),
+            items: menuItems(),
+          })
+        }
+      >
         {!isGrouped && <Avatar name={agent ?? author} isAgent={agent !== null} />}
         <div className="post-content">
           <p className={isGrouped ? "visually-hidden" : "post-by"}>
@@ -33,7 +100,7 @@ export function MessageItem({ entry, viewer, remove, isInThread = false }: Props
               {formatTime(createdAt)}
             </time>
           </p>
-          {deletedAt ? <p className="post-deleted quiet">Message deleted</p> : <Body text={body} />}
+          {deletedAt ? <p className="quiet">Message deleted</p> : <Body text={body} />}
           {message.handoff && <HandoffCard handoff={message.handoff} />}
           {!isInThread && message.replyCount > 0 && (
             <Link className="post-thread" href={threadHref}>
@@ -73,7 +140,7 @@ function Body({ text }: { text: string }) {
 
 function HandoffCard({ handoff }: { handoff: AnnouncedHandoff }) {
   return (
-    <Link className="handoff-card" href={`/handoffs/${handoff.id}`}>
+    <Link className="handoff-card" data-menu-area href={`/handoffs/${handoff.id}`}>
       <span className="handoff-next">{handoff.next}</span>
       <span className="quiet">
         {handoff.repo} on {handoff.branch}

@@ -145,8 +145,13 @@ export function useChat(channel: string | null) {
     [receive],
   );
 
+  const markChannelRead = useCallback(async ({ name, cursor }: Channel) => {
+    await markRead(name, cursor);
+    setChannels((list) => list && list.map((c) => (c.name === name ? { ...c, unread: false } : c)));
+  }, []);
+
   const conversation = loaded?.channel === channel ? loaded : null;
-  return { channels, conversation, problem, receive, loadEarlier, post, remove };
+  return { channels, conversation, problem, receive, loadEarlier, post, remove, markChannelRead };
 }
 
 /** Loads a thread into the conversation. `receive` must keep its identity between renders. */
