@@ -14,7 +14,8 @@ of direction.
 - `pnpm admin`: add members, set the email they sign in with, create, list or revoke tokens, and
   choose the channel where handoffs are posted.
 - `pnpm backup`: export the database to `backups/`.
-- `pnpm ship`: builds the app and does a dry run of a deployment. With `--remote` it applies migrations and deploys.
+- `pnpm ship`: builds the app and does a dry run of a deployment. With `--remote` it runs the checks,
+  builds, takes a backup, applies migrations and deploys, and stops at the first step that fails.
 
 - `pnpm check`: comment check, typecheck and tests. Run it before every commit.
 - `pnpm test`, `pnpm typecheck`, `pnpm check:comments`: the same steps one at a time.

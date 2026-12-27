@@ -28,18 +28,23 @@ export function parseTarget(argv: string[]): { remote: boolean; args: string[] }
 }
 
 export function runWrangler(args: string[]): void {
-  run("wrangler", args);
+  run("wrangler", ["exec", "wrangler", ...args]);
 }
 
 export function buildWorker(): void {
-  run("opennextjs-cloudflare", ["build"]);
+  run("opennextjs-cloudflare", ["exec", "opennextjs-cloudflare", "build"]);
 }
 
-function run(command: string, args: string[]): void {
+/** Runs one of the scripts in package.json. */
+export function runScript(name: string, args: string[] = []): void {
+  run(`pnpm ${name}`, ["run", name, ...args]);
+}
+
+function run(name: string, pnpmArgs: string[]): void {
   try {
-    execFileSync("pnpm", ["exec", command, ...args], { stdio: "inherit", env: wranglerEnv() });
+    execFileSync("pnpm", pnpmArgs, { stdio: "inherit", env: wranglerEnv() });
   } catch {
-    fail(`${command} failed; see its output above.`);
+    fail(`${name} failed; see its output above.`);
   }
 }
 

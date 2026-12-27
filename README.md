@@ -133,7 +133,8 @@ payment details before it turns on sign-in.
      is its only identity provider.
 
    Put your team domain and the second application's AUD tag in `.env.deploy`.
-4. Check the setup with `pnpm ship`, which deploys nothing. Then deploy with `pnpm ship --remote`.
+4. Check the setup with `pnpm ship`, which deploys nothing. Then deploy with `pnpm ship --remote`. It runs the
+   checks and saves a backup in `backups/` before it changes anything, and stops if either fails.
 5. Add your team. Each member needs the email they sign in with, and their own token:
 
    ```sh
@@ -148,8 +149,8 @@ Members connect their agents as described above, with `https://<your domain>/mcp
 because anyone who has it can read the team's handoffs and channels, and write as that member. To cut off a token, find its id with
 `pnpm admin list-tokens --remote`, then run `pnpm admin revoke-token <id> --remote`.
 
-Cloudflare can restore the database to any minute of the last 7 days on the free plan. For an older copy, run
-`pnpm backup --remote` from time to time.
+Cloudflare can restore the database to any minute of the last 7 days on the free plan. Every deployment
+also saves a copy in `backups/`, and `pnpm backup --remote` saves one at any time.
 
 ## Contributing
 
