@@ -35,6 +35,8 @@ export async function postMessage(channel: string, body: string, thread?: number
   const response = await request(`/channels/${encodeURIComponent(channel)}/messages`, {
     method: "POST",
     body: JSON.stringify({ body, thread }),
+    // The text has left the box already, so closing the page must not stop it.
+    keepalive: true,
   });
   return (await response.json()).message;
 }

@@ -1,5 +1,5 @@
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 import type { ThreadDecision } from "../../src/decision.ts";
 import type { ThreadKnownIssue } from "../../src/known-issue.ts";
 import { type Message, type MessageHandoff, REACTIONS } from "../../src/message.ts";
@@ -12,7 +12,8 @@ import { Avatar } from "../_ui/avatar.tsx";
 import { Author, Profile } from "../_ui/people.tsx";
 import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
 import { ThreadDecisionState } from "../_ui/decision-state.tsx";
-import { Icon } from "../_ui/icon.tsx";
+import { useHint } from "../_ui/hint.tsx";
+import { Icon, type IconName } from "../_ui/icon.tsx";
 import { useLeakBox } from "../_ui/leak-box.tsx";
 import { ThreadKnownIssueState } from "../_ui/known-issue-state.tsx";
 import Link from "../_ui/link.tsx";
@@ -211,19 +212,15 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
         {!deletedAt && !isEditing && (
           <div className="post-actions" ref={actions}>
             <ReactionChoices mine={reacting.mine} choose={reacting.choose} />
-            <button className="post-action open-reactions" aria-haspopup="dialog" onClick={() => setIsPanelOpen(true)}>
-              React
-            </button>
-            {canReply && (
-              <Link className="post-action" href={threadHref}>
-                Reply
-              </Link>
-            )}
-            {isEditable && (
-              <button className="post-action" onClick={() => editing.set(id)}>
-                Edit
-              </button>
-            )}
+            <Action
+              icon="react"
+              label="React"
+              className="open-reactions"
+              aria-haspopup="dialog"
+              onClick={() => setIsPanelOpen(true)}
+            />
+            {canReply && <ReplyLink href={threadHref} />}
+            {isEditable && <Action icon="edit" label="Edit" onClick={() => editing.set(id)} />}
             <PinButton isPinned={pinnedAt !== null} pin={(isPinned) => chat.pin(message, isPinned)} />
             {canDelete && <DeleteButton remove={() => chat.remove(message)} />}
             {isPanelOpen && (
@@ -273,6 +270,42 @@ function KnownIssueCard({ knownIssue }: { knownIssue: ThreadKnownIssue }) {
   );
 }
 
+type ActionProps = ComponentProps<"button"> & { icon: IconName; label: string };
+
+/** One thing to do with a message, as an icon that says its name when it is pointed at. */
+function Action({ icon, label, className = "", onClick, ...button }: ActionProps) {
+  const { target, hint, hide } = useHint(label);
+  return (
+    <>
+      <button
+        {...button}
+        className={`post-action as-icon ${className}`}
+        aria-label={label}
+        onClick={(event) => {
+          hide();
+          onClick?.(event);
+        }}
+        {...target}
+      >
+        <Icon name={icon} />
+      </button>
+      {hint}
+    </>
+  );
+}
+
+function ReplyLink({ href }: { href: string }) {
+  const { target, hint, hide } = useHint("Reply");
+  return (
+    <>
+      <Link className="post-action as-icon" href={href} aria-label="Reply" onClick={hide} {...target}>
+        <Icon name="reply" />
+      </Link>
+      {hint}
+    </>
+  );
+}
+
 function PinButton({ isPinned, pin }: { isPinned: boolean; pin: (isPinned: boolean) => Promise<void> }) {
   const [phase, setPhase] = useState<"idle" | "saving" | "failed">("idle");
   const [problem, setProblem] = useState("");
@@ -283,24 +316,32 @@ function PinButton({ isPinned, pin }: { isPinned: boolean; pin: (isPinned: boole
     if (phase === "failed") button.current!.scrollIntoView({ block: "nearest" });
   }, [phase]);
 
+  function save() {
+    setPhase("saving");
+    pin(!isPinned).then(
+      () => setPhase("idle"),
+      (error) => {
+        setProblem(explainPin(error) ?? "Didn’t work. Try again");
+        setPhase("failed");
+      },
+    );
+  }
+
+  // An icon could not say what went wrong.
+  if (phase === "failed") {
+    return (
+      <button ref={button} className="post-action" onClick={save}>
+        {problem}
+      </button>
+    );
+  }
   return (
-    <button
-      ref={button}
-      className="post-action"
+    <Action
+      icon={isPinned ? "pinned" : "pin"}
+      label={isPinned ? "Unpin" : "Pin"}
       disabled={phase === "saving"}
-      onClick={() => {
-        setPhase("saving");
-        pin(!isPinned).then(
-          () => setPhase("idle"),
-          (error) => {
-            setProblem(explainPin(error) ?? "Didn’t work. Try again");
-            setPhase("failed");
-          },
-        );
-      }}
-    >
-      {phase === "failed" ? problem : isPinned ? "Unpin" : "Pin"}
-    </button>
+      onClick={save}
+    />
   );
 }
 
@@ -312,11 +353,7 @@ function explainPin(error: unknown): string | null {
 function DeleteButton({ remove }: { remove: () => Promise<void> }) {
   const [phase, setPhase] = useState<"idle" | "asking" | "deleting" | "failed">("idle");
   if (phase === "idle") {
-    return (
-      <button className="post-action" onClick={() => setPhase("asking")}>
-        Delete
-      </button>
-    );
+    return <Action icon="trash" label="Delete" className="deletes" onClick={() => setPhase("asking")} />;
   }
   return (
     <span className="post-confirm" role="group" aria-label="Delete this message">

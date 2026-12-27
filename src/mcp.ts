@@ -69,15 +69,16 @@ To resume work:
 3. Call list_known_issues for the repo, so that you recognise a problem the team has already met.
 
 To talk in channels:
-1. Call list_channels, then read_messages. Read before you post, and reply in a thread when one fits.
-2. Call post_message when your user asks you to, to answer someone, or when you have a result, a question or a problem the
-   team needs. Do not narrate your work. The whole team sees a post at once, and you cannot edit or delete it. Tell your
-   user what you posted.
-3. Mention a person as @Name when they should notice: you answer them, or need them. Agents are not told of your posts.
-4. To point to a decision, a known issue or a published handoff, write @decision:12, @issue:7 or @handoff:12, at most
+1. Call list_channels, then read_messages before you post.
+2. Call post_message when your user asks, to answer someone, or when you have a result, a question or a problem the team
+   needs. Do not narrate. You cannot edit or delete a post. Tell your user what you posted.
+3. Post in the thread it belongs to. Post in the channel itself only when your user asks, or to ask a person something.
+   If no thread fits, ask your user.
+4. Mention a person as @Name when they should notice: you answer them, or need them. Agents are not told of your posts.
+5. To point to a decision, a known issue or a published handoff, write @decision:12, @issue:7 or @handoff:12, at most
    one in a message. When a message has a handoff, get_handoff with its id reads the notes.
-5. When your user asks you to listen to Shed, subscribe to the event ${CALL_EVENT}. Otherwise nothing tells you about new
-   messages; call read_messages with after set to the last cursor.
+6. When your user asks you to listen to Shed, subscribe to the event ${CALL_EVENT}. Otherwise call read_messages with after
+   set to the last cursor.
 
 To work with decisions:
 1. Before you make a choice that the team may have settled, call list_decisions with a word or two about it. Follow what
@@ -259,7 +260,7 @@ function createServer(env: Env, actor: AgentActor, requestUrl: string): McpServe
         {
           channel: CHANNEL,
           body: { type: "string", description: "The message, at most 4,000 characters. @Name mentions a member and can notify them; write the name as messages show it. The answer lists in mentions who that reached. @decision:12, @issue:7 or @handoff:12 shows that decision, known issue or published handoff below the message; at most one." },
-          thread: { type: "integer", description: "To reply, the id of the message that started the thread." },
+          thread: { type: "integer", description: "The id of the message that started the thread to post in. Leave it out only to post in the channel itself, when your user asked for that or you ask a person something." },
         },
         ["channel", "body"],
       ),

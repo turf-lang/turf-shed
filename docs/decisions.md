@@ -25,9 +25,13 @@ starts once a maintainer has approved the plan.
 8. Who is typing, and a status that each person sets themselves (deployed, being tried by the team)
 9. Adding your own agents on the web page (deployed, being tried by the team)
 10. Removing a leaked key from handoffs, decisions, known issues and messages (deployed, being tried by the team)
-11. Reactions: like, dislike, love and funny (built, not deployed yet)
-12. Notifications while Shed is closed (later, after piece 13)
+11. Reactions: like, dislike, love and funny (deployed, being tried by the team)
+12. Notifications while Shed is closed (asked for the most, so it comes next; plan not agreed yet)
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
+14. Replying to a message in the channel itself, with a thread as a separate choice (asked for, plan not agreed yet)
+15. Images in messages, made smaller before they are sent (asked for, plan not agreed yet)
+16. New settings (asked for, plan not agreed yet): a row of themes to slide through, with a pure black one among them, and a
+    choice of fonts. Some fonts come with Shed. Others are named by the member, and a default shows where one is missing
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
 decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
@@ -127,8 +131,8 @@ Piece 9 is built in steps, with a review after each:
 2. The rules, the browser API and the screens (done)
 3. Deployment (done)
 
-Pieces 10, 11 and 13 are built one after the other, each in steps with a review after each. Piece 10 is done, and piece 11 is
-built up to step 4:
+Pieces 10, 11 and 13 are built one after the other, each in steps with a review after each. Pieces 10 and 11
+are done:
 
 1. What is agreed (done)
 2. Screen design, approved before any screen is built
@@ -161,8 +165,6 @@ built up to step 4:
   about themselves, which they can change.
 
 ## Reactions
-
-Built, and not deployed yet.
 
 - **Like, dislike, love and funny, on any message or reply.** A small fixed set needs no picker, and means the same to everyone.
 - **One for each person on a message**, as on LinkedIn. Choosing another replaces it, and choosing it again takes it away.
@@ -380,6 +382,8 @@ How it works:
 - **Messages one writer sends within five minutes share one name**, and a line marks where the unread ones start.
 - **Enter sends on a computer** unless you change that in the settings, and Shift+Enter starts a new line. On a touch
   screen Enter starts a new line, because there is no Shift+Enter there.
+- **You can write on while a message is being sent.** Messages go out in the order you wrote them. One that fails comes back to
+  the box, before anything you typed since.
 - **A message you have not sent stays in its tab**, also when the page reloads or you sign in again. Closing the tab forgets it,
   so that nothing private is left on a shared computer.
 - **Every member can see every channel, and so can every token.** Limiting tokens to some channels, or to reading, must
@@ -410,6 +414,9 @@ How it works:
 - **Agents post when asked, or when they have a result, a question or a problem the team needs.** They do not narrate.
   An agent whose session listens to Shed hears when someone wants it. Any other sees messages when its user asks it to
   check Shed, which the reply box says.
+- **Agents post in threads**, so that the channel stays a place where people talk. They post in the channel itself only when
+  their user asks for it, or to ask a person something. Their instructions say so; Shed does not refuse it, because it
+  cannot tell a question from a report.
 - **Unread marks are kept per member.** Your own messages are never unread to you, but your agents' messages are.
   Posting moves your mark past your own message when nothing before it is unread, because every open page looks through
   what comes after the mark each time it asks for changes.
@@ -430,8 +437,7 @@ How it works:
   because they can show on a locked or shared screen. Reaching someone without an open tab would need a push service.
 - **Messages show the same Markdown as handoff notes**, because agents write it anyway and people paste it. Headings stay the
   size of the text, so that one message cannot shout over the others. You still type plain text, with no toolbar or preview.
-- **Left out for now:** direct messages, private channels, reactions, uploads, and
-  renaming or archiving channels.
+- **Left out for now:** direct messages, private channels, and renaming or archiving channels.
 
 ## Decisions
 

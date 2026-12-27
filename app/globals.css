@@ -1905,6 +1905,35 @@ button.sidebar-link {
   cursor: pointer;
 }
 
+.post-action.as-icon {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+
+.post-action.as-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.hint {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--sheet);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.floating:has(> .hint) {
+  border-radius: var(--radius-small);
+}
+
+.floating:has(> .hint, > .reaction-names) {
+  pointer-events: none;
+}
+
 .post-action.danger {
   color: var(--danger);
 }
@@ -2624,9 +2653,15 @@ code .removed {
   background: var(--page);
 }
 
+/* Half a row shows at the end when there are more, in place of a scrollbar. */
 .composer .mention-list {
-  max-height: min(416px, 55dvh);
+  max-height: min(427px, 55dvh);
   overflow-y: auto;
+}
+
+.composer .mention-list,
+.floating:has(.mention-list) {
+  scrollbar-width: none;
 }
 
 .mention-list .listening {
@@ -2750,7 +2785,21 @@ code .removed {
 
 
 .composer-send {
+  position: relative;
   color: var(--accent);
+}
+
+/* Only a slow connection lets this show. */
+.composer-send[data-sending]::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 2px solid transparent;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation:
+    spin 800ms linear infinite,
+    appear 200ms 500ms backwards;
 }
 
 .composer-send:disabled {
@@ -3090,6 +3139,23 @@ code .removed {
     padding-block: 6px;
   }
 
+  .post-action.as-icon {
+    width: 32px;
+  }
+
+  .post-action.as-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .post-action.as-icon:hover {
+    color: var(--ink);
+  }
+
+  .post-action.deletes:hover {
+    color: var(--danger);
+  }
+
   .post-action:hover,
   .icon-button:not(:disabled):hover {
     background: var(--soft);
@@ -3173,13 +3239,6 @@ code .removed {
   /* A page with its own way back needs only that one. */
   .page:has(.back) .pane-back.icon-button {
     display: none;
-  }
-}
-
-/* All five actions of your own message fit on one line. */
-@media (max-width: 380px) {
-  .post-actions {
-    gap: 0;
   }
 }
 
@@ -3359,6 +3418,10 @@ code .removed {
   .loading-message,
   .spinner {
     animation: none;
+  }
+
+  .composer-send[data-sending]::after {
+    animation: appear 0s 500ms backwards;
   }
 
   .menu[data-animated] {
