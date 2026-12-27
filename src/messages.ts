@@ -162,13 +162,14 @@ export async function readThread(
   return { message: toMessage(message), replies: results.reverse().map(toMessage) };
 }
 
-/** The newest messages and replies that hold every word. Posts that only announce a handoff are left out, because the
- * handoff itself is searched. */
+/** The newest messages and replies that hold every word. Posts that only announce a handoff or a
+ * decision are left out, because their words are not anyone's. */
 export async function searchMessages(db: D1Database, words: string[]): Promise<Message[]> {
   const { results } = await db
     .prepare(
       `${SELECT_MESSAGES}
-      WHERE m.deleted_at IS NULL AND m.handoff_id IS NULL AND ${hasEveryWord("m.body", "?1")}
+      WHERE m.deleted_at IS NULL AND m.handoff_id IS NULL AND m.decision_id IS NULL
+        AND ${hasEveryWord("m.body", "?1")}
       ORDER BY m.id DESC LIMIT ${SEARCH_LIMIT}`,
     )
     .bind(JSON.stringify(words))
@@ -187,27 +188,8 @@ export async function postMessage(
   if (!channelId) return { outcome: "channel_not_found" };
   if (thread !== undefined && !(await startsThread(db, channelId, thread))) return { outcome: "thread_not_found" };
 
-  // The limit is part of the insert, so messages sent at the same moment cannot all pass it.
-  const now = new Date();
-  const insert = db
-    .prepare(
-      `INSERT INTO messages (channel_id, thread_id, author_id, agent, token_id, body, created_at, mentions, change_order)
-      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${NEXT_CHANGE}
-      WHERE ?5 IS NULL
-        OR (SELECT COUNT(*) FROM messages WHERE token_id = ?5 AND created_at > ?8) < ${AGENT_HOURLY_LIMIT}
-      RETURNING id`,
-    )
-    .bind(
-      channelId,
-      thread ?? null,
-      actor.memberId,
-      actor.agent,
-      actor.tokenId,
-      body,
-      now.toISOString(),
-      new Date(now.getTime() - HOUR_MS).toISOString(),
-      await mentionedIn(db, body),
-    );
+  const post = { channelId, threadId: thread ?? null, body, mentions: await mentionedIn(db, body), at: new Date() };
+  const insert = insertMessage(db, actor, post);
   const [inserted] = await db.batch<{ id: number }>(
     actor.agent === null ? [insert, skipOwnMessage(db, actor.memberId)] : [insert],
   );
@@ -216,6 +198,58 @@ export async function postMessage(
 
   const message = await db.prepare(`${SELECT_MESSAGES} WHERE m.id = ?1`).bind(id).first<MessageRow>();
   return { outcome: "posted", message: toMessage(message!) };
+}
+
+type NewMessage = { channelId: number; threadId: number | null; body: string; mentions: string | null; at: Date };
+
+/** What a post says about a decision, in SQL. Both parts can use `?10`, which is the parameter. */
+type AboutDecision = { decisionId: string; condition: string; parameter: number | null };
+
+/** Saves nothing when the condition is false, or when an agent has reached its limit. */
+export function insertMessage(
+  db: D1Database,
+  actor: Actor,
+  { channelId, threadId, body, mentions, at }: NewMessage,
+  { decisionId, condition, parameter }: AboutDecision = { decisionId: "?10", condition: "TRUE", parameter: null },
+): D1PreparedStatement {
+  // The limit is part of the insert, so messages sent at the same moment cannot all pass it.
+  return db
+    .prepare(
+      `INSERT INTO messages
+        (channel_id, thread_id, author_id, agent, token_id, body, created_at, mentions, decision_id, change_order)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${decisionId}, ${NEXT_CHANGE}
+      WHERE (${condition}) AND (
+        ?5 IS NULL OR (SELECT COUNT(*) FROM messages WHERE token_id = ?5 AND created_at > ?8) < ${AGENT_HOURLY_LIMIT}
+      )
+      RETURNING id`,
+    )
+    .bind(
+      channelId,
+      threadId,
+      actor.memberId,
+      actor.agent,
+      actor.tokenId,
+      body,
+      at.toISOString(),
+      new Date(at.getTime() - HOUR_MS).toISOString(),
+      mentions,
+      parameter,
+    );
+}
+
+/** Belongs in the batch that changes a decision at `at`. It gives the message that started the thread the next number, so
+ * that open pages read it again. It does nothing when that batch changed no decision of the thread, or none that replaces one. */
+export function showThreadChanged(db: D1Database, threadId: number, at: Date): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE messages SET change_order = ${NEXT_CHANGE}
+      WHERE id = ?1 AND deleted_at IS NULL AND EXISTS (
+        SELECT 1 FROM decisions d
+        WHERE ?2 IN (d.created_at, d.edited_at, d.settled_at)
+          AND (d.thread_id = ?1 OR d.replaces IN (SELECT id FROM decisions WHERE thread_id = ?1))
+      )`,
+    )
+    .bind(threadId, at.toISOString());
 }
 
 /** Belongs in the batch that publishes the handoff at `publishedAt`. It posts nothing when that batch did not publish it,
@@ -260,7 +294,8 @@ export async function editMessage(db: D1Database, memberId: string, id: number, 
   const { meta } = await db
     .prepare(
       `UPDATE messages SET body = ?3, edited_at = ?4, mentions = ?5, change_order = ${NEXT_CHANGE}
-      WHERE id = ?1 AND author_id = ?2 AND agent IS NULL AND handoff_id IS NULL AND deleted_at IS NULL`,
+      WHERE id = ?1 AND author_id = ?2 AND agent IS NULL AND handoff_id IS NULL
+        AND decision_id IS NULL AND deleted_at IS NULL`,
     )
     .bind(id, memberId, body, new Date().toISOString(), await mentionedIn(db, body))
     .run();
@@ -347,11 +382,11 @@ async function mentionedIn(db: D1Database, body: string): Promise<string | null>
   return names.size > 0 ? JSON.stringify(members.filter(({ name }) => names.has(name)).map(({ id }) => id)) : null;
 }
 
-async function findChannelId(db: D1Database, name: string): Promise<number | null> {
+export async function findChannelId(db: D1Database, name: string): Promise<number | null> {
   return db.prepare("SELECT id FROM channels WHERE name = ?1").bind(name).first<number>("id");
 }
 
-async function startsThread(db: D1Database, channelId: number, id: number): Promise<boolean> {
+export async function startsThread(db: D1Database, channelId: number, id: number): Promise<boolean> {
   const found = await db
     .prepare("SELECT 1 FROM messages WHERE id = ?1 AND channel_id = ?2 AND thread_id IS NULL")
     .bind(id, channelId)
