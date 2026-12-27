@@ -2,8 +2,8 @@ import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { type Decision, type DecisionLink, OUTCOME_LIMIT, REASON_LIMIT } from "../../src/decision.ts";
 import { ApiError, type DecisionDraft, getJson } from "../_lib/api.ts";
 import { useApi } from "../_lib/use-api.ts";
-import { Chevron } from "../_ui/chevron.tsx";
 import { usePeople } from "../_ui/people.tsx";
+import { Select } from "../_ui/select.tsx";
 
 const loadDecided = async (signal: AbortSignal) =>
   (await getJson<{ decisions: Decision[] }>("/decisions?state=decided", signal)).decisions;
@@ -113,29 +113,6 @@ export function DecisionForm({ start, replaced, children, save, explain, actions
       )}
       <div className="form-actions">{actions(isSaving)}</div>
     </form>
-  );
-}
-
-type SelectProps = {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: [value: string, label: string][];
-  describedBy?: string;
-};
-
-export function Select({ id, value, onChange, options, describedBy }: SelectProps) {
-  return (
-    <div className="select">
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy}>
-        {options.map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <Chevron direction="right" />
-    </div>
   );
 }
 

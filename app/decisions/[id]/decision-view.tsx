@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Decision } from "../../../src/decision.ts";
 import type { Message } from "../../../src/message.ts";
 import { ApiError, changeProposal } from "../../_lib/api.ts";
-import { proposerOf, threadSubject } from "../../_lib/decisions.ts";
 import type { LoadedDecision } from "../../_lib/load-decisions.ts";
+import { writerOf } from "../../_lib/threads.ts";
 import { formatAge, formatDate, formatMoment } from "../../_lib/time.ts";
 import { Avatar } from "../../_ui/avatar.tsx";
 import { BackLink } from "../../_ui/back-link.tsx";
@@ -13,6 +13,7 @@ import Link from "../../_ui/link.tsx";
 import { Notes } from "../../_ui/notes.tsx";
 import { PageTitle } from "../../_ui/page-title.tsx";
 import { Profile } from "../../_ui/people.tsx";
+import { ThreadSummary } from "../../_ui/thread-summary.tsx";
 import { DecisionForm } from "../decision-form.tsx";
 import { type Problem, useProposal } from "./use-proposal.ts";
 
@@ -120,13 +121,7 @@ function DecisionSheet({ decision, thread, headingLevel: Heading }: SheetProps) 
       </section>
       <section className="part">
         <h2>Discussion</h2>
-        <p>
-          <Link className="thread-link" href={`/channels/${encodeURIComponent(thread.channel)}/${thread.id}`}>
-            {threadSubject(thread) ?? "Open the thread"}
-          </Link>
-          <br />
-          <span className="quiet">{describeThread(thread)}</span>
-        </p>
+        <ThreadSummary thread={thread} />
       </section>
       {replaces && (
         <section className="part">
@@ -144,7 +139,7 @@ function DecisionSheet({ decision, thread, headingLevel: Heading }: SheetProps) 
 
 function describeHistory(decision: Decision): string {
   const { state, createdAt, editedAt, editedBy, editedAgent, settledAt, settledBy } = decision;
-  const proposed = `Proposed by ${proposerOf(decision)}`;
+  const proposed = `Proposed by ${writerOf(decision)}`;
   if (state === "proposed") {
     const editor = editedAgent ? `${editedAgent} via ${editedBy}` : editedBy;
     const edited = editedAt ? `. Last changed by ${editor}, ${formatAge(editedAt)}` : "";
@@ -152,11 +147,6 @@ function describeHistory(decision: Decision): string {
   }
   const settled = `${state === "dropped" ? "Dropped" : "Decided"} by ${settledBy}, ${formatMoment(settledAt!)}`;
   return createdAt === settledAt ? settled : `${settled}. ${proposed}`;
-}
-
-function describeThread({ channel, replyCount, author, agent }: Message): string {
-  const replies = replyCount === 1 ? "1 reply" : `${replyCount || "No"} replies`;
-  return `${replies} in #${channel}, started by ${agent ? `${agent} via ${author}` : author}`;
 }
 
 const PROBLEMS: Record<Exclude<Problem, "changed" | "already-replaced">, { title: string; advice: string }> = {

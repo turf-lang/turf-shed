@@ -23,6 +23,9 @@ import { Sidebar } from "./sidebar.tsx";
 import { Switcher } from "./switcher.tsx";
 import { ViewerContext } from "./viewer.tsx";
 
+const SECTIONS = ["handoffs", "decisions", "known-issues"] as const;
+const SECTION_TITLES = { handoffs: "Handoffs", decisions: "Decisions", "known-issues": "Known issues" };
+
 const loadMe = (signal: AbortSignal) => getJson<{ name: string }>("/me", signal);
 
 /** Stays in place between all pages, so the sidebar and the messages already loaded are kept. */
@@ -47,7 +50,7 @@ function Shell({ children }: { children: ReactNode }) {
   const chat = useChat(channel);
   const { channels, conversation, problem, refresh } = chat;
   const viewer = me.status === "ready" ? me.data.name : null;
-  const section = pathname.startsWith("/handoffs") ? "handoffs" : pathname.startsWith("/decisions") ? "decisions" : null;
+  const section = SECTIONS.find((name) => pathname.startsWith(`/${name}`)) ?? null;
   const channelNames = channels?.map(({ name }) => name).join(" ") ?? "";
   // The list is loaded again every few seconds, and the pages only need to know when a name is added.
   const viewerContext = useMemo(
@@ -114,7 +117,7 @@ function Shell({ children }: { children: ReactNode }) {
   }
 
   function openPageMenu(event: MouseEvent<HTMLElement>) {
-    const place = isChat ? (channel === null ? "Shed" : `# ${channel}`) : section === "decisions" ? "Decisions" : "Handoffs";
+    const place = isChat ? (channel === null ? "Shed" : `# ${channel}`) : SECTION_TITLES[section ?? "handoffs"];
     const items: (MenuItem | false)[] = [
       { label: "Copy link to this page", shortcut: "l", icon: "link", run: () => copyLink(pathname), done: "Link copied" },
       unread.length > 0 && {
@@ -137,6 +140,12 @@ function Shell({ children }: { children: ReactNode }) {
         shortcut: "d",
         icon: "decision",
         run: () => router.push("/decisions"),
+      },
+      section !== "known-issues" && {
+        label: "Go to known issues",
+        shortcut: "i",
+        icon: "known-issue",
+        run: () => router.push("/known-issues"),
       },
       !isNarrow() && {
         label: isHidden ? "Show sidebar" : "Hide sidebar",

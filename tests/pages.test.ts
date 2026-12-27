@@ -1,17 +1,20 @@
 import { expect, test } from "vitest";
 import { arrange, arrangeThread, lastEditable, mergeMessages, pollDelay, selectMessages, threadPrompt } from "../app/_lib/chat.ts";
-import { groupByMonth, threadSubject } from "../app/_lib/decisions.ts";
+import { groupByMonth } from "../app/_lib/decisions.ts";
 import { closestMatch, excerpt } from "../app/_lib/excerpt.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
+import { findSimilar, githubUrl, shortGithub } from "../app/_lib/known-issues.ts";
 import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.ts";
 import { type NoteBlock, parseNotes, plainText } from "../app/_lib/notes.ts";
 import { hueOf } from "../app/_lib/people.ts";
 import { findPlaces, listPlaces, type Place } from "../app/_lib/places.ts";
 import { parsePreferences } from "../app/_lib/preferences.ts";
 import { type Answer, isAnswered, isSearchable, narrow, searchLoaded, wordsIn } from "../app/_lib/search.ts";
+import { threadSubject } from "../app/_lib/threads.ts";
 import { formatAge, formatDay } from "../app/_lib/time.ts";
 import type { Decision } from "../src/decision.ts";
 import type { Handoff, HandoffState } from "../src/handoff.ts";
+import { type KnownIssue, shortenGithubLink } from "../src/known-issue.ts";
 import { SEARCH_LIMIT } from "../src/search.ts";
 import { findMentions } from "../src/mentions.ts";
 import type { Channel, Message } from "../src/message.ts";
@@ -59,8 +62,8 @@ test("handoffs are grouped by repo in the order they arrive, ignoring case", () 
   const other = handoff("other", "current", "example/docs");
   const sameRepo = handoff("same", "current", "Example/Compiler");
   expect(groupByRepo([current, other, sameRepo])).toEqual([
-    { repo: "example/compiler", handoffs: [current, sameRepo] },
-    { repo: "example/docs", handoffs: [other] },
+    { repo: "example/compiler", items: [current, sameRepo] },
+    { repo: "example/docs", items: [other] },
   ]);
 });
 
@@ -438,11 +441,12 @@ test("decisions are grouped by the month they were settled, in the order given",
 test("a thread is named by its first line, unless that says nothing about the subject", () => {
   expect(threadSubject(message(1, { body: "\n**Reuse** codes?\nI think not." }))).toBe("Reuse codes?");
   expect(threadSubject(message(1, { body: "Proposed a decision", decisionId: 3 }))).toBeNull();
+  expect(threadSubject(message(1, { body: "Added a known issue", knownIssueId: 3 }))).toBeNull();
   expect(threadSubject(message(1, { body: "", deletedAt: "now" }))).toBeNull();
 });
 
-test("a post about a decision is not the viewer's to edit", () => {
-  expect(lastEditable([message(1), message(2, { decisionId: 3 })], "Alice")?.id).toBe(1);
+test("a post about a decision or a known issue is not the viewer's to edit", () => {
+  expect(lastEditable([message(1), message(2, { decisionId: 3 }), message(3, { knownIssueId: 3 })], "Alice")?.id).toBe(1);
 });
 
 test("a decision is found by its outcome, and its whole number puts it first", () => {
@@ -490,7 +494,29 @@ test("loaded messages are found newest first, as the server would find them", ()
     message(2, { body: "the parser", threadId: 1 }),
     message(3, { body: "parser", deletedAt: "now" }),
     message(4, { body: "parser", decisionId: 1 }),
+    message(6, { body: "parser", knownIssueId: 1 }),
     message(5, { body: "lexer" }),
   ];
   expect(searchLoaded(messages, ["parser"]).map(({ id }) => id)).toEqual([2, 1]);
+});
+
+test("a new known issue is compared with those that share enough telling words, the closest first", () => {
+  const known = (id: number, problem: string, symptoms = "") => ({ id, problem, symptoms, repo: "acme/compiler" }) as KnownIssue;
+  const open = [
+    known(1, "The editor is slow to start"),
+    known(2, "Release builds stop", "error: cannot find type T0"),
+    known(3, "Release builds cannot find a type"),
+  ];
+  const found = (typed: string) => findSimilar(typed, open).map(({ id }) => id);
+  expect(found("Release builds: cannot find the type")).toEqual([2, 3]);
+  expect(found("release")).toEqual([]);
+  expect(found("Release of the new website is late again")).toEqual([]);
+  expect(found("")).toEqual([]);
+});
+
+test("a GitHub issue has one short form and one address", () => {
+  expect(shortenGithubLink(" https://github.com/acme/compiler/issues/12#top ")).toBe("acme/compiler#12");
+  expect(shortenGithubLink("acme/compiler")).toBe("acme/compiler");
+  expect(shortGithub("acme/compiler#12")).toBe("compiler#12");
+  expect(githubUrl("acme/compiler#12")).toBe("https://github.com/acme/compiler/issues/12");
 });

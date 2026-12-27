@@ -1,5 +1,5 @@
 import { asObject, assertValid, findTextProblems, InputError, isRepo, isText } from "./input.ts";
-import { DETAILS_LIMIT, ENDING_LIMIT, type KnownIssueState, PROBLEM_LIMIT } from "./known-issue.ts";
+import { DETAILS_LIMIT, ENDING_LIMIT, type KnownIssueState, PROBLEM_LIMIT, shortenGithubLink } from "./known-issue.ts";
 import { parseSearch } from "./search.ts";
 
 const NAME_LIMIT = 200;
@@ -88,9 +88,7 @@ function tidy(name: string, value: string): string {
   const text = value.trim();
   // A line break would split the headline, so it counts as a space.
   if (name === "problem" || name === "ending") return text.replace(/\s+/g, " ");
-  if (name !== "github") return text;
-  const link = /^https:\/\/(?:www\.)?github\.com\/([^/?#]+\/[^/?#]+)\/issues\/(\d+)\/?(?:[?#].*)?$/i.exec(text);
-  return link ? `${link[1]}#${link[2]}` : text;
+  return name === "github" ? shortenGithubLink(text) : text;
 }
 
 function findProblems(name: string, value: unknown, maxLength: number): string[] {

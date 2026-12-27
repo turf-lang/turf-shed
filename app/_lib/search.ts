@@ -43,7 +43,8 @@ export function narrow({ messages = [], handoffs = [], decisions = [] }: Partial
 /** The messages a person wrote among those already loaded, newest first, as the server would find them. */
 export function searchLoaded(messages: Iterable<Message>, words: string[]): Message[] {
   return [...messages]
-    .filter(({ body, handoff, decisionId, deletedAt }) => !handoff && decisionId === null && !deletedAt && holdsEvery(body, words))
+    .filter(({ handoff, decisionId, knownIssueId }) => !handoff && decisionId === null && knownIssueId === null)
+    .filter(({ body, deletedAt }) => !deletedAt && holdsEvery(body, words))
     .sort((a, b) => b.id - a.id)
     .slice(0, SEARCH_LIMIT);
 }

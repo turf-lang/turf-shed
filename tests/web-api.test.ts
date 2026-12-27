@@ -326,3 +326,50 @@ test("a search in a channel finds its messages and replies, and nothing from ano
   expect((await call("bob", "GET", "/channels/nowhere/search?q=codegen")).status).toBe(404);
   expect((await call("stranger", "GET", "/channels/general/search?q=codegen")).status).toBe(403);
 });
+
+const knownIssue = { repo: "acme/compiler", problem: "Release builds cannot find a type" };
+
+test("a person adds a known issue from a thread, and a teammate closes and reopens it", async () => {
+  const { id: thread } = (await call("bob", "POST", "/channels/general/messages", { body: "Is it broken?" })).body.message;
+  const added = await call("alice", "POST", "/channels/general/known-issues", { ...knownIssue, thread });
+  expect(added).toMatchObject({ status: 201, body: { knownIssue: { author: "Alice", agent: null, threadId: thread } } });
+  const { id } = added.body.knownIssue;
+  expect(await call("bob", "GET", `/known-issues/${id}`)).toMatchObject({
+    status: 200,
+    body: { knownIssue: { id }, thread: { id: thread, body: "Is it broken?", replyCount: 1 } },
+  });
+
+  const close = (body: unknown) => call("bob", "POST", `/known-issues/${id}/close`, body);
+  const reopen = () => call("alice", "POST", `/known-issues/${id}/reopen`, {});
+  expect((await reopen()).status).toBe(409);
+  expect((await close({})).status).toBe(400);
+  expect(await close({ ending: "Fixed in 2.5.1" })).toMatchObject({
+    status: 200,
+    body: { knownIssue: { state: "closed", ending: "Fixed in 2.5.1", stateBy: "Bob" } },
+  });
+  expect(await close({ ending: "Not a bug" })).toMatchObject({ status: 409, body: { knownIssue: { ending: "Fixed in 2.5.1" } } });
+  expect((await call("bob", "GET", "/known-issues")).body.knownIssues).toEqual([]);
+  expect((await call("bob", "GET", "/known-issues?state=closed")).body.knownIssues).toMatchObject([{ id }]);
+  expect(await reopen()).toMatchObject({ status: 200, body: { knownIssue: { state: "open", stateBy: "Alice" } } });
+  for (const action of ["close", "reopen"]) {
+    expect((await call("bob", "POST", `/known-issues/999/${action}`, { ending: "Fixed" })).status).toBe(404);
+  }
+});
+
+test("another site cannot add, change, close or reopen a known issue, and neither can a token here", async () => {
+  const added = (await call("alice", "POST", "/channels/known-issues/known-issues", knownIssue)).body.knownIssue;
+  const token = await addToken("alice");
+  for (const [method, path, body] of [
+    ["POST", "/channels/known-issues/known-issues", knownIssue],
+    ["PATCH", `/known-issues/${added.id}`, { revision: added.revision, workaround: "Forged" }],
+    ["POST", `/known-issues/${added.id}/close`, { ending: "Forged" }],
+    ["POST", `/known-issues/${added.id}/reopen`, {}],
+  ] as const) {
+    expect((await call("alice", method, path, body, "https://evil.example")).status).toBe(403);
+    const headers = { Authorization: `Bearer ${token}`, Origin: ORIGIN };
+    const signedOut = { ...env, LOCAL_LOGIN_EMAIL: "" };
+    const answer = await app.request(`${ORIGIN}/api${path}`, { method, headers, body: JSON.stringify(body) }, signedOut);
+    expect(answer.status).toBe(401);
+  }
+  expect((await call("alice", "GET", "/known-issues")).body.knownIssues).toEqual([added]);
+});

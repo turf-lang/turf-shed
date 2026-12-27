@@ -1,14 +1,18 @@
 import type { Decision } from "../../src/decision.ts";
+import type { KnownIssue } from "../../src/known-issue.ts";
 import type { Message } from "../../src/message.ts";
 
 export class ApiError extends Error {
   readonly status: number;
   readonly problems: string[];
+  /** The known issue that stands in the way, or as it is now. */
+  readonly knownIssue: KnownIssue | null;
 
-  constructor(status: number, problems: string[]) {
+  constructor(status: number, problems: string[], knownIssue: KnownIssue | null = null) {
     super(`The API answered ${status}`);
     this.status = status;
     this.problems = problems;
+    this.knownIssue = knownIssue;
   }
 }
 
@@ -81,6 +85,34 @@ export async function settleProposal(id: number, state: "decided" | "dropped", r
   return (await response.json()).decision;
 }
 
+/** `separate` adds it although another known issue names the same GitHub issue. */
+export type KnownIssueDraft = Pick<KnownIssue, "repo" | "github" | "problem" | "symptoms" | "workaround"> & {
+  separate: boolean;
+};
+
+export async function createKnownIssue(
+  channel: string,
+  draft: KnownIssueDraft & { thread?: number },
+): Promise<KnownIssue> {
+  return sendKnownIssue(`/channels/${encodeURIComponent(channel)}/known-issues`, "POST", draft);
+}
+
+export async function changeKnownIssue(id: number, draft: KnownIssueDraft & { revision: number }): Promise<KnownIssue> {
+  return sendKnownIssue(`/known-issues/${id}`, "PATCH", draft);
+}
+
+export async function closeKnownIssue(id: number, ending: string): Promise<KnownIssue> {
+  return sendKnownIssue(`/known-issues/${id}/close`, "POST", { ending });
+}
+
+export async function reopenKnownIssue(id: number): Promise<KnownIssue> {
+  return sendKnownIssue(`/known-issues/${id}/reopen`, "POST", {});
+}
+
+async function sendKnownIssue(path: string, method: string, body: object): Promise<KnownIssue> {
+  return (await (await request(path, { method, body: JSON.stringify(body) })).json()).knownIssue;
+}
+
 async function request(path: string, init: RequestInit): Promise<Response> {
   const response = await fetch(`/api${path}`, {
     ...init,
@@ -89,7 +121,7 @@ async function request(path: string, init: RequestInit): Promise<Response> {
   });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new ApiError(response.status, body?.problems ?? []);
+    throw new ApiError(response.status, body?.problems ?? [], body?.knownIssue);
   }
   return response;
 }

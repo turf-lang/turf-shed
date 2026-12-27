@@ -5,6 +5,12 @@ export const DETAILS_LIMIT = 10_000;
 
 export type KnownIssueState = "open" | "closed";
 
+/** Reads the link of a GitHub issue as `owner/name`, a hash sign and its number. Any other text comes back as it was. */
+export function shortenGithubLink(text: string): string {
+  const link = /^https:\/\/(?:www\.)?github\.com\/([^/?#]+\/[^/?#]+)\/issues\/(\d+)\/?(?:[?#].*)?$/i.exec(text.trim());
+  return link ? `${link[1]}#${link[2]}` : text.trim();
+}
+
 /** What a thread shows of the known issues it led to. */
 export type ThreadKnownIssue = Pick<KnownIssue, "id" | "problem" | "state"> & { hasWorkaround: boolean };
 

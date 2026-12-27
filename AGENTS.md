@@ -39,10 +39,11 @@ maintainer has approved that exact command.
 - `app/channels/`: chat. `use-chat.ts` loads and polls the channel list and the messages.
 - `app/handoffs/`: the handoff list, and a handoff's page or review.
 - `app/decisions/`: the decision list, a decision's page, and the form that proposes or edits one.
+- `app/known-issues/`: the known issue list, a known issue's page, and the form that adds or edits one.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
 - `src/mcp.ts`: the MCP server at `/mcp`: its tools, and the instructions agents receive.
 - `src/web-api.ts`: the browser's API under `/api`, for signed-in people. Publishing, discarding, creating
-  channels, and editing, pinning and deleting messages, exist only here.
+  channels, closing and reopening known issues, and editing, pinning and deleting messages, exist only here.
 - `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel, decision and known issue routes, request parsing and error responses.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
 - `src/login.ts`: verifying a Cloudflare Access login. `src/access-keys.ts`: fetching and keeping the keys that sign it. `src/members.ts`: finding the member it belongs to, and everyone's profiles. `src/person.ts`: the shape of a profile, shared with the pages.

@@ -72,7 +72,7 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
 1. The build order and what is agreed (done)
 2. Tables and rules (done)
 3. `/v1` and the MCP tools (done)
-4. The browser API, the list, a known issue's page and the form, and the sidebar link
+4. The browser API, the list, a known issue's page and the form, and the sidebar link (done)
 5. Known issues in threads and channels
 6. Known issues in Ctrl+K
 7. Deployment

@@ -91,7 +91,8 @@ knownIssueRoutes.get("/known-issues", async (c) =>
 
 knownIssueRoutes.get("/known-issues/:id", async (c) => {
   const knownIssue = await getKnownIssue(c.env.DB, Number(c.req.param("id")));
-  return knownIssue ? c.json({ knownIssue }) : c.json({ error: "There is no known issue with this id" }, 404);
+  if (!knownIssue) return c.json({ error: "There is no known issue with this id" }, 404);
+  return c.json({ knownIssue, thread: await getMessage(c.env.DB, knownIssue.threadId) });
 });
 
 knownIssueRoutes.post("/channels/:name/known-issues", async (c) => {

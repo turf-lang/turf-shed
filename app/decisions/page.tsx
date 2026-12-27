@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { type Decision, DECISION_LIST_LIMIT } from "../../src/decision.ts";
-import { groupByMonth, proposerOf } from "../_lib/decisions.ts";
+import { groupByMonth } from "../_lib/decisions.ts";
 import { loadDecisions, loadPastDecisions } from "../_lib/load-decisions.ts";
+import { writerOf } from "../_lib/threads.ts";
 import { formatAge } from "../_lib/time.ts";
 import { useApi } from "../_lib/use-api.ts";
 import { DecisionList } from "../_ui/decision-list.tsx";
@@ -69,7 +70,7 @@ function OwnProposal({ proposal }: { proposal: Decision }) {
       <div className="draft-text">
         <p className="draft-next">{outcome}</p>
         <p>
-          You own this. Proposed by {proposerOf(proposal)}, {formatAge(createdAt)}, in #{channel}
+          You own this. Proposed by {writerOf(proposal)}, {formatAge(createdAt)}, in #{channel}
         </p>
       </div>
       <Link className="button" href={`/decisions/${id}`}>
