@@ -2624,9 +2624,15 @@ code .removed {
   background: var(--page);
 }
 
+/* Half a row shows at the end when there are more, in place of a scrollbar. */
 .composer .mention-list {
-  max-height: min(416px, 55dvh);
+  max-height: min(427px, 55dvh);
   overflow-y: auto;
+}
+
+.composer .mention-list,
+.floating:has(.mention-list) {
+  scrollbar-width: none;
 }
 
 .mention-list .listening {
