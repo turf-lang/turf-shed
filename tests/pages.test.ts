@@ -23,6 +23,7 @@ import type { Channel, Message } from "../src/message.ts";
 function handoff(id: string, state: HandoffState, repo = "example/compiler"): Handoff {
   return {
     id,
+    number: state === "draft" ? null : 1,
     state,
     repo,
     branch: "main",
@@ -112,6 +113,7 @@ function message(id: number, changes: Partial<Message> = {}): Message {
     knownIssues: [],
     mentionedDecision: null,
     mentionedKnownIssue: null,
+    mentionedHandoff: null,
     mentions: [],
     replyCount: 0,
     lastReplyAt: null,
@@ -146,7 +148,7 @@ test("a slow answer does not undo an edit, but a later deletion still arrives", 
 });
 
 test("only the viewer's own typed messages can be edited", () => {
-  const announced = { id: "h", repo: "r", branch: "b", next: "n" };
+  const announced = { id: "h", repo: "r", branch: "b", next: "n", number: 1, state: "current" as const };
   const list = [
     message(1),
     message(2),

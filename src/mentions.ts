@@ -20,12 +20,12 @@ export function findMentions(text: string, names: string[]): Mention[] {
   return found;
 }
 
-/** What a message can point to: `@decision:12` or `@issue:7`. */
-export type Reference = { start: number; end: number; kind: "decision" | "issue"; id: number };
+/** What a message can point to: `@decision:12`, `@issue:7` or `@handoff:12`. */
+export type Reference = { start: number; end: number; kind: "decision" | "issue" | "handoff"; id: number };
 
-/** Finds each reference outside code, whether or not there is such a decision or known issue. */
+/** Finds each reference outside code, whether or not it leads anywhere. */
 export function findReferences(text: string): Reference[] {
-  const matches = hideCode(text).matchAll(/(?<![\p{L}\p{N}_@./-])@(decision|issue):(\d{1,9})(?![\p{L}\p{N}_-])/giu);
+  const matches = hideCode(text).matchAll(/(?<![\p{L}\p{N}_@./-])@(decision|issue|handoff):(\d{1,9})(?![\p{L}\p{N}_-])/giu);
   return Array.from(matches, ({ index, 0: found, 1: kind, 2: id }) => ({
     start: index,
     end: index + found.length,

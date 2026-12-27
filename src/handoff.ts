@@ -16,6 +16,8 @@ export type HandoffState = "draft" | "current" | "replaced";
 
 export type Handoff = HandoffContent & {
   id: string;
+  /** Counts up in the order of publishing, across all repos. A draft has none. */
+  number: number | null;
   author: string;
   agent: string | null;
   state: HandoffState;

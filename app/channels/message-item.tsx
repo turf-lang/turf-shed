@@ -2,7 +2,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { ThreadDecision } from "../../src/decision.ts";
 import type { ThreadKnownIssue } from "../../src/known-issue.ts";
-import type { AnnouncedHandoff, Message } from "../../src/message.ts";
+import type { Message, MessageHandoff } from "../../src/message.ts";
 import { ApiError } from "../_lib/api.ts";
 import { canEdit, type Entry } from "../_lib/chat.ts";
 import { plainText } from "../_lib/notes.ts";
@@ -210,7 +210,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
   );
 }
 
-function HandoffCard({ handoff }: { handoff: AnnouncedHandoff }) {
+function HandoffCard({ handoff }: { handoff: MessageHandoff }) {
   return (
     <Link className="handoff-card" data-menu-area href={`/handoffs/${handoff.id}`}>
       <span className="handoff-next">{plainText(handoff.next)}</span>
