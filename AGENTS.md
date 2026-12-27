@@ -65,7 +65,7 @@ maintainer has approved that exact command.
 - `src/local.ts`: whether a request is to the developer's own computer.
 - `src/handoff.ts`: the shape of a handoff, shared with the pages.
 - `src/handoffs.ts`: every handoff rule and query. Doors to the app call these functions and add no rules of their own.
-- `src/message.ts`, `src/messages.ts`, `src/message-input.ts`: the same three parts for channels and messages.
+- `src/message.ts`, `src/messages.ts`, `src/message-input.ts`: the same three parts for channels, messages and reactions.
 - `src/decision.ts`, `src/decisions.ts`, `src/decision-input.ts`: the same three parts for decisions.
 - `src/known-issue.ts`, `src/known-issues.ts`, `src/known-issue-input.ts`: the same three parts for known issues.
 - `src/leak.ts`, `src/leaks.ts`: removing a leaked key from everything the team wrote, and the shape of where it was found.

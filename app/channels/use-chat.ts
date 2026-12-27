@@ -238,7 +238,7 @@ export function useChat(channel: string | null) {
     async (message: Message) => {
       await deleteMessage(message.id);
       const replyCount = message.threadId === null ? message.replyCount : message.replyCount - 1;
-      const erased = { body: "", mentions: [], mentionedAgents: [], handoff: null, mentionedDecision: null, mentionedKnownIssue: null, mentionedHandoff: null, pinnedAt: null, pinnedBy: null, deletedAt: new Date().toISOString() };
+      const erased = { body: "", mentions: [], mentionedAgents: [], reactions: [], handoff: null, mentionedDecision: null, mentionedKnownIssue: null, mentionedHandoff: null, pinnedAt: null, pinnedBy: null, deletedAt: new Date().toISOString() };
       receive(message.channel, [{ ...message, ...erased, replyCount }]);
     },
     [receive],
