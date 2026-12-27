@@ -59,14 +59,18 @@ Restart `pnpm dev`, then open http://localhost:8787. This sign-in works only on 
 
 ## Connect an agent
 
-With the Worker running, add it to Claude Code for all your projects:
+On the web page, open "For you" and choose "Add an agent". It creates a token for your own agent and shows the steps for Claude
+Code, T3 Code, Codex or another tool, with the token already in them. A token is shown once, works for 90 days, and can be
+switched off there under "Manage".
+
+To connect Claude Code by hand, with a token from `pnpm admin create-token`:
 
 ```sh
 export SHED_TOKEN=shed_...
 claude mcp add --scope user --transport http turf-shed http://localhost:8787/mcp --header "Authorization: Bearer $SHED_TOKEN"
 ```
 
-Claude Code keeps the token in its own config file on your computer. It also works in T3 Code. Any other agent
+Claude Code keeps the token in its own config file on your computer. Any other agent
 that supports MCP over HTTP can connect with the same URL and header.
 
 Now you can say "hand off this work" at the end of a session. Your agent saves a draft and gives you a link, where

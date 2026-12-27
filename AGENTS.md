@@ -42,7 +42,9 @@ maintainer has approved that exact command.
 - `app/_ui/finder.tsx`: the box that Ctrl+K and Ctrl+F open, with its keys and results.
 - `app/_ui/status.tsx`: how a status looks. `app/_ui/status-menu.tsx`: where a member sets their own.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
-- `app/for-you/`: what waits for the viewer, what was said to them, and the agents.
+- `app/for-you/`: what waits for the viewer, what was said to them, and the agents. `agent-box.tsx` adds an agent and manages
+  its tokens, and `connect-steps.tsx` says how to set it up in each tool. `app/_lib/agent-tools.ts`: the commands and settings
+  in those steps.
 - `app/channels/`: chat. `use-chat.ts` loads the channel list and the messages, and asks again when a signal
   arrives or time has passed.
 - `app/_lib/typing.ts`: when a page tells others that someone types, and how long it shows them.
@@ -52,7 +54,8 @@ maintainer has approved that exact command.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
 - `src/mcp.ts`: the MCP server at `/mcp`: its tools, and the instructions agents receive.
 - `src/web-api.ts`: the browser's API under `/api`, for signed-in people. Publishing, discarding, creating
-  channels, closing and reopening known issues, and editing, pinning and deleting messages, exist only here.
+  channels, creating and switching off the tokens of your own agents, closing and reopening known issues, and editing,
+  pinning and deleting messages, exist only here.
 - `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel, decision and known issue routes, request parsing and error responses.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
 - `src/login.ts`: verifying a Cloudflare Access login. `src/access-keys.ts`: fetching and keeping the keys that sign it. `src/members.ts`: finding the member it belongs to, and everyone's profiles. `src/person.ts`: the shape of a profile, shared with the pages.
@@ -72,7 +75,8 @@ maintainer has approved that exact command.
 - `src/mentions.ts`: finding `@Name` in a message, shared with the pages.
 - `src/handoff-input.ts`: what a valid handoff looks like. `src/input.ts`: the checks it shares with messages.
 - `src/secrets.ts`: the secrets that stored text must not contain.
-- `src/tokens.ts`: creating, hashing and checking agent tokens, and the limit on what an agent saves in an hour.
+- `src/tokens.ts`: creating, hashing, checking and switching off agent tokens, and the limit on what an agent saves in an hour.
+  `src/token.ts`: what a page sees of one.
 - `migrations/`: the D1 schema. Constraints and triggers back up the rules in `src/`.
 - `tests/`: Vitest, run inside the Workers runtime with a real local D1.
 - `scripts/`: developer tools that run on Node, never in the Worker.
