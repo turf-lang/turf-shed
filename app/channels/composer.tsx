@@ -1,5 +1,6 @@
 import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from "react";
 import { ApiError } from "../_lib/api.ts";
+import { readPreferences } from "../_lib/use-preferences.ts";
 
 const unsent = new Map<string, string>();
 
@@ -37,7 +38,8 @@ export function Composer({ draftKey, label, send }: Props) {
   function sendOnEnter(event: KeyboardEvent) {
     // While an input method is composing, Enter accepts a suggestion.
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-    if (matchMedia("(pointer: coarse)").matches) return;
+    const isForced = event.ctrlKey || event.metaKey;
+    if (!isForced && (!readPreferences().enterSends || matchMedia("(pointer: coarse)").matches)) return;
     event.preventDefault();
     form.current?.requestSubmit();
   }

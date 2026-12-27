@@ -4,9 +4,9 @@ import { type FormEvent, useEffect, useState } from "react";
 import type { Handoff } from "../../src/handoff.ts";
 import type { Channel } from "../../src/message.ts";
 import { ApiError, createChannel, getJson } from "../_lib/api.ts";
-import { Avatar } from "./avatar.tsx";
 import { copyLink, type MenuItem, openInNewTab, useContextMenu } from "./context-menu.tsx";
 import { HomeLink } from "./home-link.tsx";
+import { Settings } from "./settings.tsx";
 
 type Props = {
   /** Null until the list has loaded. */
@@ -97,12 +97,7 @@ export function Sidebar({ channels, open, viewer, isInHandoffs, markRead }: Prop
           </div>
         )}
       </div>
-      {viewer !== null && (
-        <p className="user-card">
-          <Avatar name={viewer} />
-          <span className="clipped">{viewer}</span>
-        </p>
-      )}
+      {viewer !== null && <Settings viewer={viewer} />}
     </nav>
   );
 }

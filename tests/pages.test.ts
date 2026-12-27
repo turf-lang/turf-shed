@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { arrange, arrangeThread, mergeMessages, parseBody, selectMessages } from "../app/_lib/chat.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
+import { parsePreferences } from "../app/_lib/preferences.ts";
 import { formatAge, formatDay } from "../app/_lib/time.ts";
 import type { Handoff, HandoffState } from "../src/handoff.ts";
 import type { Message } from "../src/message.ts";
@@ -169,4 +170,15 @@ test("fenced code is kept exactly, apart from the text around it", () => {
   expect(parseBody("```\nnever closed")).toEqual([
     { kind: "text", parts: [{ kind: "text", text: "```\nnever closed" }] },
   ]);
+});
+
+test("saved preferences are kept, and anything missing or unknown falls back to its default", () => {
+  const defaults = parsePreferences(null);
+  const chosen = { palette: "plum", appearance: "dark", enterSends: false };
+  expect(parsePreferences(JSON.stringify(chosen))).toEqual(chosen);
+  expect(parsePreferences(JSON.stringify({ palette: "neon", appearance: "dark" }))).toEqual({
+    ...defaults,
+    appearance: "dark",
+  });
+  for (const broken of ["", "{", "null", "7", "[]"]) expect(parsePreferences(broken)).toEqual(defaults);
 });

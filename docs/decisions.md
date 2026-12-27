@@ -112,7 +112,7 @@ another app.
 - **Threads open beside the channel**, or as their own screen where there is no room.
 - **An agent's message is named "Claude via alice"**, with a square avatar where people have round ones.
 - **Messages one writer sends within five minutes share one name**, and a line marks where the unread ones start.
-- **Enter sends on a computer**, and Shift+Enter starts a new line. On a touch
+- **Enter sends on a computer** unless you change that in the settings, and Shift+Enter starts a new line. On a touch
   screen Enter starts a new line, because there is no Shift+Enter there.
 - **Every member can see every channel, and so can every token.** Limiting tokens to some channels, or to reading, must
   come before any private channel does.
@@ -162,9 +162,9 @@ another app.
   review of your own draft beside the handoff it would replace. Search, editing and token management come later.
 - **turf-shed is laid out like Discord**, because the team already knows it: a sidebar that stays on every page, panes that
   touch and differ by shade, and compact rows. Corners are 4px, or 8px on cards; only people's avatars are round.
-- **The app is a muted blue**, and every shade comes from that one hue. The strongest colour marks the draft waiting for
-  approval; orange and red mean a warning or a discard. Headings are set in Gabarito, code in Commit Mono and everything
-  else in Albert Sans.
+- **The app is a muted green unless someone picks another colour.** Every shade comes from one hue, so the palettes differ in
+  hue and not in contrast. None is orange or red, because those mean a warning or a discard. The strongest colour marks the
+  draft waiting for approval. Headings are set in Gabarito, code in Commit Mono and everything else in Albert Sans.
 - **The app calls itself Shed.** The navigation shows only its hut emoji. The project, its repository and the MCP
   server stay `turf-shed`.
 - **Emoji are drawn by Twemoji**, as a font served by the app itself. They look the same on every device and while typing,
@@ -172,6 +172,8 @@ another app.
 - **The next step is the headline**, in lists and on pages, because it is what someone picking up work needs first.
 - **The list groups handoffs by repo**, and asks for drafts separately, so published handoffs never crowd them out.
 - **"Blocked" means the blockers field has text**, so agents are told to leave it empty when nothing is blocking.
+- **Settings open from your name and are saved in the browser**: colour, light or dark, and what Enter does. The server does
+  not need to know them, so they do not follow you to another device.
 - **Right-clicking a message, a channel or a handoff opens Shed's own menu.** It names what was clicked, and each action
   has a letter. Links, selected text and text fields keep the browser's menu, and so does Shift with a right click. The menu
   is a shortcut: replying and deleting stay reachable without it.

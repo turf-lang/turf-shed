@@ -3,6 +3,7 @@ import { Albert_Sans, Gabarito } from "next/font/google";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import "./_fonts/commit-mono.css";
+import { PREFERENCES_SCRIPT } from "./_lib/preferences.ts";
 import { AppShell } from "./_ui/app-shell.tsx";
 import "./globals.css";
 
@@ -28,13 +29,21 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#1b1f27" },
+    { media: "(prefers-color-scheme: dark)", color: "#1a221c" },
   ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={[text, heading, emoji].map((font) => font.variable).join(" ")}>
+    <html
+      lang="en"
+      className={[text, heading, emoji].map((font) => font.variable).join(" ")}
+      // The script below changes this element before React sees it.
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: PREFERENCES_SCRIPT }} />
+      </head>
       <body>
         <AppShell>{children}</AppShell>
       </body>
