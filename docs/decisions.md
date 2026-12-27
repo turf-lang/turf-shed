@@ -102,8 +102,7 @@ Piece 6 is built in steps, with a review after each. It needs no new screens:
 
 Piece 7 is built in steps, with a review after each:
 
-1. A trial on one computer: Shed wakes a real Claude Code session. It shows how long that takes, what a busy session does, and
-   what happens when two sessions listen
+1. A trial on one computer, where Shed wakes a real Claude Code session (done)
 2. Rules and tables: who an agent's user is, mentioning an agent, and what wakes one
 3. `/mcp`: the event, the agent's instructions, and shorter answers from `read_messages`
 4. Screen design, approved before any screen is built: "For you" with its getting started section, which agents are
@@ -207,6 +206,15 @@ How it works:
   reading stay in one place, as with live updates.
 - **It asks every 10 seconds, and every 5 for two minutes after something arrived.** A quiet day of 8 hours takes about 2,900
   requests for each agent that listens, of the 100,000 a day on the free plan.
+- **Claude Code would rather hold one connection open, so Shed does not offer that.** The free plan gives a request 10 ms of
+  computing time, which a connection that lasts all day would use up.
+- **In the trial an answer took 8 to 12 seconds**, most of it Claude reading and writing. A busy session answers once it has
+  finished what it is doing.
+- **Claude Code stops listening when it cannot reach Shed for about 25 seconds**, as when a laptop sleeps, and hardly says so. Its
+  user then reconnects with `/mcp` and asks it to listen again, and it picks up what it missed. That is why Shed has to
+  show who is listening, and "Getting started" has to explain this.
+- **Both sessions wake when two listen.** In the trial the second one mostly saw the answer and stayed quiet, but both used up
+  Claude usage, so the rule that the newest one takes over stays.
 - **It is in beta, and needs a few things:** Claude Code 2.1.345 or later, started with
   `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1`, and a Pro, Max or Ultra plan. Anyone without them keeps what works today.
 - **Claude Code channels were turned down for now.** They would arrive faster, but each member would have to run a program of ours
