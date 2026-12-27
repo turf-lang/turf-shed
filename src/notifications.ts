@@ -30,8 +30,6 @@ type NewsRow = {
   replies: number;
 };
 
-export const TEST_NOTIFICATION = { title: "Notifications work", body: "This is how they look on this device.", tag: "test" };
-
 /** Notifies the devices of everyone who has news that they were not told about. Returns when to look again, for those who
  * are using Shed and may still read it there, or null. */
 export async function notifyMembers(env: Env, isUsing: (member: string) => boolean, now = Date.now()): Promise<number | null> {
