@@ -17,6 +17,7 @@ import { live } from "../_lib/live.ts";
 import { formatAge, formatMoment } from "../_lib/time.ts";
 import { failureReason } from "../_lib/use-api.ts";
 import { Icon } from "./icon.tsx";
+import { Name, usePeople } from "./people.tsx";
 
 /** How much of the key is shown again, to tell a wrong paste from the right one. */
 const SHOWN_START = 4;
@@ -50,7 +51,7 @@ export function KeyRemoved({ from: { redactedAt, redactedBy } }: { from: Redacti
   if (redactedAt === null) return null;
   return (
     <p className="key-removed" title={formatMoment(redactedAt)}>
-      {redactedBy} removed a leaked key from this, {formatAge(redactedAt)}
+      <Name of={redactedBy!} /> removed a leaked key from this, {formatAge(redactedAt)}
     </p>
   );
 }
@@ -59,7 +60,7 @@ export function KeyRemoved({ from: { redactedAt, redactedBy } }: { from: Redacti
 export function KeyRemovedWhileWriting({ by }: { by: string | null }) {
   return (
     <>
-      <strong>{by} removed a leaked key while you were writing</strong>
+      <strong><Name of={by!} /> removed a leaked key while you were writing</strong>
       <p>Your text is still here, and may hold that key. Take it out before you save. This is how it stands now:</p>
     </>
   );
@@ -68,6 +69,7 @@ export function KeyRemovedWhileWriting({ by }: { by: string | null }) {
 type Step = { kind: "paste"; isMissing: boolean } | { kind: "found"; places: LeakPlace[] } | { kind: "done"; count: number };
 
 function LeakBox({ close }: { close: () => void }) {
+  const { people } = usePeople();
   const [key, setKey] = useState("");
   const [step, setStep] = useState<Step>({ kind: "paste", isMissing: false });
   const [isBusy, setIsBusy] = useState(false);
@@ -135,7 +137,7 @@ function LeakBox({ close }: { close: () => void }) {
               <p className="quiet">The key that starts with “{key.trim().slice(0, SHOWN_START)}”</p>
             </div>
             <ul className="leak-places">
-              {leakRows(step.places).map(({ key, kind, name, about, where }) => (
+              {leakRows(step.places, people).map(({ key, kind, name, about, where }) => (
                 <li key={key}>
                   <Icon name={kind === "message" ? "thread" : kind} />
                   <div>

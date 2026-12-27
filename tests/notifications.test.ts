@@ -316,6 +316,14 @@ describe("devices", () => {
     expect(results.map((row) => row.endpoint)).toEqual([2, 3, 4, 5].map((day) => `https://push.example.net/${day}`).concat(endpoint));
   });
 
+  test("a notification calls the writer by their real name, also as the member behind an agent", async () => {
+    await turnOn("bob");
+    await db.prepare("UPDATE members SET real_name = 'Alice Example' WHERE id = 'alice'").run();
+    await post("alice", "@Bob hi");
+    await postAsAgent("alice", "@Bob hi");
+    expect((await read()).map(({ title }) => title)).toEqual(["Alice Example mentioned you", "Claude via Alice Example mentioned you"]);
+  });
+
   test("one device that is gone or fails does not keep the others from being told", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { endpoint: gone } = await turnOn("bob", "gone");

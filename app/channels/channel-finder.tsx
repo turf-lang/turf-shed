@@ -2,10 +2,12 @@ import { useMemo, useState } from "react";
 import type { Message } from "../../src/message.ts";
 import { SEARCH_LIMIT } from "../../src/search.ts";
 import { plainText } from "../_lib/notes.ts";
+import { writerOf } from "../_lib/people.ts";
 import { isSearchable, searchLoaded } from "../_lib/search.ts";
 import { formatAge } from "../_lib/time.ts";
 import { explainFailure, useSearch } from "../_lib/use-search.ts";
 import { Finder, FoundText, type Option } from "../_ui/finder.tsx";
+import { usePeople } from "../_ui/people.tsx";
 import type { Conversation } from "./use-chat.ts";
 
 type Props = { conversation: Conversation; go: (message: Message) => void; close: () => void };
@@ -14,6 +16,7 @@ type Props = { conversation: Conversation; go: (message: Message) => void; close
 export function ChannelFinder({ conversation: { channel, messages }, go, close }: Props) {
   const [typed, setTyped] = useState("");
   const { words, found, failure, isSearching } = useSearch(`/channels/${encodeURIComponent(channel)}/search`, typed);
+  const { people } = usePeople();
   const canSearch = isSearchable(words);
 
   const results = useMemo(() => {
@@ -24,8 +27,8 @@ export function ChannelFinder({ conversation: { channel, messages }, go, close }
   }, [canSearch, words, messages, found]);
 
   const options = results.map((message): Option => {
-    const { id, threadId, author, agent, createdAt, body } = message;
-    const source = `${agent ? `${agent} via ${author}` : author}, ${formatAge(createdAt)}${threadId === null ? "" : ", in a thread"}`;
+    const { id, threadId, createdAt, body } = message;
+    const source = `${writerOf(people, message)}, ${formatAge(createdAt)}${threadId === null ? "" : ", in a thread"}`;
     const content = <FoundText source={source} text={plainText(body)} words={words} />;
     return { key: `${id}`, icon: "channel", content, choose: () => go(message) };
   });

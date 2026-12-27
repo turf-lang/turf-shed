@@ -228,8 +228,10 @@ The rules are built. The screens are not.
 - **The browser may keep pictures**, which nothing else from the API allows, or every page would load them all again. A new picture gets a
   new address.
 - **Pictures do not come from GitHub's servers**, because GitHub would then learn who reads Shed and when.
+- **A real name is optional, and every page and notification shows it.** To mention someone, people still type the short name, which is often a nickname.
+  The list that opens after an @ finds members by both, and a profile shows both. Agents get only the short one.
 - **The GitHub name is what the member typed.** Shed links to it and does not check that it is theirs.
-- **Removing someone's access deletes their picture and GitHub name.**
+- **Removing someone's access deletes their picture, real name and GitHub name.**
 
 ## Notifications while Shed is closed
 

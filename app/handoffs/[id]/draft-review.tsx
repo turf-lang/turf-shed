@@ -6,6 +6,7 @@ import { HandoffSection } from "../../_ui/handoff-list.tsx";
 import { HandoffSheet } from "../../_ui/handoff-sheet.tsx";
 import Link from "../../_ui/link.tsx";
 import { NotFoundMessage } from "../../_ui/load-result.tsx";
+import { Name } from "../../_ui/people.tsx";
 import { type Problem, useDraftReview } from "./use-draft-review.ts";
 
 type Props = { loaded: LoadedHandoff; renderPublished: (latest: LoadedHandoff) => ReactNode };
@@ -63,7 +64,7 @@ function Notice({ problem, shown, seen }: { problem: Problem | null; shown: Load
       {changeCount > 0 && <p>The draft has changed. What changed is marked below.</p>}
       {replacesAnother && current && (
         <p>
-          {current.author} has published a newer handoff for this branch.{" "}
+          <Name of={current.author} /> has published a newer handoff for this branch.{" "}
           <Link href={`/handoffs/${current.id}`}>Read it</Link> before you replace it.
         </p>
       )}

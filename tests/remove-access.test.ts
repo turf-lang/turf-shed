@@ -45,11 +45,11 @@ test("takes the member's status away, because they cannot change it any more", a
   expect(results).toEqual([{ id: "alice", status: null, at: null }, { id: "bob", status: "online", at: "2026-06-15" }]);
 });
 
-test("takes the name of the member's GitHub account away, and nobody else's", async () => {
-  await db.prepare("UPDATE members SET github = id").run();
+test("takes the member's real name and GitHub account away, and nobody else's", async () => {
+  await db.prepare("UPDATE members SET github = id, real_name = id").run();
   await run("alice");
-  const { results } = await db.prepare("SELECT id, github FROM members ORDER BY id").all();
-  expect(results).toEqual([{ id: "alice", github: null }, { id: "bob", github: "bob" }]);
+  const { results } = await db.prepare("SELECT id, github, real_name AS name FROM members ORDER BY id").all();
+  expect(results).toEqual([{ id: "alice", github: null, name: null }, { id: "bob", github: "bob", name: "bob" }]);
 });
 
 test("deletes the member's picture, and nobody else's", async () => {

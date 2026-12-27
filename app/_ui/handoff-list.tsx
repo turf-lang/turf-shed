@@ -5,6 +5,7 @@ import { Avatar } from "./avatar.tsx";
 import { Chevron } from "./chevron.tsx";
 import { copyLink, openInNewTab, useContextMenu } from "./context-menu.tsx";
 import Link from "./link.tsx";
+import { Name } from "./people.tsx";
 
 export function HandoffSection({ title, handoffs }: { title: string; handoffs: Handoff[] }) {
   if (handoffs.length === 0) return null;
@@ -67,7 +68,7 @@ function HandoffRow({ handoff }: { handoff: Handoff }) {
         <span className="row-next">{plainText(next)}</span>
         <span className="quiet">
           {number !== null && `Handoff ${number}, `}
-          {author} on {branch}, {formatAge(publishedAt ?? updatedAt)}
+          <Name of={author} /> on {branch}, {formatAge(publishedAt ?? updatedAt)}
         </span>
       </span>
       {isCurrent && (blockers.trim() || !pushed) && (

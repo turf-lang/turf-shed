@@ -1,10 +1,11 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { ENDING_LIMIT, type KnownIssue } from "../../../src/known-issue.ts";
 import type { Message } from "../../../src/message.ts";
+import type { Person } from "../../../src/person.ts";
 import { ApiError, changeKnownIssue, closeKnownIssue, reopenKnownIssue } from "../../_lib/api.ts";
 import { githubUrl } from "../../_lib/known-issues.ts";
 import { type LoadedKnownIssue, loadKnownIssue } from "../../_lib/load-known-issues.ts";
-import { writerOf } from "../../_lib/threads.ts";
+import { shownName, writerOf } from "../../_lib/people.ts";
 import { formatAge, formatMoment } from "../../_lib/time.ts";
 import { useNews } from "../../_lib/use-news.ts";
 import { Avatar } from "../../_ui/avatar.tsx";
@@ -13,7 +14,7 @@ import { KnownIssueState } from "../../_ui/known-issue-state.tsx";
 import { KeyRemoved, KeyRemovedWhileWriting, RemoveKeyButton } from "../../_ui/leak-box.tsx";
 import { Notes } from "../../_ui/notes.tsx";
 import { PageTitle } from "../../_ui/page-title.tsx";
-import { Profile } from "../../_ui/people.tsx";
+import { Name, Profile, usePeople, Writer } from "../../_ui/people.tsx";
 import { ThreadSummary } from "../../_ui/thread-summary.tsx";
 import { KnownIssueForm } from "../known-issue-form.tsx";
 
@@ -23,6 +24,7 @@ export function KnownIssueView({ loaded }: { loaded: LoadedKnownIssue }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [turned, setTurned] = useState(0);
+  const { people } = usePeople();
   const top = useRef<HTMLDivElement>(null);
   const { id, state } = knownIssue;
 
@@ -54,7 +56,7 @@ export function KnownIssueView({ loaded }: { loaded: LoadedKnownIssue }) {
         show(latest);
         setMode("reading");
       }
-      setProblem(latest ? `${latest.stateBy} got there first. This is how it stands now.` : explain(error));
+      setProblem(latest ? `${shownName(people, latest.stateBy!)} got there first. This is how it stands now.` : explain(error));
     }
     setIsBusy(false);
   }
@@ -122,17 +124,18 @@ export function KnownIssueView({ loaded }: { loaded: LoadedKnownIssue }) {
 
 function KnownIssueSheet({ knownIssue, thread }: { knownIssue: KnownIssue; thread: Message }) {
   const { id, repo, github, problem, symptoms, workaround, state, ending, author } = knownIssue;
-  const latest = describeLatest(knownIssue);
+  const { people } = usePeople();
+  const latest = describeLatest(knownIssue, people);
   return (
     <article className="sheet">
       <div className="sheet-top">
         <div className="byline">
           <Profile who={{ name: author, agent: null }}>
             <Avatar name={author} />
-            <span className="visually-hidden">Profile of {author}</span>
+            <span className="visually-hidden">Profile of <Name of={author} /></span>
           </Profile>
           <p>
-            Added by {writerOf(knownIssue)}, {formatAge(knownIssue.createdAt)}
+            Added by <Writer of={knownIssue} />, {formatAge(knownIssue.createdAt)}
             {latest && (
               <>
                 <br />
@@ -187,12 +190,12 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function describeLatest({ state, stateAt, stateBy, editedAt, editedBy, editedAgent }: KnownIssue): string | null {
-  if (state === "closed") return `Closed by ${stateBy}, ${formatMoment(stateAt!)}`;
+function describeLatest({ state, stateAt, stateBy, editedAt, editedBy, editedAgent }: KnownIssue, people: Person[]): string | null {
+  if (state === "closed") return `Closed by ${shownName(people, stateBy!)}, ${formatMoment(stateAt!)}`;
   if (editedAt !== null && editedAt > (stateAt ?? "")) {
-    return `Last changed by ${writerOf({ author: editedBy!, agent: editedAgent })}, ${formatAge(editedAt)}`;
+    return `Last changed by ${writerOf(people, { author: editedBy!, agent: editedAgent })}, ${formatAge(editedAt)}`;
   }
-  return stateAt === null ? null : `Reopened by ${stateBy}, ${formatAge(stateAt)}`;
+  return stateAt === null ? null : `Reopened by ${shownName(people, stateBy!)}, ${formatAge(stateAt)}`;
 }
 
 type ClosingProps = { isBusy: boolean; close: (ending: string) => void; cancel: () => void; children: ReactNode };
@@ -255,14 +258,14 @@ function EditKnownIssue({ knownIssue, show, close }: EditProps) {
       <h1>Edit this known issue</h1>
       {!isOpen && (
         <p className="note warning" role="alert">
-          <strong>{stateBy} closed this while you were writing, so it can’t change.</strong> Copy any text you still need.
+          <strong><Name of={stateBy!} /> closed this while you were writing, so it can’t change.</strong> Copy any text you still need.
         </p>
       )}
       {isOpen && hasChanged && (
         <div className="note warning" role="alert">
           {knownIssue.redactedAt === started.redactedAt ? (
             <>
-              <strong>{editedBy} changed this while you were writing</strong>
+              <strong><Name of={editedBy!} /> changed this while you were writing</strong>
               <p>Your text is still here. If you save it, it takes the place of theirs:</p>
             </>
           ) : (

@@ -12,6 +12,17 @@ export function findPerson(people: Person[], name: string): Person | undefined {
   return people.find((person) => person.name.toLowerCase() === name.toLowerCase());
 }
 
+/** What a member is called on every page. To mention them, others type `name`. */
+export function shownName(people: Person[], name: string): string {
+  return findPerson(people, name)?.realName ?? name;
+}
+
+/** An agent together with its member, as "Claude via alice". */
+export function writerOf(people: Person[], { author, agent }: { author: string; agent: string | null }): string {
+  const name = shownName(people, author);
+  return agent ? agentLabel(agent, name) : name;
+}
+
 /** Whom a mention names: a member, or an agent as "Claude via alice". */
 export function whoIs(people: Person[], mentioned: string): { name: string; agent: string | null } {
   const isMentioned = (name: string) => name.toLowerCase() === mentioned.toLowerCase();

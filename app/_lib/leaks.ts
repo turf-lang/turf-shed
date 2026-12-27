@@ -1,5 +1,6 @@
 import type { LeakPlace, Redaction } from "../../src/leak.ts";
-import { agentLabel } from "../../src/person.ts";
+import type { Person } from "../../src/person.ts";
+import { writerOf } from "./people.ts";
 
 export type LeakRow = { key: string; kind: LeakPlace["kind"]; name: string; about: string; where: string };
 
@@ -32,7 +33,7 @@ export const countPlaces = (count: number) => (count === 1 ? "1 place" : `${coun
 const timesIn = (count: number) => (count === 1 ? "Once" : count === 2 ? "Twice" : `${count} times`);
 
 /** One row for each entry, and one for all messages, because there can be many. */
-export function leakRows(places: LeakPlace[]): LeakRow[] {
+export function leakRows(places: LeakPlace[], people: Person[]): LeakRow[] {
   const rows: LeakRow[] = [];
   for (const place of places) {
     if (place.kind === "message") continue;
@@ -53,7 +54,7 @@ export function leakRows(places: LeakPlace[]): LeakRow[] {
       kind: "message",
       name: messages.length === 1 ? "1 message" : `${messages.length} messages`,
       about: `in ${listSome(messages.map(({ channel }) => `#${channel}`))}`,
-      where: `By ${listSome(messages.map(({ author, agent }) => (agent === null ? author : agentLabel(agent, author))))}`,
+      where: `By ${listSome(messages.map((message) => writerOf(people, message)))}`,
     });
   }
   return rows;

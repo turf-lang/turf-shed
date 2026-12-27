@@ -1,18 +1,22 @@
 import type { Decision } from "../../src/decision.ts";
+import type { Person } from "../../src/person.ts";
+import { shownName } from "../_lib/people.ts";
 import { formatAge, formatDate, formatMoment } from "../_lib/time.ts";
 import { Avatar } from "./avatar.tsx";
 import { Chevron } from "./chevron.tsx";
 import { copyLink, openInNewTab, useContextMenu } from "./context-menu.tsx";
 import Link from "./link.tsx";
+import { usePeople } from "./people.tsx";
 
 type Row = Pick<Decision, "id" | "outcome" | "owner">;
 
 export function DecisionList({ decisions }: { decisions: Decision[] }) {
+  const { people } = usePeople();
   return (
     <ul>
       {decisions.map((decision) => (
         <li key={decision.id}>
-          <DecisionRow decision={decision} about={describe(decision)} moment={decision.settledAt ?? decision.createdAt} />
+          <DecisionRow decision={decision} about={describe(decision, people)} moment={decision.settledAt ?? decision.createdAt} />
         </li>
       ))}
     </ul>
@@ -64,15 +68,15 @@ export function DecisionRow({ decision, about, moment }: { decision: Row; about:
   );
 }
 
-function describe({ id, state, owner, channel, createdAt, settledAt, settledBy, replacedBy }: Decision): string {
+function describe({ id, state, owner, channel, createdAt, settledAt, settledBy, replacedBy }: Decision, people: Person[]): string {
   switch (state) {
     case "proposed":
-      return `Decision ${id}, owned by ${owner}, proposed ${formatAge(createdAt)} in #${channel}`;
+      return `Decision ${id}, owned by ${shownName(people, owner)}, proposed ${formatAge(createdAt)} in #${channel}`;
     case "decided":
-      return `Decision ${id}, owned by ${owner}, ${formatDate(settledAt!)}`;
+      return `Decision ${id}, owned by ${shownName(people, owner)}, ${formatDate(settledAt!)}`;
     case "replaced":
       return `Decision ${id}, replaced by decision ${replacedBy!.id}`;
     case "dropped":
-      return `Decision ${id}, dropped by ${settledBy}, ${formatDate(settledAt!)}`;
+      return `Decision ${id}, dropped by ${shownName(people, settledBy!)}, ${formatDate(settledAt!)}`;
   }
 }

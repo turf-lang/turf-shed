@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { agentHueOf, findPerson, hueOf } from "../_lib/people.ts";
+import { agentHueOf, findPerson, hueOf, shownName } from "../_lib/people.ts";
 import { usePeople } from "./people.tsx";
 import { StatusMark } from "./status.tsx";
 
@@ -18,7 +18,7 @@ export function Avatar({ name, agent = null, showsStatus = false }: Props) {
           <path d="m4.5 6 4 4-4 4M11 14.5h5" />
         </svg>
       ) : (
-        Array.from(agent ?? name)[0]?.toUpperCase()
+        Array.from(agent ?? shownName(people, name))[0]?.toUpperCase()
       )}
       {status && <StatusMark status={status} />}
     </span>

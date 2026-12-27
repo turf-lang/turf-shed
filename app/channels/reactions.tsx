@@ -3,6 +3,7 @@ import { type Message, type Reaction, REACTIONS, type ReactionKind } from "../..
 import { nameThem, REACTION_LOOKS, reactionOf, withReaction } from "../_lib/reactions.ts";
 import { Floating } from "../_ui/floating.tsx";
 import { canHover, useHint } from "../_ui/hint.tsx";
+import { usePeople } from "../_ui/people.tsx";
 
 export type Reacting = {
   /** What to show, with a choice that is still being saved. */
@@ -53,6 +54,7 @@ type ReactionsProps = { reacting: Reacting; viewer: string; openPanel: () => voi
 /** What a message has so far, below its text. */
 export function Reactions({ reacting, viewer, openPanel }: ReactionsProps) {
   const { reactions, mine, hasFailed, choose } = reacting;
+  const { people } = usePeople();
   return (
     <>
       {reactions.length > 0 && (
@@ -62,7 +64,7 @@ export function Reactions({ reacting, viewer, openPanel }: ReactionsProps) {
               key={kind}
               kind={kind}
               count={by.length}
-              names={nameThem(by, viewer)}
+              names={nameThem(by, viewer, people)}
               isMine={kind === mine}
               choose={() => (canHover() ? choose(kind) : openPanel())}
             />
@@ -172,6 +174,7 @@ type PanelProps = { anchor: RefObject<HTMLElement | null>; reacting: Reacting; v
 
 /** For touch screens: the four choices, and who reacted. */
 export function ReactionPanel({ anchor, reacting, viewer, close }: PanelProps) {
+  const { people } = usePeople();
   const panel = useRef<HTMLDivElement>(null);
   const closeRef = useRef(close);
   closeRef.current = close;
@@ -218,7 +221,7 @@ export function ReactionPanel({ anchor, reacting, viewer, close }: PanelProps) {
                 <span role="img" aria-label={REACTION_LOOKS[kind].label}>
                   {REACTION_LOOKS[kind].emoji}
                 </span>
-                {nameThem(by, viewer)}
+                {nameThem(by, viewer, people)}
               </li>
             ))}
           </ul>

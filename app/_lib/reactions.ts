@@ -1,4 +1,6 @@
 import { type Reaction, REACTIONS, type ReactionKind } from "../../src/message.ts";
+import type { Person } from "../../src/person.ts";
+import { shownName } from "./people.ts";
 
 export const REACTION_LOOKS: Record<ReactionKind, { label: string; emoji: string }> = {
   like: { label: "Like", emoji: "👍" },
@@ -23,7 +25,7 @@ export function withReaction(reactions: Reaction[], name: string, kind: Reaction
 }
 
 /** Everyone who chose it, with the viewer last. */
-export function nameThem(by: string[], viewer: string): string {
-  const others = by.filter((name) => name !== viewer);
+export function nameThem(by: string[], viewer: string, people: Person[]): string {
+  const others = by.filter((name) => name !== viewer).map((name) => shownName(people, name));
   return list.format(others.length < by.length ? [...others, "you"] : others);
 }

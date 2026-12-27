@@ -6,7 +6,7 @@ import { formatAge, formatMoment } from "../_lib/time.ts";
 import { Avatar } from "./avatar.tsx";
 import { KeyRemoved } from "./leak-box.tsx";
 import { Notes } from "./notes.tsx";
-import { Profile } from "./people.tsx";
+import { Name, Profile } from "./people.tsx";
 import { PageTitle } from "./page-title.tsx";
 import { Parts } from "./parts.tsx";
 
@@ -35,10 +35,10 @@ export function HandoffSheet({ handoff, before = handoff, headingLevel: Heading 
         <div className="byline">
           <Profile who={{ name: author, agent: null }}>
             <Avatar name={author} />
-            <span className="visually-hidden">Profile of {author}</span>
+            <span className="visually-hidden">Profile of <Name of={author} /></span>
           </Profile>
           <p>
-            {handoff.state === "draft" ? "You" : author}
+            {handoff.state === "draft" ? "You" : <Name of={author} />}
             {agent && `, with ${agent}`}
             <br />
             <span className="quiet">
@@ -83,7 +83,7 @@ export function HandoffSheet({ handoff, before = handoff, headingLevel: Heading 
             <span className="quiet">Pushed</span>
           ) : (
             <span>
-              <strong>Not pushed.</strong> It may only exist on {author}’s computer.
+              <strong>Not pushed.</strong> It may only exist on <Name of={author} />’s computer.
             </span>
           )}
           {(changed.has("commit") || changed.has("pushed")) && (

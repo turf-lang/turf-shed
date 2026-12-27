@@ -1,7 +1,8 @@
 import type { Message } from "../../src/message.ts";
 import { plainText } from "../_lib/notes.ts";
-import { threadSubject, writerOf } from "../_lib/threads.ts";
+import { threadSubject } from "../_lib/threads.ts";
 import Link from "./link.tsx";
+import { Name, Writer } from "./people.tsx";
 
 export function ThreadSummary({ thread }: { thread: Message }) {
   const { channel, id, replyCount } = thread;
@@ -13,7 +14,7 @@ export function ThreadSummary({ thread }: { thread: Message }) {
       </Link>
       <br />
       <span className="quiet">
-        {replies} in #{channel}, started by {writerOf(thread)}
+        {replies} in #{channel}, started by <Writer of={thread} />
       </span>
     </p>
   );
@@ -24,7 +25,7 @@ export function ThreadPreview({ thread }: { thread: Message }) {
   return (
     <div className="decision-source">
       <span className="quiet">
-        From a thread in #{thread.channel}, started by {thread.agent ?? thread.author}
+        From a thread in #{thread.channel}, started by {thread.agent ?? <Name of={thread.author} />}
       </span>
       {threadSubject(thread) && <p>{plainText(thread.body)}</p>}
     </div>

@@ -4,7 +4,6 @@ import { useState } from "react";
 import { type Decision, DECISION_LIST_LIMIT } from "../../src/decision.ts";
 import { groupByMonth } from "../_lib/decisions.ts";
 import { loadDecisions, loadPastDecisions } from "../_lib/load-decisions.ts";
-import { writerOf } from "../_lib/threads.ts";
 import { formatAge } from "../_lib/time.ts";
 import { useLiveApi } from "../_lib/use-news.ts";
 import { DecisionList } from "../_ui/decision-list.tsx";
@@ -13,6 +12,7 @@ import { LoadResult } from "../_ui/load-result.tsx";
 import { Loading } from "../_ui/loading.tsx";
 import { Message } from "../_ui/message.tsx";
 import { PageTitle } from "../_ui/page-title.tsx";
+import { Writer } from "../_ui/people.tsx";
 import { useViewer } from "../_ui/viewer.tsx";
 
 export default function DecisionsPage() {
@@ -70,7 +70,7 @@ function OwnProposal({ proposal }: { proposal: Decision }) {
       <div className="draft-text">
         <p className="draft-next">{outcome}</p>
         <p>
-          You own this. Decision {id}, proposed by {writerOf(proposal)}, {formatAge(createdAt)}, in #{channel}
+          You own this. Decision {id}, proposed by <Writer of={proposal} />, {formatAge(createdAt)}, in #{channel}
         </p>
       </div>
       <Link className="button" href={`/decisions/${id}`}>

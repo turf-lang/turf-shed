@@ -8,7 +8,7 @@ import { copyLink, type MenuItem, openInNewTab, useContextMenu } from "./context
 import { HomeLink } from "./home-link.tsx";
 import { Icon } from "./icon.tsx";
 import Link from "./link.tsx";
-import { usePeople } from "./people.tsx";
+import { Name, usePeople } from "./people.tsx";
 import { STATUS_LABELS } from "./status.tsx";
 import { StatusMenu } from "./status-menu.tsx";
 
@@ -164,7 +164,9 @@ function UserCard({ viewer, openSettings }: { viewer: string; openSettings: () =
       >
         <Avatar name={viewer} showsStatus />
         <span className="user-name">
-          <span className="clipped">{viewer}</span>
+          <span className="clipped">
+            <Name of={viewer} />
+          </span>
           <span className="quiet">{status === null ? "Set your status" : STATUS_LABELS[status]}</span>
         </span>
       </button>

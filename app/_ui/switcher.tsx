@@ -6,11 +6,13 @@ import { getJson } from "../_lib/api.ts";
 import { closestMatch } from "../_lib/excerpt.ts";
 import { withoutOwner } from "../_lib/known-issues.ts";
 import { plainText } from "../_lib/notes.ts";
+import { shownName, writerOf } from "../_lib/people.ts";
 import { findPlaces, listPlaces, type Names } from "../_lib/places.ts";
 import { formatAge } from "../_lib/time.ts";
 import { useApi } from "../_lib/use-api.ts";
 import { explainFailure, useSearch } from "../_lib/use-search.ts";
 import { Finder, FoundText, type Option } from "./finder.tsx";
+import { usePeople } from "./people.tsx";
 
 const loadNames = (signal: AbortSignal) => getJson<Names>("/places", signal);
 
@@ -21,9 +23,10 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
   const router = useRouter();
   const [typed, setTyped] = useState("");
   const names = useApi(loadNames);
+  const { people } = usePeople();
   const places = useMemo(
-    () => listPlaces(channels, names.status === "ready" ? names.data : NO_NAMES),
-    [channels, names],
+    () => listPlaces(channels, names.status === "ready" ? names.data : NO_NAMES, people),
+    [channels, names, people],
   );
 
   const isOnlyChannels = typed.trim().startsWith("#");
@@ -34,7 +37,7 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
     const isNew = ({ key }: Option) => !named.some(({ href }) => href === key);
     const decisions = found.decisions.map(({ id, outcome, reason, owner, state }): Option => {
       const [title, text] = closestMatch([["", outcome], ["Why: ", plainText(reason)]] as const, words);
-      const source = `Decision ${id}, ${owner}${state === "decided" ? "" : `, ${state}`}`;
+      const source = `Decision ${id}, ${shownName(people, owner)}${state === "decided" ? "" : `, ${state}`}`;
       const href = `/decisions/${id}`;
       const content = <FoundText source={source} title={title} text={text} words={words} />;
       return { key: href, icon: "decision", content, choose: () => router.push(href) };
@@ -49,15 +52,17 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
       const content = <FoundText source={source} title={title} text={text} words={words} />;
       return { key: href, icon: "known-issue", content, choose: () => router.push(href) };
     });
-    const messages = found.messages.map(({ id, threadId, channel, author, agent, createdAt, body }): Option => {
-      const source = `${channel}, ${agent ? `${agent} via ${author}` : author}, ${formatAge(createdAt)}`;
+    const messages = found.messages.map((message): Option => {
+      const { id, threadId, channel, createdAt, body } = message;
+      const source = `${channel}, ${writerOf(people, message)}, ${formatAge(createdAt)}`;
       const content = <FoundText source={source} text={plainText(body)} words={words} />;
       const choose = () => router.push(`/channels/${channel}/${threadId ?? id}`);
       return { key: `message-${id}`, icon: "channel", content, choose };
     });
     const handoffs = found.handoffs.map((handoff): Option => {
       const { id, repo, branch, author, state, next, blockers, inProgress, gotchas, done } = handoff;
-      const kind = state === "draft" ? "your draft" : state === "replaced" ? `${author}, replaced` : author;
+      const writer = shownName(people, author);
+      const kind = state === "draft" ? "your draft" : state === "replaced" ? `${writer}, replaced` : writer;
       const notes = Object.entries({ Next: next, Blocked: blockers, "In progress": inProgress, Gotchas: gotchas, Done: done });
       const [title, text] = closestMatch(notes.map(([title, text]) => [title, plainText(text)] as const), words);
       const href = `/handoffs/${id}`;

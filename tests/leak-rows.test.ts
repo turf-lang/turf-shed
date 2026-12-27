@@ -12,7 +12,7 @@ test("each entry has a row that says where the key is, and how often", () => {
     { kind: "handoff", id: "b", number: null, repo: "acme/compiler", branch: "main", fields: ["next"], count: 1 },
     { kind: "decision", id: 4, title: "We ship nightly", fields: ["outcome", "reason"], count: 5 },
     { kind: "known-issue", id: 7, title: "Uploads fail", fields: ["ending"], count: 1 },
-  ]);
+  ], []);
   expect(rows.map(({ name, about, where }) => [name, about, where])).toEqual([
     ["Handoff 12", "acme/compiler on main", "Twice, in Gotchas and Done"],
     ["Your draft", "acme/compiler on main", "Once, in Next"],
@@ -22,9 +22,9 @@ test("each entry has a row that says where the key is, and how often", () => {
 });
 
 test("all messages share a row, which stays short", () => {
-  expect(leakRows([message(1, "general", "Alice")])).toMatchObject([{ name: "1 message", about: "in #general", where: "By Alice" }]);
+  expect(leakRows([message(1, "general", "Alice")], [])).toMatchObject([{ name: "1 message", about: "in #general", where: "By Alice" }]);
   const many = ["a", "b", "c", "d", "e"].map((name, id) => message(id, name, "Alice", "Claude"));
-  expect(leakRows(many)).toMatchObject([{ name: "5 messages", about: "in #a, #b, #c and 2 more", where: "By Claude via Alice" }]);
+  expect(leakRows(many, [])).toMatchObject([{ name: "5 messages", about: "in #a, #b, #c and 2 more", where: "By Claude via Alice" }]);
   expect([countPlaces(1), countPlaces(2)]).toEqual(["1 place", "2 places"]);
 });
 

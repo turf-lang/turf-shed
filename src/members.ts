@@ -1,6 +1,6 @@
-import { asObject, assertValid, findTextProblems, InputError, isText } from "./input.ts";
+import { asObject, assertValid, findTextProblems, InputError, isBlank, isText } from "./input.ts";
 import { LISTENING_MS } from "./calls.ts";
-import { ABOUT_LIMIT, type AgentProfile, type ChosenStatus, HUES, type Person, type Profile, STATUSES } from "./person.ts";
+import { ABOUT_LIMIT, type AgentProfile, type ChosenStatus, HUES, type Person, type Profile, REAL_NAME_LIMIT, STATUSES, tidyGithub } from "./person.ts";
 
 export type Member = { id: string; name: string };
 
@@ -31,7 +31,7 @@ export async function findMemberByEmail(db: D1Database, email: string): Promise<
 export async function listPeople(db: D1Database, now = new Date()): Promise<Person[]> {
   const [members, agents] = await db.batch([
     db.prepare(
-      `SELECT m.id, m.name, m.about, m.hue, m.github, p.id AS picture, m.created_at AS joinedAt, m.status, m.status_at AS statusAt
+      `SELECT m.id, m.name, m.real_name AS realName, m.about, m.hue, m.github, p.id AS picture, m.created_at AS joinedAt, m.status, m.status_at AS statusAt
       FROM members m LEFT JOIN pictures p ON p.member_id = m.id ORDER BY m.created_at, m.id`,
     ),
     db
@@ -66,13 +66,15 @@ export async function listPeople(db: D1Database, now = new Date()): Promise<Pers
 export async function setProfile(db: D1Database, memberId: string, input: unknown): Promise<Profile> {
   const fields = asObject(input);
   const names = Object.keys(fields);
-  const known = names.length > 0 && names.every((name) => ["about", "hue", "github"].includes(name));
-  if (!known) throw new InputError(["send about, hue or github, and nothing else"]);
+  const known = names.length > 0 && names.every((name) => ["realName", "about", "hue", "github"].includes(name));
+  if (!known) throw new InputError(["send realName, about, hue or github, and nothing else"]);
 
-  const about = readAbout(fields.about);
+  const realName = fields.realName === null ? "" : readLine(fields.realName);
+  const about = readLine(fields.about);
   const { hue } = fields;
   const github = readGithub(fields.github);
   assertValid([
+    ...(realName === null ? ["realName must be text or null"] : findTextProblems("realName", realName ?? "", REAL_NAME_LIMIT)),
     ...(about === null ? ["about must be text"] : findTextProblems("about", about ?? "", ABOUT_LIMIT)),
     ...(hue === undefined || hue === null || HUES.some((one) => one === hue) ? [] : [`hue must be ${HUES.join(", ")} or null`]),
     ...(github === false ? ["github must be the name of a GitHub account, or null"] : []),
@@ -80,25 +82,35 @@ export async function setProfile(db: D1Database, memberId: string, input: unknow
 
   const saved = await db
     .prepare(
-      `UPDATE members SET about = COALESCE(?2, about), hue = iif(?3, ?4, hue), github = iif(?5, ?6, github)
-      WHERE id = ?1 RETURNING about, hue, github`,
+      `UPDATE members SET about = COALESCE(?2, about), hue = iif(?3, ?4, hue), github = iif(?5, ?6, github),
+        real_name = iif(?7, ?8, real_name)
+      WHERE id = ?1 RETURNING real_name AS realName, about, hue, github`,
     )
-    .bind(memberId, about ?? null, Number(hue !== undefined), hue ?? null, Number(github !== undefined), github ?? null)
+    .bind(
+      memberId,
+      about ?? null,
+      Number(hue !== undefined),
+      hue ?? null,
+      Number(github !== undefined),
+      github ?? null,
+      Number(realName !== undefined),
+      !realName || isBlank(realName) ? null : realName,
+    )
     .first<Profile>();
   return saved!;
 }
 
 /** One line, undefined when it was not sent, or null when it is not text. */
-function readAbout(about: unknown): string | null | undefined {
-  if (about === undefined) return undefined;
-  return isText(about) ? about.replace(/\s+/g, " ").trim() : null;
+function readLine(text: unknown): string | null | undefined {
+  if (text === undefined) return undefined;
+  return isText(text) ? text.replace(/\s+/g, " ").trim() : null;
 }
 
-/** The name alone, also from "@name" or the address of the profile. Empty text takes it away. False when it is no name. */
+/** Empty text takes the name away. False when it cannot be one. */
 function readGithub(github: unknown): string | null | undefined | false {
   if (github === undefined || github === null) return github;
   if (!isText(github)) return false;
-  const name = github.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\/|^@/i, "").replace(/\/$/, "");
+  const name = tidyGithub(github);
   if (name === "") return null;
   return /^[a-z\d][a-z\d_-]{0,38}$/i.test(name) && name;
 }

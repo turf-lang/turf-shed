@@ -2,13 +2,13 @@ import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from "rea
 import type { Answered } from "../../src/message.ts";
 import { ApiError } from "../_lib/api.ts";
 import { plainText } from "../_lib/notes.ts";
-import { writerOf } from "../_lib/threads.ts";
 import { keepUnsent, readUnsent } from "../_lib/unsent.ts";
 import { useMentionPicker } from "./mention-picker.tsx";
 import { isSendKey } from "./send-key.ts";
 import { TypingLine, useTypingNotice } from "./typing-line.tsx";
 import type { Answering } from "./use-answering.ts";
 import { Icon } from "../_ui/icon.tsx";
+import { Writer } from "../_ui/people.tsx";
 
 type Props = {
   channel: string;
@@ -134,7 +134,7 @@ function ReplyingTo({ answered, cancel }: { answered: Answered; cancel: () => vo
   return (
     <div className="replying">
       <p>
-        Replying to <strong>{writerOf(answered)}</strong>
+        Replying to <strong><Writer of={answered} /></strong>
       </p>
       <p className="quiet">{answered.start ? plainText(answered.start) : "Message deleted"}</p>
       <button type="button" className="icon-button" aria-label="Cancel the reply" onClick={cancel}>
