@@ -144,6 +144,20 @@ test("channel mistakes are explained", async () => {
   }
 });
 
+test("an agent points to one known issue in a message, and is told why two are refused", async () => {
+  const { knownIssue } = await callOk(alice, "save_known_issue", {
+    channel: "general",
+    repo: "acme/compiler",
+    problem: "Release builds stop",
+  });
+  const reference = `@issue:${knownIssue.id}`;
+  const { message } = await callOk(bob, "post_message", { channel: "general", body: `This is ${reference}` });
+  expect(message.mentionedKnownIssue).toMatchObject({ id: knownIssue.id, problem: "Release builds stop" });
+  const refused = await call(bob, "post_message", { channel: "general", body: `${reference} or @decision:1` });
+  expect(refused.failed).toBe(true);
+  expect(refused.text).toContain("only one decision or known issue");
+});
+
 test("an agent proposes, a person decides, and a teammate's agent finds it from the thread or by a word", async () => {
   const { message } = await callOk(bob, "post_message", { channel: "general", body: "Can we reuse error codes?" });
   const { decision, url } = await callOk(alice, "propose_decision", {

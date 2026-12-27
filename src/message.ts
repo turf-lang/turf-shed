@@ -39,6 +39,10 @@ export type Message = {
   knownIssues: ThreadKnownIssue[];
   /** The names of the members it mentions. */
   mentions: string[];
+  /** The decision it points to with `@decision:12`. A message points to one decision or one known issue, or to neither. */
+  mentionedDecision: ThreadDecision | null;
+  /** The known issue it points to with `@issue:7`. */
+  mentionedKnownIssue: ThreadKnownIssue | null;
   /** For a reply, the count and time are those of the thread it belongs to. */
   replyCount: number;
   lastReplyAt: string | null;

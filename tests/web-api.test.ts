@@ -373,3 +373,14 @@ test("another site cannot add, change, close or reopen a known issue, and neithe
   }
   expect((await call("alice", "GET", "/known-issues")).body.knownIssues).toEqual([added]);
 });
+
+test("a person is told why a message with two references is not sent", async () => {
+  const { id } = (await call("alice", "POST", "/channels/general/known-issues", knownIssue)).body.knownIssue;
+  const post = (body: string) => call("bob", "POST", "/channels/general/messages", { body });
+  const sent = await post(`Is it @issue:${id}?`);
+  expect(sent).toMatchObject({ status: 201, body: { message: { mentionedKnownIssue: { id } } } });
+  const refused = { status: 400, body: { problems: [expect.stringContaining("only one decision or known issue")] } };
+  expect(await post(`@issue:${id} or @decision:1`)).toMatchObject(refused);
+  const edit = { body: `@issue:${id} or @decision:1` };
+  expect(await call("bob", "PATCH", `/messages/${sent.body.message.id}`, edit)).toMatchObject(refused);
+});

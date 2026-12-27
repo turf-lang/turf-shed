@@ -5,7 +5,7 @@ export type Mention = { start: number; end: number; name: string };
 /** Finds each `@Name` outside code. Names can hold spaces, so the longest one that fits wins. */
 export function findMentions(text: string, names: string[]): Mention[] {
   const longestFirst = [...names].sort((a, b) => b.length - a.length);
-  const readable = text.replace(CODE, (code) => " ".repeat(code.length));
+  const readable = hideCode(text);
   const found: Mention[] = [];
   // An @ inside an email address or a link is not a mention.
   for (const { index } of readable.matchAll(/(?<![\p{L}\p{N}_@./-])@/gu)) {
@@ -18,4 +18,23 @@ export function findMentions(text: string, names: string[]): Mention[] {
     if (name) found.push({ start: index, end: start + name.length, name });
   }
   return found;
+}
+
+/** What a message can point to: `@decision:12` or `@issue:7`. */
+export type Reference = { start: number; end: number; kind: "decision" | "issue"; id: number };
+
+/** Finds each reference outside code, whether or not there is such a decision or known issue. */
+export function findReferences(text: string): Reference[] {
+  const matches = hideCode(text).matchAll(/(?<![\p{L}\p{N}_@./-])@(decision|issue):(\d{1,9})(?![\p{L}\p{N}_-])/giu);
+  return Array.from(matches, ({ index, 0: found, 1: kind, 2: id }) => ({
+    start: index,
+    end: index + found.length,
+    kind: kind!.toLowerCase() as Reference["kind"],
+    id: Number(id),
+  }));
+}
+
+/** Every other character keeps its place. */
+function hideCode(text: string): string {
+  return text.replace(CODE, (code) => " ".repeat(code.length));
 }

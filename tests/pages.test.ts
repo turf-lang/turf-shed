@@ -109,6 +109,8 @@ function message(id: number, changes: Partial<Message> = {}): Message {
     decisions: [],
     knownIssueId: null,
     knownIssues: [],
+    mentionedDecision: null,
+    mentionedKnownIssue: null,
     mentions: [],
     replyCount: 0,
     lastReplyAt: null,
