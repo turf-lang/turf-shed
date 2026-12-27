@@ -1,8 +1,9 @@
 import { InputError } from "../src/input.ts";
+import { generateSigningKey } from "../src/push.ts";
 import { TOKEN_DAYS } from "../src/token.ts";
 import { DAY_MS, generateToken, hashToken, parseAgentName } from "../src/tokens.ts";
 import { quote, removeAccess } from "./admin-sql.ts";
-import { fail, parseTarget, query as runQuery } from "./wrangler.ts";
+import { fail, hasSecret, parseTarget, query as runQuery, saveSecret } from "./wrangler.ts";
 
 const USAGE = `Usage (add --remote for the deployed database):
   pnpm admin add-member <name>
@@ -13,7 +14,8 @@ const USAGE = `Usage (add --remote for the deployed database):
   pnpm admin list-tokens
   pnpm admin revoke-token <token id>
   pnpm admin set-handoff-channel <channel>
-  pnpm admin clear-handoff-channel`;
+  pnpm admin clear-handoff-channel
+  pnpm admin set-push-key [replace]`;
 
 const { remote, args: [command, ...args] } = parseTarget(process.argv.slice(2));
 const query = (sql: string) => runQuery(sql, remote);
@@ -91,6 +93,14 @@ Their messages and handoffs stay. Remove their email from your Cloudflare Access
 } else if (command === "clear-handoff-channel" && args.length === 0) {
   query("DELETE FROM handoff_channel");
   console.log("Published handoffs are no longer posted in a channel.");
+} else if (command === "set-push-key" && (args.length === 0 || (args.length === 1 && args[0] === "replace"))) {
+  if (args.length === 0 && hasSecret("PUSH_KEY", remote)) {
+    fail("There is a key already. Add `replace` for a new one, which turns notifications off on every device.");
+  }
+  saveSecret("PUSH_KEY", JSON.stringify(await generateSigningKey()), remote);
+  // Devices accept only messages signed with the key they were turned on with.
+  query("DELETE FROM devices");
+  console.log("Saved. Members can now turn notifications on in their settings.");
 } else {
   fail(USAGE);
 }

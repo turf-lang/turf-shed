@@ -2,6 +2,7 @@ import { type Context, Hono } from "hono";
 import { type LoggedInEnv, requireLogin } from "./auth.ts";
 import { DECISION_STATES, parseSettlement } from "./decision-input.ts";
 import { CHANGE_ERRORS, countProposals, listDecisions, recordDecision, settleProposal } from "./decisions.ts";
+import { findDevice, parseEndpoint, readDeviceState, removeDevice, removeOtherDevices, saveDevice } from "./devices.ts";
 import { discardDraft, listHandoffs, publishDraft, searchHandoffs } from "./handoffs.ts";
 import {
   answerProposal,
@@ -38,9 +39,13 @@ import {
   takeReactionBack,
 } from "./messages.ts";
 import { listNews } from "./news.ts";
+import { forgetGone, TEST_NOTIFICATION } from "./notifications.ts";
+import { publicKeyOf, push, readSigningKey } from "./push.ts";
 import { parseSearch, SEARCH_LIMIT } from "./search.ts";
 import { TOKEN_LIMIT } from "./token.ts";
 import { createToken, listTokens, revokeToken } from "./tokens.ts";
+
+const NOT_SET_UP = "Notifications are not set up on this copy of Shed";
 
 export const webApi = new Hono<LoggedInEnv>();
 
@@ -79,6 +84,41 @@ webApi.delete("/me/tokens/:id", announces("people"), async (c) =>
     ? c.body(null, 204)
     : c.json({ error: "You have no token with this id that works" }, 404),
 );
+
+// The address of a device comes in the body, because whoever has it can reach the device, and addresses are written to logs.
+webApi.post("/me/devices/find", async (c) => {
+  const input = asObject(await readJson(c.req.raw));
+  const endpoint = input.endpoint === null ? null : parseEndpoint(input);
+  const signingKey = readSigningKey(c.env);
+  const state = await readDeviceState(c.env.DB, c.var.actor.memberId, endpoint);
+  return c.json({ key: signingKey && publicKeyOf(signingKey), ...state });
+});
+
+webApi.put("/me/devices", async (c) => {
+  if (!readSigningKey(c.env)) return c.json({ error: NOT_SET_UP }, 409);
+  return c.json(await saveDevice(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw)));
+});
+
+webApi.post("/me/devices/test", async (c) => {
+  const signingKey = readSigningKey(c.env);
+  if (!signingKey) return c.json({ error: NOT_SET_UP }, 409);
+  const device = await findDevice(c.env.DB, c.var.actor.memberId, parseEndpoint(await readJson(c.req.raw)));
+  if (!device) return c.json({ error: "Notifications are off on this device" }, 404);
+  const navigate = new URL("/for-you", c.env.SHED_URL).href;
+  const result = await push(device, { ...TEST_NOTIFICATION, navigate }, signingKey, c.env.SHED_URL);
+  if (result === "gone") await forgetGone(c.env.DB, [device.endpoint]);
+  return c.json({ result });
+});
+
+webApi.post("/me/devices/remove", async (c) => {
+  await removeDevice(c.env.DB, c.var.actor.memberId, parseEndpoint(await readJson(c.req.raw)));
+  return c.body(null, 204);
+});
+
+webApi.post("/me/devices/remove-others", async (c) => {
+  await removeOtherDevices(c.env.DB, c.var.actor.memberId, parseEndpoint(await readJson(c.req.raw)));
+  return c.body(null, 204);
+});
 
 webApi.get("/live", (c) =>
   c.req.header("Upgrade")?.toLowerCase() === "websocket"

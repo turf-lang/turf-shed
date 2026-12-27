@@ -59,6 +59,38 @@ export function query(sql: string, remote: boolean): Record<string, unknown>[] {
   }
 }
 
+const LOCAL_SECRETS = ".dev.vars";
+
+/** Whether the deployed Worker, or the local one, has a secret with this name. */
+export function hasSecret(name: string, remote: boolean): boolean {
+  if (!remote) return name in readLocalSecrets();
+  const args = ["exec", "wrangler", "secret", "list", "--format", "json", ...remoteConfigArgs()];
+  try {
+    const output = execFileSync("pnpm", args, { encoding: "utf8", env: wranglerEnv(), stdio: ["ignore", "pipe", "inherit"] });
+    return (JSON.parse(output.slice(output.indexOf("["))) as { name: string }[]).some((secret) => secret.name === name);
+  } catch {
+    fail("Could not read which secrets the Worker has. Deploy it first with `pnpm ship --remote`.");
+  }
+}
+
+/** The value goes through standard input, because other programs can read the arguments of a command. */
+export function saveSecret(name: string, value: string, remote: boolean): void {
+  if (remote) {
+    const args = ["exec", "wrangler", "secret", "put", name, ...remoteConfigArgs()];
+    try {
+      execFileSync("pnpm", args, { input: value, env: wranglerEnv(), stdio: ["pipe", "inherit", "inherit"] });
+    } catch {
+      fail("The secret was not saved; see the output above.");
+    }
+    return;
+  }
+  const kept = existsSync(LOCAL_SECRETS) ? readFileSync(LOCAL_SECRETS, "utf8").split("\n") : [];
+  const others = kept.filter((line) => line.trim() && !line.startsWith(`${name}=`));
+  writeFileSync(LOCAL_SECRETS, [...others, `${name}=${value}`, ""].join("\n"), { mode: 0o600 });
+}
+
+const readLocalSecrets = () => (existsSync(LOCAL_SECRETS) ? parseEnv(readFileSync(LOCAL_SECRETS, "utf8")) : {});
+
 function reasonIn(output: string): string {
   try {
     return JSON.parse(output.slice(output.indexOf("{"))).error.text;
@@ -92,6 +124,8 @@ export function remoteConfigArgs(): string[] {
       ACCESS_TEAM_DOMAIN: settings.ACCESS_TEAM_DOMAIN ?? "",
       ACCESS_AUD: settings.ACCESS_AUD ?? "",
       LOCAL_LOGIN_EMAIL: "",
+      SHED_URL: `https://${settings.SHED_DOMAIN}`,
+      // PUSH_KEY is left out, because a variable would replace the secret of the same name.
     },
     routes: [{ pattern: settings.SHED_DOMAIN, custom_domain: true }],
     d1_databases: [{ ...database, database_id: settings.SHED_DATABASE_ID }],

@@ -143,9 +143,9 @@ are done:
 Piece 12 is built in steps, with a review after each:
 
 1. What is agreed (done)
-2. A trial on real phones, behind the same kind of login as Shed
-3. Screen design, approved before any screen is built
-4. The rules, the tables and the sending, with tests
+2. A trial on real phones, behind the same kind of login as Shed (running)
+3. Screen design, approved before any screen is built (done)
+4. The rules, the tables and the sending, with tests (done)
 5. The browser part and the screens
 6. Deployment
 
@@ -227,6 +227,8 @@ What people get:
   their other devices, for a phone that was lost.
 - **Signing out turns the device off, and removing someone's access turns off all of theirs.** A login that only ran out does
   not, or a phone would go quiet without saying so.
+- **"For you" offers to turn them on**, until the member chooses. It is the page where someone new starts, and a switch that is
+  only in the settings would be found by few.
 - **They replace the notifications that need an open tab**, so that there is one kind and nobody is told twice.
 - **On an iPhone, Shed has to be on the home screen first**, which is Apple's rule. On a computer the browser has to be running.
 - **Left out for now:** quiet hours, which phones have themselves, muting a channel, email, and notifications about drafts.
@@ -239,6 +241,8 @@ How it works:
   computer, and a request to a Worker has 10 ms on the free plan. The object has 30 seconds, and already hears of every change.
 - **Who to tell comes from the same tables as "For you"**, so the two cannot disagree. A mark for each member says how far they
   have been told, so a signal that is lost or comes twice does no harm.
+- **An open page says once a minute that it is being used**, and at once when it is not any more. If it stops saying so, it counts
+  as left after 90 seconds. Twenty of these messages count as one request.
 - **The object keeps one alarm and nothing else**, for looking again at what someone had not read. D1 stays the only source of truth.
 - **A member has at most 5 devices**, and a new one replaces the oldest, because a request on the free plan can reach only 50
   other servers.
@@ -251,7 +255,7 @@ How it works:
 ## Architecture
 
 - **One Worker, plain Hono, D1 as the only source of truth.** The API comes before any UI. Live updates are a layer
-  on top of D1 and store nothing.
+  on top of D1 and store no data.
 - **The MCP server is part of the Worker**, so members add a URL and a token and install nothing. It uses the official
   `@modelcontextprotocol/server` package and keeps no sessions.
 - **Wrangler for tooling**, the same as TurfLang's other Workers.
