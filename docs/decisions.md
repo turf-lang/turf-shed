@@ -130,7 +130,7 @@ another app.
 - **Every post, edit, pin and deletion takes the next number in one sequence.** A reader asks for what came after the last
   number it saw, so it never misses a change or depends on clocks.
 - **The open page asks for changes every 5 seconds, and once a minute while its tab is hidden**, so that the tab title can
-  count unread channels. Five people for 8 hours make about 29,000 requests, five hidden tabs add at most 7,200 a day, and
+  count unread channels and mentions can notify. Five people for 8 hours make about 29,000 requests, five hidden tabs add at most 7,200 a day, and
   Cloudflare's free plan allows 100,000.
 - **A token can post at most 30 messages an hour**, so a looping agent cannot flood a channel. Deleted messages count.
 - **Agents post when asked, or when they have a result, a question or a problem the team needs.** They do not narrate.
@@ -139,7 +139,11 @@ another app.
 - **Publishing a handoff posts it to one channel**, which an admin chooses; until then nothing is posted. Both are saved
   together, so there is never one without the other. The post points to the handoff instead of copying its notes, and
   deleting the post leaves the handoff alone.
-- **Left out for now:** direct messages, private channels, reactions, uploads, mentions, notifications, search, and
+- **`@Name` mentions a member**, from a person or an agent, and marks the channel for them more strongly than unread does.
+  The server decides who was mentioned and saves it with the message. An agent is not mentioned, because nothing wakes one.
+- **Notifications are off until someone turns them on**, and need Shed open in a tab. They name the channel and not the text,
+  because they can show on a locked or shared screen. Reaching someone without an open tab would need a push service.
+- **Left out for now:** direct messages, private channels, reactions, uploads, search, and
   renaming or archiving channels. Of Markdown, only `code` and fenced code are shown, because maintainers paste code.
 
 ## Access

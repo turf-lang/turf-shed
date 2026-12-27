@@ -6,7 +6,7 @@ import { rememberChannel } from "../_lib/last-channel.ts";
 import { type FailureReason, failureReason } from "../_lib/use-api.ts";
 
 const POLL_MS = 5_000;
-/** Only the unread count in the tab title needs a hidden page to keep asking. */
+/** Only the tab title's unread count and mention alerts need a hidden page to keep asking. */
 const HIDDEN_POLL_MS = 60_000;
 
 type Page = { messages: Message[]; cursor: number };
@@ -77,7 +77,7 @@ export function useChat(channel: string | null) {
       }
       const latest = cursor === null ? await open(channel) : await update(channel);
       const isVisible = document.visibilityState === "visible";
-      setChannels(isVisible ? latest.map((c) => (c.name === channel ? { ...c, unread: false } : c)) : latest);
+      setChannels(isVisible ? latest.map((c) => (c.name === channel ? { ...c, unread: false, mentionId: 0 } : c)) : latest);
       if (!isVisible) return;
       isRead = true;
       if (latest.some((c) => c.name === channel && c.unread)) await markRead(channel, cursor!);
@@ -150,7 +150,7 @@ export function useChat(channel: string | null) {
     async (message: Message) => {
       await deleteMessage(message.id);
       const replyCount = message.threadId === null ? message.replyCount : message.replyCount - 1;
-      const erased = { body: "", pinnedAt: null, pinnedBy: null, deletedAt: new Date().toISOString() };
+      const erased = { body: "", mentions: [], pinnedAt: null, pinnedBy: null, deletedAt: new Date().toISOString() };
       receive(message.channel, [{ ...message, ...erased, replyCount }]);
     },
     [receive],
@@ -158,7 +158,7 @@ export function useChat(channel: string | null) {
 
   const markChannelRead = useCallback(async ({ name, cursor }: Channel) => {
     await markRead(name, cursor);
-    setChannels((list) => list && list.map((c) => (c.name === name ? { ...c, unread: false } : c)));
+    setChannels((list) => list && list.map((c) => (c.name === name ? { ...c, unread: false, mentionId: 0 } : c)));
   }, []);
 
   const conversation = loaded?.channel === channel ? loaded : null;

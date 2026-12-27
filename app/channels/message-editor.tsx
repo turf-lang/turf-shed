@@ -1,5 +1,6 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../_lib/api.ts";
+import { useMentionPicker } from "./mention-picker.tsx";
 import { isSendKey } from "./send-key.ts";
 
 type Props = { body: string; save: (body: string) => Promise<void>; close: () => void };
@@ -9,7 +10,9 @@ export function MessageEditor({ body, save, close }: Props) {
   const [isSaving, setIsSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
+  const textarea = useRef<HTMLTextAreaElement>(null);
   const problemId = useId();
+  const picker = useMentionPicker(textarea, text, setText);
 
   useEffect(() => {
     form.current!.scrollIntoView({ block: "nearest" });
@@ -37,6 +40,7 @@ export function MessageEditor({ body, save, close }: Props) {
   }
 
   function onKeyDown(event: KeyboardEvent) {
+    if (picker.takeKey(event)) return;
     if (event.key === "Escape" && !event.nativeEvent.isComposing) {
       // In a thread, Escape would also close the thread.
       event.stopPropagation();
@@ -51,17 +55,23 @@ export function MessageEditor({ body, save, close }: Props) {
     <form className="post-editor" ref={form} onSubmit={submit} onKeyDown={onKeyDown}>
       <div className="composer-box">
         <textarea
+          {...picker.field}
+          ref={textarea}
           autoFocus
           rows={1}
           value={text}
           maxLength={4_000}
           readOnly={isSaving}
           onFocus={(event) => event.target.setSelectionRange(text.length, text.length)}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            picker.track(event.target);
+          }}
           aria-label="Edit message"
           aria-describedby={problem ? problemId : undefined}
         />
       </div>
+      {picker.list}
       {problem && (
         <p id={problemId} className="problem" role="alert">
           {problem}

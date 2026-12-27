@@ -126,7 +126,7 @@ export function MessageItem({ entry, viewer, chat, editing, isInThread = false }
           {isEditing && (
             <MessageEditor body={body} save={(next) => chat.edit(message, next)} close={() => editing.set(null)} />
           )}
-          {!deletedAt && !isEditing && <MessageBody text={body} />}
+          {!deletedAt && !isEditing && <MessageBody message={message} viewer={viewer} />}
           {!deletedAt && !isEditing && (editedAt || pinnedAt) && (
             <p className="post-marks quiet">
               {editedAt && <span title={formatMoment(editedAt)}>Edited</span>}

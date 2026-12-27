@@ -300,6 +300,39 @@ describe("pinning", () => {
   });
 });
 
+describe("mentions", () => {
+  const mentionOf = async (member: string) =>
+    (await listChannels(db, member)).find((c) => c.name === "general")!.mentionId;
+
+  test("mark the channel for the member until they read it", async () => {
+    const message = await post(alice, "Can @bob look? cc @nobody");
+    expect(message.mentions).toEqual(["Bob"]);
+    await post(alice, "Something else");
+    expect(await mentionOf("bob")).toBe(message.id);
+    expect(await mentionOf("alice")).toBe(0);
+    await markRead(db, "bob", "general", await cursorOf());
+    expect(await mentionOf("bob")).toBe(0);
+  });
+
+  test("reach a member from their own agent, but not from themselves", async () => {
+    await post(alice, "Note to @Alice");
+    expect(await mentionOf("alice")).toBe(0);
+    const asked = await post(await agentOf("alice"), "@Alice, which one?");
+    expect(await mentionOf("alice")).toBe(asked.id);
+  });
+
+  test("follow an edit, and go with the message", async () => {
+    const { id } = await post(alice, "Can @Bob look?");
+    expect((await editMessage(db, "alice", id, { body: "Never mind" }))!.mentions).toEqual([]);
+    expect(await mentionOf("bob")).toBe(0);
+    await editMessage(db, "alice", id, { body: "@Bob, after all" });
+    expect(await mentionOf("bob")).toBe(id);
+    await deleteMessage(db, "alice", id);
+    expect(await mentionOf("bob")).toBe(0);
+    expect((await listMessages(db, "general"))!.messages[0]!.mentions).toEqual([]);
+  });
+});
+
 describe("unread marks", () => {
   test("belong to each member and skip their own messages", async () => {
     await post(alice, "News");

@@ -11,6 +11,8 @@ export type Channel = {
   unread: boolean;
   /** 0 when the viewer has never read the channel. */
   lastReadId: number;
+  /** The newest unread message that mentions the viewer, or 0. */
+  mentionId: number;
 };
 
 /** What a message shows of the handoff it announces. */
@@ -25,6 +27,8 @@ export type Message = {
   /** Empty once the message is deleted. */
   body: string;
   handoff: AnnouncedHandoff | null;
+  /** The names of the members it mentions. */
+  mentions: string[];
   /** For a reply, the count and time are those of the thread it belongs to. */
   replyCount: number;
   lastReplyAt: string | null;

@@ -82,7 +82,7 @@ export function Sidebar(props: Props) {
             {isAdding && <NewChannel onDone={() => setIsAdding(false)} />}
             <ul>
               {channels.map((channel) => {
-                const { name, unread } = channel;
+                const { name, unread, mentionId } = channel;
                 return (
                   <li key={name}>
                     <Link
@@ -105,6 +105,12 @@ export function Sidebar(props: Props) {
                       {unread && (
                         <span className="unread">
                           <span className="visually-hidden">Unread</span>
+                        </span>
+                      )}
+                      {mentionId > 0 && (
+                        <span className="count">
+                          <span aria-hidden="true">@</span>
+                          <span className="visually-hidden">You were mentioned</span>
                         </span>
                       )}
                     </Link>

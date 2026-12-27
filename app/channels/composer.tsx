@@ -1,5 +1,6 @@
 import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from "react";
 import { ApiError } from "../_lib/api.ts";
+import { useMentionPicker } from "./mention-picker.tsx";
 import { isSendKey } from "./send-key.ts";
 
 const unsent = new Map<string, string>();
@@ -12,7 +13,9 @@ export function Composer({ draftKey, label, send, editLast }: Props) {
   const [isSending, setIsSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
+  const textarea = useRef<HTMLTextAreaElement>(null);
   const problemId = useId();
+  const picker = useMentionPicker(textarea, text, change);
 
   function change(next: string) {
     setText(next);
@@ -36,6 +39,7 @@ export function Composer({ draftKey, label, send, editLast }: Props) {
   }
 
   function onKeyDown(event: KeyboardEvent) {
+    if (picker.takeKey(event)) return;
     if (event.key === "ArrowUp" && !text && !event.nativeEvent.isComposing) {
       event.preventDefault();
       editLast();
@@ -52,13 +56,19 @@ export function Composer({ draftKey, label, send, editLast }: Props) {
           {problem}
         </p>
       )}
+      {picker.list}
       <div className="composer-box">
         <textarea
+          {...picker.field}
+          ref={textarea}
           rows={1}
           value={text}
           maxLength={4_000}
           readOnly={isSending}
-          onChange={(event) => change(event.target.value)}
+          onChange={(event) => {
+            change(event.target.value);
+            picker.track(event.target);
+          }}
           onKeyDown={onKeyDown}
           placeholder={label}
           aria-label={label}

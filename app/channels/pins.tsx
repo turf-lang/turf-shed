@@ -8,7 +8,7 @@ import { Avatar } from "../_ui/avatar.tsx";
 import { MessageBody } from "./message-body.tsx";
 
 /** The button in a channel's header, and the list of pinned messages it opens. */
-export function Pins({ channel }: { channel: string }) {
+export function Pins({ channel, viewer }: { channel: string; viewer: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -43,13 +43,13 @@ export function Pins({ channel }: { channel: string }) {
         onBeforeToggle={place}
         onToggle={(event) => setIsOpen(event.newState === "open")}
       >
-        {isOpen && <PinList channel={channel} close={() => panel.current!.hidePopover()} />}
+        {isOpen && <PinList channel={channel} viewer={viewer} close={() => panel.current!.hidePopover()} />}
       </div>
     </>
   );
 }
 
-function PinList({ channel, close }: { channel: string; close: () => void }) {
+function PinList({ channel, viewer, close }: { channel: string; viewer: string; close: () => void }) {
   const pins = useApi(
     useCallback(
       (signal: AbortSignal) =>
@@ -73,7 +73,7 @@ function PinList({ channel, close }: { channel: string; close: () => void }) {
       <ul>
         {messages.map((message) => (
           <li key={message.id}>
-            <Pin message={message} close={close} />
+            <Pin message={message} viewer={viewer} close={close} />
           </li>
         ))}
       </ul>
@@ -84,8 +84,8 @@ function PinList({ channel, close }: { channel: string; close: () => void }) {
   );
 }
 
-function Pin({ message, close }: { message: Message; close: () => void }) {
-  const { id, channel, threadId, author, agent, body, createdAt, handoff, pinnedBy } = message;
+function Pin({ message, viewer, close }: { message: Message; viewer: string; close: () => void }) {
+  const { id, channel, threadId, author, agent, createdAt, handoff, pinnedBy } = message;
   return (
     <article className="pin">
       <Avatar name={agent ?? author} isAgent={agent !== null} />
@@ -97,7 +97,7 @@ function Pin({ message, close }: { message: Message; close: () => void }) {
             {formatMoment(createdAt)}
           </time>
         </p>
-        <MessageBody text={body} />
+        <MessageBody message={message} viewer={viewer} />
         <p className="post-marks quiet">
           <span>Pinned by {pinnedBy}</span>
           <Link href={handoff ? `/handoffs/${handoff.id}` : `/channels/${channel}/${threadId ?? id}`} onClick={close}>

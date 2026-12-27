@@ -33,7 +33,7 @@ export function Conversation({ channel, conversation, chat, viewer }: Props) {
           <span aria-hidden="true"># </span>
           {channel}
         </h1>
-        {conversation && <Pins channel={channel} />}
+        {conversation && <Pins channel={channel} viewer={viewer} />}
       </header>
       {!conversation && chat.problem === "not-found" && (
         <MissingPane href="/channels">There’s no channel with this name.</MissingPane>

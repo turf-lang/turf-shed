@@ -1135,7 +1135,7 @@ button.sidebar-link {
 }
 
 @media (pointer: coarse) {
-  .needs-keyboard {
+  .desktop-only {
     display: none;
   }
 }
@@ -1406,6 +1406,7 @@ button.sidebar-link {
 }
 
 .composer {
+  position: relative;
   flex: none;
   display: grid;
   gap: 8px;
@@ -1453,6 +1454,61 @@ button.sidebar-link {
   display: flex;
   gap: 8px;
 }
+
+.mention {
+  padding: 1px 4px;
+  border-radius: var(--radius-small);
+  background: var(--soft);
+  font-weight: 500;
+}
+
+.mention[data-viewer] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.mention-list {
+  max-width: 320px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--page);
+}
+
+.composer .mention-list {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 4px);
+  left: var(--gutter);
+  width: calc(100% - 2 * var(--gutter));
+  box-shadow: 0 8px 24px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.5));
+}
+
+.mention-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: var(--radius-small);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.mention-list li + li::before {
+  display: none;
+}
+
+.mention-list li[aria-selected="true"] {
+  background: var(--soft);
+}
+
+.mention-list .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 0.8125rem;
+}
+
 
 .post-marks {
   display: flex;

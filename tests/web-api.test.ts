@@ -178,6 +178,11 @@ test("a person edits only their own messages", async () => {
   expect((await call("alice", "PATCH", `/messages/${id}`, { body: "" })).status).toBe(400);
 });
 
+test("a signed-in person sees their teammates' names and nothing else about them", async () => {
+  expect(await call("alice", "GET", "/members")).toEqual({ status: 200, body: { members: ["Alice", "Bob"] } });
+  expect((await call("stranger", "GET", "/members")).status).toBe(403);
+});
+
 test("a person pins and unpins a teammate's message", async () => {
   const { id } = (await call("alice", "POST", "/channels/general/messages", { body: "Rule" })).body.message;
   expect(await call("bob", "PUT", `/messages/${id}/pin`)).toMatchObject({ status: 200, body: { message: { pinnedBy: "Bob" } } });

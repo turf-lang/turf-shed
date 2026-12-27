@@ -1,12 +1,14 @@
 import { expect, test } from "vitest";
 import { arrange, arrangeThread, lastEditable, mergeMessages, parseBody, selectMessages } from "../app/_lib/chat.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
+import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.ts";
 import { parseNotes, plainText } from "../app/_lib/notes.ts";
 import { findPlaces, type Place } from "../app/_lib/places.ts";
 import { parsePreferences } from "../app/_lib/preferences.ts";
 import { formatAge, formatDay } from "../app/_lib/time.ts";
 import type { Handoff, HandoffState } from "../src/handoff.ts";
-import type { Message } from "../src/message.ts";
+import { findMentions } from "../src/mentions.ts";
+import type { Channel, Message } from "../src/message.ts";
 
 function handoff(id: string, state: HandoffState, repo = "example/compiler"): Handoff {
   return {
@@ -94,6 +96,7 @@ function message(id: number, changes: Partial<Message> = {}): Message {
     agent: null,
     body: `${id}`,
     handoff: null,
+    mentions: [],
     replyCount: 0,
     lastReplyAt: null,
     createdAt: new Date(2026, 5, 15, 9, id).toISOString(),
@@ -201,7 +204,7 @@ test("fenced code is kept exactly, apart from the text around it", () => {
 
 test("saved preferences are kept, and anything missing or unknown falls back to its default", () => {
   const defaults = parsePreferences(null);
-  const chosen = { palette: "plum", appearance: "dark", enterSends: false, sidebar: "hidden" };
+  const chosen = { palette: "plum", appearance: "dark", enterSends: false, notifies: true, sidebar: "hidden" };
   expect(parsePreferences(JSON.stringify(chosen))).toEqual(chosen);
   expect(parsePreferences(JSON.stringify({ palette: "neon", appearance: "dark" }))).toEqual({
     ...defaults,
@@ -282,4 +285,46 @@ test("places match every word typed, with the best names first", () => {
   expect(labels("ALICE main")).toEqual(["Decompiler notes"]);
   expect(labels("")).toHaveLength(3);
   expect(labels("zzz")).toEqual([]);
+});
+
+test.each([
+  ["@alice, look", ["Alice"]],
+  ["(@Ann Lee) and @ann", ["Ann Lee", "Ann"]],
+  ["@Ann Leeds", ["Ann"]],
+  ["@annie @alice_2 @alice-b", []],
+  ["mail bob@alice.example or https://a.example/@alice", []],
+  ["`@alice` and\n```\n@alice\n```", []],
+  ["@@alice", []],
+])("the mentions in %j are found", (text, expected) => {
+  expect(findMentions(text, ["Ann", "Ann Lee", "Alice"]).map(({ name }) => name)).toEqual(expected);
+});
+
+test("a mention is set apart in the text, and only for the names it was saved with", () => {
+  expect(parseBody("hi @Alice!", ["Alice"])).toEqual([
+    {
+      kind: "text",
+      parts: [
+        { kind: "text", text: "hi " },
+        { kind: "mention", text: "@Alice" },
+        { kind: "text", text: "!" },
+      ],
+    },
+  ]);
+  expect(textOf("hi @Alice!")).toEqual([["text", "hi @Alice!"]]);
+});
+
+test("teammates are suggested for the @ just before the caret", () => {
+  expect(mentionBefore("hey @al", 7)).toEqual({ start: 4, typed: "al" });
+  expect(mentionBefore("@", 1)).toEqual({ start: 0, typed: "" });
+  expect(mentionBefore("hey @al there", 13)).toBeNull();
+  expect(mentionBefore("bob@al", 6)).toBeNull();
+  expect(suggestNames(["Alice", "Ann Lee", "Bob"], "le")).toEqual(["Ann Lee"]);
+  expect(suggestNames(["Alice", "Ann Lee", "Bob"], "")).toHaveLength(3);
+});
+
+test("only a mention that was not there before is announced", () => {
+  const channel = (name: string, mentionId: number): Channel => ({ name, mentionId, cursor: 0, unread: true, lastReadId: 0 });
+  const names = (list: Channel[]) => list.map(({ name }) => name);
+  expect(names(newMentions([channel("a", 3), channel("b", 0)], [channel("a", 3), channel("b", 5)]))).toEqual(["b"]);
+  expect(names(newMentions([channel("a", 3)], [channel("a", 0), channel("new", 9)]))).toEqual(["new"]);
 });

@@ -1,3 +1,4 @@
+import { findMentions } from "../../src/mentions.ts";
 import type { Message } from "../../src/message.ts";
 
 const GROUP_MS = 5 * 60 * 1000;
@@ -75,13 +76,13 @@ export function arrangeThread(start: Message, replies: Message[], viewer: string
     .map((entry, index) => (index === 0 ? { ...entry, isGrouped: false } : entry));
 }
 
-export type Part = { kind: "text" | "code" | "link"; text: string };
+export type Part = { kind: "text" | "code" | "link" | "mention"; text: string };
 export type Block = { kind: "code"; text: string } | { kind: "text"; parts: Part[] };
 
-/** Finds fenced code, inline code and links. Everything else stays as it was typed. */
-export function parseBody(body: string): Block[] {
+/** Finds fenced code, inline code, links and mentions of `names`. Everything else stays as it was typed. */
+export function parseBody(body: string, names: string[] = []): Block[] {
   const blocks: Block[] = [];
-  const addText = (text: string) => text.trim() && blocks.push({ kind: "text", parts: splitText(text) });
+  const addText = (text: string) => text.trim() && blocks.push({ kind: "text", parts: splitText(text).flatMap((part) => markMentions(part, names)) });
   let end = 0;
   for (const match of body.matchAll(/^```[^`\n]*\n([\s\S]*?)\n?```[ \t]*$/gm)) {
     addText(body.slice(end, match.index).replace(/\n$/, ""));
@@ -104,6 +105,19 @@ export function splitText(text: string): Part[] {
     end = match.index + (code === undefined ? shown.length : match[0].length);
   }
   if (end < text.length) parts.push({ kind: "text", text: text.slice(end) });
+  return parts;
+}
+
+function markMentions(part: Part, names: string[]): Part[] {
+  if (part.kind !== "text") return [part];
+  const parts: Part[] = [];
+  let at = 0;
+  for (const { start, end } of findMentions(part.text, names)) {
+    if (start > at) parts.push({ kind: "text", text: part.text.slice(at, start) });
+    parts.push({ kind: "mention", text: part.text.slice(start, end) });
+    at = end;
+  }
+  if (at < part.text.length) parts.push({ kind: "text", text: part.text.slice(at) });
   return parts;
 }
 

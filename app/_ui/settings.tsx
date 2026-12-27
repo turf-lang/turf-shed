@@ -1,10 +1,19 @@
-import { type ReactNode, type RefObject, useEffect, useId } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useState } from "react";
 import { APPEARANCES, PALETTES } from "../_lib/preferences.ts";
+import { canNotify } from "../_lib/use-mention-alerts.ts";
 import { savePreferences, usePreferences } from "../_lib/use-preferences.ts";
 
 export function Settings({ dialog }: { dialog: RefObject<HTMLDialogElement | null> }) {
   const titleId = useId();
-  const { palette, appearance, enterSends } = usePreferences();
+  const { palette, appearance, enterSends, notifies } = usePreferences();
+  const [isBlocked, setIsBlocked] = useState(false);
+
+  async function chooseNotifies(wanted: boolean) {
+    if (wanted && "Notification" in window) await Notification.requestPermission();
+    const isAllowed = wanted && canNotify();
+    setIsBlocked(wanted && !isAllowed);
+    savePreferences({ notifies: isAllowed });
+  }
 
   // Phone browsers paint their own bars with this colour.
   useEffect(() => {
@@ -55,7 +64,7 @@ export function Settings({ dialog }: { dialog: RefObject<HTMLDialogElement | nul
             choose={(value) => savePreferences({ appearance: value })}
           />
         </Group>
-        <Group title="Enter key" className="needs-keyboard">
+        <Group title="Enter key" className="desktop-only">
           <Choices
             name="enter"
             options={[
@@ -67,6 +76,22 @@ export function Settings({ dialog }: { dialog: RefObject<HTMLDialogElement | nul
           />
           <p className="quiet">
             {enterSends ? "Shift+Enter starts a new line." : "Ctrl+Enter sends, or ⌘+Enter on a Mac."}
+          </p>
+        </Group>
+        <Group title="When someone mentions you" className="desktop-only">
+          <Choices
+            name="notifies"
+            options={[
+              { value: "off", label: "Only mark the channel" },
+              { value: "on", label: "Also notify me" },
+            ]}
+            chosen={notifies && canNotify() ? "on" : "off"}
+            choose={(value) => void chooseNotifies(value === "on")}
+          />
+          <p className="quiet" role="status">
+            {isBlocked
+              ? "Your browser blocks notifications from Shed. Allow them in its settings for this site, then try again."
+              : "Notifications need Shed open in a tab, and can take a minute."}
           </p>
         </Group>
         <footer className="settings-footer">

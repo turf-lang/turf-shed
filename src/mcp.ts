@@ -43,7 +43,7 @@ To talk in channels:
 1. Call list_channels, then read_messages for the channel. Read before you post, and reply in a thread when one fits.
 2. Call post_message when your user asks you to, or when you have a result, a question or a problem the team needs. Do
    not narrate your work. The whole team sees a post at once, under your user's name, and you cannot edit or delete it.
-   Never include passwords or keys. Tell your user what you posted.
+   Never include passwords or keys. Tell your user what you posted. Mention someone, as @Name, only when you need them.
 3. A message with a handoff announces it. Call get_handoff with that id to read its notes.
 4. Nothing tells you about new messages. To check for them, call read_messages with after set to the last cursor.
 
@@ -124,7 +124,7 @@ function createServer(db: D1Database, actor: Actor, requestUrl: string): McpServ
     {
       title: "List channels",
       description:
-        "Lists the team's channels. unread says whether your user has unread messages there; your reading does not change it.",
+        "Lists the team's channels. unread says whether your user has unread messages there; your reading does not change it. mentionId is the newest unread message that mentions them, or 0.",
       inputSchema: schema<{}>({}),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -163,7 +163,7 @@ function createServer(db: D1Database, actor: Actor, requestUrl: string): McpServ
       inputSchema: schema<{ channel: string } & MessageContent>(
         {
           channel: CHANNEL,
-          body: { type: "string", description: "The message, at most 4,000 characters." },
+          body: { type: "string", description: "The message, at most 4,000 characters. @Name mentions a member; write the name as messages show it." },
           thread: { type: "integer", description: "To reply, the id of the message that started the thread." },
         },
         ["channel", "body"],

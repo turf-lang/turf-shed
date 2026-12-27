@@ -4,6 +4,7 @@ import { useParams, usePathname, useRouter } from "next/navigation";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { getJson } from "../_lib/api.ts";
 import { useApi } from "../_lib/use-api.ts";
+import { useMentionAlerts } from "../_lib/use-mention-alerts.ts";
 import { readPreferences, savePreferences, usePreferences } from "../_lib/use-preferences.ts";
 import { Conversation } from "../channels/conversation.tsx";
 import { Thread } from "../channels/thread.tsx";
@@ -45,6 +46,7 @@ function Shell({ children }: { children: ReactNode }) {
   const isReady = viewer !== null && channels !== null;
   const chatView = channel === null ? "channels" : threadId === null ? "channel" : "thread";
 
+  useMentionAlerts(channels);
   const router = useRouter();
   const openMenu = usePageMenu();
   const settings = useRef<HTMLDialogElement>(null);

@@ -1,4 +1,6 @@
 import type { Actor } from "./handoffs.ts";
+import { listMembers } from "./members.ts";
+import { findMentions } from "./mentions.ts";
 import { type AnnouncedHandoff, type Channel, type Message, MESSAGE_PAGE, PIN_LIMIT } from "./message.ts";
 import { parseChannelName, parseEdit, parseMessage, parseRange } from "./message-input.ts";
 
@@ -33,7 +35,9 @@ const SELECT_MESSAGES = `
       ORDER BY r.id DESC LIMIT 1) AS lastReplyAt,
     m.created_at AS createdAt, m.edited_at AS editedAt, m.pinned_at AS pinnedAt, p.name AS pinnedBy,
     m.deleted_at AS deletedAt, m.change_order AS changeOrder,
-    h.id AS handoffId, h.repo, h.branch, h.next
+    h.id AS handoffId, h.repo, h.branch, h.next,
+    (SELECT json_group_array(n.name) FROM members n
+      WHERE n.id IN (SELECT value FROM json_each(m.mentions))) AS mentions
   FROM messages m
   JOIN channels c ON c.id = m.channel_id
   JOIN members a ON a.id = m.author_id
@@ -42,11 +46,12 @@ const SELECT_MESSAGES = `
 
 const NEXT_CHANGE = "(SELECT COALESCE(MAX(change_order), 0) + 1 FROM messages)";
 
-type MessageRow = Omit<Message, "handoff"> &
-  Omit<AnnouncedHandoff, "id"> & { handoffId: string | null; changeOrder: number };
+type MessageRow = Omit<Message, "handoff" | "mentions"> &
+  Omit<AnnouncedHandoff, "id"> & { handoffId: string | null; mentions: string; changeOrder: number };
 
-const toMessage = ({ changeOrder, handoffId, repo, branch, next, ...message }: MessageRow): Message => ({
+const toMessage = ({ changeOrder, handoffId, repo, branch, next, mentions, ...message }: MessageRow): Message => ({
   ...message,
+  mentions: JSON.parse(mentions),
   handoff: handoffId === null ? null : { id: handoffId, repo, branch, next },
 });
 
@@ -69,7 +74,13 @@ export async function listChannels(db: D1Database, memberId: string): Promise<Ch
           WHERE m.channel_id = c.id AND m.id > COALESCE(r.last_read_id, 0) AND m.deleted_at IS NULL
             AND NOT (m.author_id = ?1 AND m.agent IS NULL)
         ) AS unread,
-        COALESCE(r.last_read_id, 0) AS lastReadId
+        COALESCE(r.last_read_id, 0) AS lastReadId,
+        COALESCE((
+          SELECT MAX(m.id) FROM messages m
+          WHERE m.channel_id = c.id AND m.id > COALESCE(r.last_read_id, 0) AND m.deleted_at IS NULL
+            AND NOT (m.author_id = ?1 AND m.agent IS NULL)
+            AND EXISTS (SELECT 1 FROM json_each(m.mentions) WHERE value = ?1)
+        ), 0) AS mentionId
       FROM channels c
       LEFT JOIN channel_reads r ON r.channel_id = c.id AND r.member_id = ?1
       ORDER BY c.id`,
@@ -166,8 +177,8 @@ export async function postMessage(
   const now = new Date();
   const id = await db
     .prepare(
-      `INSERT INTO messages (channel_id, thread_id, author_id, agent, token_id, body, created_at, change_order)
-      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ${NEXT_CHANGE}
+      `INSERT INTO messages (channel_id, thread_id, author_id, agent, token_id, body, created_at, mentions, change_order)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${NEXT_CHANGE}
       WHERE ?5 IS NULL
         OR (SELECT COUNT(*) FROM messages WHERE token_id = ?5 AND created_at > ?8) < ${AGENT_HOURLY_LIMIT}
       RETURNING id`,
@@ -181,6 +192,7 @@ export async function postMessage(
       body,
       now.toISOString(),
       new Date(now.getTime() - HOUR_MS).toISOString(),
+      await mentionedIn(db, body),
     )
     .first<number>("id");
   if (id === null) return { outcome: "too_many" };
@@ -213,10 +225,10 @@ export async function editMessage(db: D1Database, memberId: string, id: number, 
   const body = parseEdit(input);
   const { meta } = await db
     .prepare(
-      `UPDATE messages SET body = ?3, edited_at = ?4, change_order = ${NEXT_CHANGE}
+      `UPDATE messages SET body = ?3, edited_at = ?4, mentions = ?5, change_order = ${NEXT_CHANGE}
       WHERE id = ?1 AND author_id = ?2 AND agent IS NULL AND handoff_id IS NULL AND deleted_at IS NULL`,
     )
-    .bind(id, memberId, body, new Date().toISOString())
+    .bind(id, memberId, body, new Date().toISOString(), await mentionedIn(db, body))
     .run();
   if (meta.changes === 0) return null;
   const message = await db.prepare(`${SELECT_MESSAGES} WHERE m.id = ?1`).bind(id).first<MessageRow>();
@@ -268,7 +280,8 @@ export async function listPins(db: D1Database, channel: string): Promise<Message
 export async function deleteMessage(db: D1Database, memberId: string, id: number): Promise<boolean> {
   const { meta } = await db
     .prepare(
-      `UPDATE messages SET body = '', deleted_at = ?3, pinned_at = NULL, pinned_by = NULL, change_order = ${NEXT_CHANGE}
+      `UPDATE messages SET body = '', deleted_at = ?3, pinned_at = NULL, pinned_by = NULL, mentions = NULL,
+        change_order = ${NEXT_CHANGE}
       WHERE id = ?1 AND author_id = ?2 AND deleted_at IS NULL`,
     )
     .bind(id, memberId, new Date().toISOString())
@@ -290,6 +303,14 @@ export async function markRead(db: D1Database, memberId: string, channel: string
     .bind(memberId, channel, cursor)
     .run();
   return meta.changes > 0;
+}
+
+/** The ids to store with a message, or null when it mentions nobody. */
+async function mentionedIn(db: D1Database, body: string): Promise<string | null> {
+  if (!body.includes("@")) return null;
+  const members = await listMembers(db);
+  const names = new Set(findMentions(body, members.map(({ name }) => name)).map(({ name }) => name));
+  return names.size > 0 ? JSON.stringify(members.filter(({ name }) => names.has(name)).map(({ id }) => id)) : null;
 }
 
 async function findChannelId(db: D1Database, name: string): Promise<number | null> {

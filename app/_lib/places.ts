@@ -4,12 +4,14 @@ import { plainText } from "./notes.ts";
 
 export type Place = { kind: "channel" | "handoff"; href: string; label: string; detail: string };
 
-/** Everywhere the switcher can go. Channels with something unread come first. */
+/** Everywhere the switcher can go. Mentions come first, then other unread channels. */
 export function listPlaces(channels: Channel[], handoffs: Handoff[]): Place[] {
-  const unreadFirst = [...channels].sort((a, b) => Number(b.unread) - Number(a.unread));
+  const urgency = ({ unread, mentionId }: Channel) => (mentionId > 0 ? 2 : unread ? 1 : 0);
+  const urgentFirst = [...channels].sort((a, b) => urgency(b) - urgency(a));
   return [
-    ...unreadFirst.map(({ name, unread }): Place => {
-      return { kind: "channel", href: `/channels/${name}`, label: name, detail: unread ? "Unread" : "" };
+    ...urgentFirst.map(({ name, unread, mentionId }): Place => {
+      const detail = mentionId > 0 ? "Mentioned you" : unread ? "Unread" : "";
+      return { kind: "channel", href: `/channels/${name}`, label: name, detail };
     }),
     ...handoffs.map(({ id, next, repo, branch, author, state }): Place => {
       const detail = `${repo} on ${branch}, ${state === "draft" ? "your draft" : author}`;

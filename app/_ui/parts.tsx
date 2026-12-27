@@ -1,9 +1,18 @@
 import type { NotePart } from "../_lib/notes.ts";
 
-export function Parts({ parts }: { parts: NotePart[] }) {
+/** `viewer` sets apart the mentions of the person reading. */
+export function Parts({ parts, viewer }: { parts: NotePart[]; viewer?: string }) {
   return parts.map((part, index) => {
     if (part.kind === "text") return part.text;
     if (part.kind === "code") return <code key={index}>{part.text}</code>;
+    if (part.kind === "mention") {
+      const isViewer = part.text.slice(1).toLowerCase() === viewer?.toLowerCase();
+      return (
+        <span key={index} className="mention" data-viewer={isViewer || undefined}>
+          {part.text}
+        </span>
+      );
+    }
     if (part.kind === "strong") {
       return (
         <strong key={index}>
