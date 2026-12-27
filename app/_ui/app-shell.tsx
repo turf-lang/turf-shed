@@ -103,13 +103,16 @@ function Shell({ children }: { children: ReactNode }) {
     function onKeyDown(event: KeyboardEvent) {
       const isModified = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
       const key = event.key.toLowerCase();
-      if (!isModified || event.shiftKey || event.altKey || !["b", "k", "f"].includes(key)) return;
+      if (!isModified || event.altKey || !(event.shiftKey ? ["p"] : ["b", "k", "f"]).includes(key)) return;
       const isBusy = document.querySelector("dialog[open], .menu") !== null;
       // Pressed again in the open box, or away from a channel, it is the browser's own.
       if (key === "f" && (isBusy || !canFindHere)) return;
       event.preventDefault();
-      if (event.repeat || isBusy) return;
-      if (key === "b") toggleSidebar();
+      if (event.repeat) return;
+      if (key === "p" && settings.current?.open) return settings.current.close();
+      if (isBusy) return;
+      if (key === "p") settings.current?.showModal();
+      else if (key === "b") toggleSidebar();
       else if (key === "f") setIsFindingHere(true);
       else setIsFinding(true);
     }

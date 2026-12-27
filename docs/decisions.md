@@ -458,6 +458,7 @@ How it works:
 - **Ctrl+K finds a channel, a handoff, a decision or a known issue by name, and searches what was written.** All names come
   in one request when it opens. The search runs once the typing pauses for 0.3 seconds. When a longer word only narrows
   down an answer that was complete, the browser does that itself and asks for nothing.
+- **Ctrl+Shift+P opens and closes the settings.** Firefox keeps those keys for a private window, so there the button is the way.
 - **Ctrl+F searches the open channel**, threads included, because the browser's own search sees only the messages that are
   loaded. Loaded messages match at once. Pressing it again opens the browser's search.
 - **Search has no index.** D1 cannot import an export that holds full-text tables, so an index would cost us backups we

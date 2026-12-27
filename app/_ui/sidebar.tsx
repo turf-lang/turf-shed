@@ -171,8 +171,9 @@ function UserCard({ viewer, openSettings }: { viewer: string; openSettings: () =
       <button
         className="icon-button"
         aria-label="Settings"
-        title="Settings"
+        title="Settings (Ctrl+Shift+P, or ⌘⇧P on a Mac)"
         aria-haspopup="dialog"
+        aria-keyshortcuts="Control+Shift+P Meta+Shift+P"
         onClick={openSettings}
       >
         <Icon name="settings" />
