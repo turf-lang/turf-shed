@@ -12,6 +12,7 @@ import { Author, Profile } from "../_ui/people.tsx";
 import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
 import { ThreadDecisionState } from "../_ui/decision-state.tsx";
 import { Icon } from "../_ui/icon.tsx";
+import { useLeakBox } from "../_ui/leak-box.tsx";
 import { ThreadKnownIssueState } from "../_ui/known-issue-state.tsx";
 import Link from "../_ui/link.tsx";
 import { MessageBody } from "./message-body.tsx";
@@ -36,7 +37,7 @@ type Props = {
 
 export function MessageItem({ entry, viewer, chat, editing, target, isInThread = false }: Props) {
   const { message, startsDay, startsNew, isGrouped } = entry;
-  const { id, author, agent, body, createdAt, editedAt, pinnedAt, deletedAt } = message;
+  const { id, author, agent, body, createdAt, editedAt, pinnedAt, deletedAt, redactedAt } = message;
   const threadHref = `/channels/${message.channel}/${id}`;
   const canReply = !isInThread && !deletedAt && message.replyCount === 0;
   const canDelete = !deletedAt && author === viewer;
@@ -44,6 +45,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
   const isEditing = isEditable && editing.id === id;
   const router = useRouter();
   const openMenu = useContextMenu();
+  const openLeakBox = useLeakBox();
   const post = useRef<HTMLElement>(null);
   const { mentionedDecision, mentionedKnownIssue } = message;
   // The thread already shows what came of it.
@@ -111,6 +113,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
         explain: explainPin,
       },
       isEditable && { label: "Edit", shortcut: "e", icon: "edit", run: () => editing.set(id) },
+      { label: "Remove a leaked key", shortcut: "k", icon: "key", run: openLeakBox, startsGroup: true },
       canDelete && {
         label: "Delete",
         shortcut: "d",
@@ -171,9 +174,10 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
             <MessageEditor body={body} save={(next) => chat.edit(message, next)} close={() => editing.set(null)} />
           )}
           {!deletedAt && !isEditing && <MessageBody message={message} viewer={viewer} />}
-          {!deletedAt && !isEditing && (editedAt || pinnedAt) && (
+          {!deletedAt && !isEditing && (editedAt || pinnedAt || redactedAt) && (
             <p className="post-marks quiet">
               {editedAt && <span title={formatMoment(editedAt)}>Edited</span>}
+              {redactedAt && <span title={formatMoment(redactedAt)}>Key removed by {message.redactedBy}</span>}
               {pinnedAt && <span title={formatMoment(pinnedAt)}>Pinned by {message.pinnedBy}</span>}
             </p>
           )}

@@ -53,6 +53,8 @@ function handoff(id: string, state: HandoffState, repo = "example/compiler"): Ha
     createdAt: "",
     updatedAt: "",
     publishedAt: null,
+    redactedAt: null,
+    redactedBy: null,
   };
 }
 
@@ -138,6 +140,8 @@ function message(id: number, changes: Partial<Message> = {}): Message {
     pinnedAt: null,
     pinnedBy: null,
     deletedAt: null,
+    redactedAt: null,
+    redactedBy: null,
     ...changes,
   };
 }

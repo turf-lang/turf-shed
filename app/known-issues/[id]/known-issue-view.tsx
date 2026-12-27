@@ -10,6 +10,7 @@ import { useNews } from "../../_lib/use-news.ts";
 import { Avatar } from "../../_ui/avatar.tsx";
 import { BackLink } from "../../_ui/back-link.tsx";
 import { KnownIssueState } from "../../_ui/known-issue-state.tsx";
+import { KeyRemoved, KeyRemovedWhileWriting, RemoveKeyButton } from "../../_ui/leak-box.tsx";
 import { Notes } from "../../_ui/notes.tsx";
 import { PageTitle } from "../../_ui/page-title.tsx";
 import { Profile } from "../../_ui/people.tsx";
@@ -82,6 +83,7 @@ export function KnownIssueView({ loaded }: { loaded: LoadedKnownIssue }) {
       <div className="stack" ref={top} tabIndex={-1}>
         <BackLink href="/known-issues">All known issues</BackLink>
         <KnownIssueSheet knownIssue={knownIssue} thread={thread} />
+        <RemoveKeyButton />
       </div>
       {state === "closed" && (
         <div className="reopen">
@@ -147,6 +149,7 @@ function KnownIssueSheet({ knownIssue, thread }: { knownIssue: KnownIssue; threa
           </p>
           <h1 className="next">{problem}</h1>
         </div>
+        <KeyRemoved from={knownIssue} />
       </div>
       {ending !== null && <Part title="How it ended"><Notes text={ending} /></Part>}
       <Part title="Workaround">{workaround ? <Notes text={workaround} /> : <p className="quiet">None yet</p>}</Part>
@@ -257,8 +260,14 @@ function EditKnownIssue({ knownIssue, show, close }: EditProps) {
       )}
       {isOpen && hasChanged && (
         <div className="note warning" role="alert">
-          <strong>{editedBy} changed this while you were writing</strong>
-          <p>Your text is still here. If you save it, it takes the place of theirs:</p>
+          {knownIssue.redactedAt === started.redactedAt ? (
+            <>
+              <strong>{editedBy} changed this while you were writing</strong>
+              <p>Your text is still here. If you save it, it takes the place of theirs:</p>
+            </>
+          ) : (
+            <KeyRemovedWhileWriting by={knownIssue.redactedBy} />
+          )}
           <p>{problem}</p>
           {symptoms && <Notes text={symptoms} />}
           {workaround && <Notes text={`Workaround: ${workaround}`} />}

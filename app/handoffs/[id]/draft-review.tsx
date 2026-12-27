@@ -60,7 +60,7 @@ function Notice({ problem, shown, seen }: { problem: Problem | null; shown: Load
     <div className="note warning" role="alert">
       {problem && <strong>{PROBLEMS[problem].title}</strong>}
       {problem && PROBLEMS[problem].advice && <p>{PROBLEMS[problem].advice}</p>}
-      {changeCount > 0 && <p>Your agent changed the draft. What changed is marked below.</p>}
+      {changeCount > 0 && <p>The draft has changed. What changed is marked below.</p>}
       {replacesAnother && current && (
         <p>
           {current.author} has published a newer handoff for this branch.{" "}

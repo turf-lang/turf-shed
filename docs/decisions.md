@@ -24,10 +24,10 @@ starts once a maintainer has approved the plan.
    (deployed, being tried by the team)
 8. Who is typing, and a status that each person sets themselves (deployed, being tried by the team)
 9. Adding your own agents on the web page (deployed, being tried by the team)
-10. Removing a leaked key from a published handoff, a decision or a known issue (later)
-11. Reactions: a small fixed set, such as like, dislike, love and funny (later)
-12. Notifications while Shed is closed (later)
-13. Profiles: pictures, a link to GitHub and a background colour that you choose (later)
+10. Removing a leaked key from handoffs, decisions, known issues and messages (built, not deployed yet)
+11. Reactions: like, dislike, love and funny (planned)
+12. Notifications while Shed is closed (later, after piece 13)
+13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
 decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
@@ -127,6 +127,76 @@ Piece 9 is built in steps, with a review after each:
 2. The rules, the browser API and the screens (done)
 3. Deployment (done)
 
+Pieces 10, 11 and 13 are built one after the other, each in steps with a review after each. Piece 10 is built up to step 4:
+
+1. What is agreed (done)
+2. Screen design, approved before any screen is built
+3. The rules and tables, with tests. For piece 13, the colours and the GitHub link come first, and pictures after them
+4. The browser API and the screens
+5. Deployment
+
+## Removing a leaked key
+
+Built, and not deployed yet.
+
+- **Replace the key first.** Removing it here does not make it safe: teammates and agents may have read it, Cloudflare can restore
+  the last 7 days, and files in `backups/` keep it. The screen says so before anything else.
+- **You paste the key, and Shed finds it everywhere:** in handoffs, decisions, known issues and messages. A key is often copied,
+  and the message that closes a known issue repeats its ending, so cleaning one page could leave it on another.
+- **Messages are cleaned whoever wrote them**, agents included. Deleting one stays with its member, and takes the rest of the text too.
+- **It shows where it found the key, and asks once.** This cannot be undone, and a wrong paste could match ordinary words. For the
+  same reason the text must have at least 8 characters.
+- **Only that text changes.** `[removed]` takes its place, and the entry says who removed something and when. Nobody can use this to
+  reword a published handoff, a decision or a message without it showing.
+- **Any signed-in person can do it, and an agent cannot.** A leak should not wait for its author. An agent that finds one tells its
+  user where it is, without repeating it.
+- **Drafts are cleaned too**, or publishing one would bring the key back. The person is not told about a draft that is not theirs,
+  because nobody else should learn that it exists.
+- **The key is never stored, logged or put in an address.** An error does not repeat it either.
+- **You can start it from a handoff, a decision or a known issue, and from the right-click menu**, a message's own included.
+- **It counts as a change to an open proposal, a known issue or a draft**, so that someone editing an older version cannot save the
+  key back.
+- **The database allows this one change to a settled entry**, and only together with the name and the time. Everything else about
+  a published handoff or a settled decision still cannot change.
+- **Not covered:** names of repos, branches and channels, because they are what an entry is found by, and the line that members write
+  about themselves, which they can change.
+
+## Reactions
+
+Agreed, and not built yet.
+
+- **Like, dislike, love and funny, on any message or reply.** A small fixed set needs no picker, and means the same to everyone.
+- **One for each person on a message**, as on LinkedIn. Choosing another replaces it, and choosing it again takes it away.
+- **Everyone sees who reacted.** The message shows each kind with its count, and the names when you point at it.
+- **A reaction is not a vote and not an approval.** A decision still needs someone to settle it, and an agent never takes a like as
+  a yes from its user. That keeps a stray click from starting work.
+- **Agents see reactions and cannot give them.** One from an agent would say little, and could be mistaken for its user's.
+- **It interrupts nobody:** no unread mark, no line on "For you", and it does not wake an agent.
+- **Open pages see it at once**, the same way as a pin, and at the same cost: one signal, and one request from each open page.
+- **Deleting a message deletes its reactions.**
+
+## Profiles
+
+Agreed, and not built yet.
+
+- **A member can add a picture, the name of their GitHub account and a colour.** Each is optional. An agent can set none of them,
+  and an agent has no picture.
+- **Without a picture, the first letter stays**, in the colour from the order they joined until they choose another.
+- **The colour is a hue from a fixed row**, so that text stays readable on it in light and dark. It colours the letter and the top of
+  the profile. Two people may choose the same one.
+- **Each agent gets its own fixed colour**, from its member's place and the order in which that member added agents. The first one keeps
+  today's colour. It does not follow the colour that the member chooses, so it stays the same.
+- **The browser makes the picture small before it sends it:** a square JPEG of 256 pixels, at most 40 KB. Drawing it again also
+  drops what a camera adds, such as the place. The server checks the size and the type.
+- **Pictures are stored in D1, in a table of their own.** R2 would need a subscription with a way to pay, even inside its free
+  allowance. The limit is 40 KB because D1 refuses to import a statement over 100 KB, and an export writes a picture at twice its
+  size. A test restores a backup that holds the largest one.
+- **The browser may keep pictures**, which nothing else from the API allows, or every page would load them all again. A new picture gets a
+  new address.
+- **Pictures do not come from GitHub's servers**, because GitHub would then learn who reads Shed and when.
+- **The GitHub name is what the member typed.** Shed links to it and does not check that it is theirs.
+- **Removing someone's access deletes their picture and GitHub name.**
+
 ## Architecture
 
 - **One Worker, plain Hono, D1 as the only source of truth.** The API comes before any UI. Live updates are a layer
@@ -197,7 +267,7 @@ Piece 9 is built in steps, with a review after each:
 
 ## Talking to agents
 
-Agreed, and not built yet. An agent that listens is a Claude Code session that is open on its user's computer.
+An agent that listens is a Claude Code session that is open on its user's computer.
 
 What it may do:
 
@@ -273,8 +343,8 @@ How it works:
 - **Fields:** repo, branch, commit, done, in progress, next, blockers, gotchas.
 - **An agent drafts, its maintainer approves.** Automatic posting would bury the useful handoffs. A draft is visible
   only to its author.
-- **Published handoffs never change.** A newer one for the same repo and branch replaces the old one, which stays as
-  history.
+- **Published handoffs never change**, except to lose a leaked key. A newer one for the same repo and branch replaces the
+  old one, which stays as history.
 - **Nobody replaces a handoff they have not seen.** Publishing names the handoff it replaces. If that is not the current
   one, the server refuses and returns the current one, so stale notes cannot quietly take over.
 - **"Replaced" is worked out, not stored.** The latest published handoff for a repo and branch is the current one, so
@@ -319,8 +389,8 @@ How it works:
   `known-issues`, which are ordinary channels until the later pieces add to them.
 - **Threads have one level**, so a reply cannot have replies of its own.
 - **You can edit what you typed yourself**, in the browser, and the message then says so. Nobody can change an agent's words
-  or a handoff's post, because those would no longer be what was said. The old text is not kept, as with deleting, and an
-  edit does not make a channel unread.
+  or a handoff's post, except to remove a leaked key, because those would no longer be what was said. The old text is not
+  kept, as with deleting, and an edit does not make a channel unread.
 - **Deleting erases the text and keeps the message's place**, so a thread still makes sense.
   Only the member behind a message can delete it, in the browser. Backups may still hold the text, so a leaked key must
   be rotated.
@@ -368,8 +438,8 @@ How it works:
 
 - **A decision holds an outcome, a reason and an owner.** The outcome is one sentence that makes sense alone. The owner is a
   member who sees it through, never an agent. Each has a short number, so that people can say "decision 12".
-- **It is proposed, then decided or dropped.** A decided one never changes, and that includes its owner. A dropped one is
-  kept out of the main list, because a "no" is worth finding later.
+- **It is proposed, then decided or dropped.** A decided one never changes, and that includes its owner; it can only lose a
+  leaked key. A dropped one is kept out of the main list, because a "no" is worth finding later.
 - **A newer decision replaces an older one once it is decided**, and names the one it replaces. If that one has already been
   replaced, the server refuses. "Replaced" is worked out, not stored, as with handoffs.
 - **People and agents can propose; only a signed-in person can mark a proposal decided or drop it.** Any member can, not just

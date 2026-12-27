@@ -42,6 +42,8 @@ maintainer has approved that exact command.
 - `app/_ui/finder.tsx`: the box that Ctrl+K and Ctrl+F open, with its keys and results.
 - `app/_ui/status.tsx`: how a status looks. `app/_ui/status-menu.tsx`: where a member sets their own.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
+- `app/_ui/leak-box.tsx`: the box that finds and removes a leaked key, the button that opens it, and the line it leaves.
+  `app/_lib/leaks.ts`: how it words where a key was found.
 - `app/for-you/`: what waits for the viewer, what was said to them, and the agents. `agent-box.tsx` adds an agent and manages
   its tokens, and `connect-steps.tsx` says how to set it up in each tool. `app/_lib/agent-tools.ts`: the commands and settings
   in those steps.
@@ -54,8 +56,8 @@ maintainer has approved that exact command.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
 - `src/mcp.ts`: the MCP server at `/mcp`: its tools, and the instructions agents receive.
 - `src/web-api.ts`: the browser's API under `/api`, for signed-in people. Publishing, discarding, creating
-  channels, creating and switching off the tokens of your own agents, closing and reopening known issues, and editing,
-  pinning and deleting messages, exist only here.
+  channels, creating and switching off the tokens of your own agents, closing and reopening known issues, removing a leaked key, and
+  editing, pinning and deleting messages, exist only here.
 - `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel, decision and known issue routes, request parsing and error responses.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
 - `src/login.ts`: verifying a Cloudflare Access login. `src/access-keys.ts`: fetching and keeping the keys that sign it. `src/members.ts`: finding the member it belongs to, and everyone's profiles. `src/person.ts`: the shape of a profile, shared with the pages.
@@ -66,6 +68,7 @@ maintainer has approved that exact command.
 - `src/message.ts`, `src/messages.ts`, `src/message-input.ts`: the same three parts for channels and messages.
 - `src/decision.ts`, `src/decisions.ts`, `src/decision-input.ts`: the same three parts for decisions.
 - `src/known-issue.ts`, `src/known-issues.ts`, `src/known-issue-input.ts`: the same three parts for known issues.
+- `src/leak.ts`, `src/leaks.ts`: removing a leaked key from everything the team wrote, and the shape of where it was found.
 - `src/news.ts`: what was said to a member: mentions, and replies in threads they wrote in.
 - `src/calls.ts`: which messages call an agent, and which session listens for them.
 - `src/live.ts`: the connection every open page keeps, telling those pages that something changed, and passing on who
@@ -87,6 +90,7 @@ maintainer has approved that exact command.
   `master`.
 - `.github/dependabot.yml`: suggests updates for the actions that the workflow pins.
 - `docs/decisions.md`: agreed decisions and the build order.
+- `docs/working-with-agents.md`: how people use agents here, and how an agent writes a good handoff, decision or known issue.
 
 Update this list in the same commit that makes it wrong.
 

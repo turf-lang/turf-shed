@@ -177,6 +177,23 @@ test("what an agent posts, proposes or adds is announced too", async () => {
   expect(await settle(page)).toEqual([{ changed: "messages" }, { changed: "decisions" }, { changed: "known-issues" }]);
 });
 
+test("removing a key announces each kind it was found in, and never a draft", async () => {
+  const key = "hunter2-9f2c-71ab";
+  await send("POST", "/v1/handoffs", { ...handoff, next: key });
+  await send("POST", "/api/channels/general/messages", { body: key });
+  await send("POST", "/api/channels/general/known-issues", { repo: "acme/compiler", problem: "Uploads stop", workaround: key });
+  const page = await connect();
+  await send("POST", "/api/leaks/find", { key });
+  expect(await settle(page)).toEqual([]);
+  expect((await send("POST", "/api/leaks/remove", { key })).body.places).toHaveLength(3);
+  expect((await settle(page)).toSorted((a: any, b: any) => a.changed.localeCompare(b.changed))).toEqual([
+    { changed: "known-issues" },
+    { changed: "messages" },
+  ]);
+  await send("POST", "/api/leaks/remove", { key });
+  expect(await settle(page)).toEqual([]);
+});
+
 test("reading, private changes and refused changes are not announced", async () => {
   const page = await connect();
   await send("GET", "/api/channels");

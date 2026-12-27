@@ -17,7 +17,9 @@ import {
 import { asObject, InputError } from "./input.ts";
 import { KNOWN_ISSUE_STATES } from "./known-issue-input.ts";
 import { closeKnownIssue, listKnownIssues, reopenKnownIssue, type TurnResult } from "./known-issues.ts";
-import { announces, connect } from "./live.ts";
+import { LEAK_TOPICS } from "./leak.ts";
+import { findLeaks, removeLeaks } from "./leaks.ts";
+import { announce, announces, connect } from "./live.ts";
 import { listMembers, listPeople, setAbout, setStatus } from "./members.ts";
 import { PIN_LIMIT } from "./message.ts";
 import { parseRange } from "./message-input.ts";
@@ -147,6 +149,19 @@ webApi.get("/search", async (c) => {
     listKnownIssues(c.env.DB, { states: KNOWN_ISSUE_STATES, words }, SEARCH_LIMIT),
   ]);
   return c.json({ messages, handoffs, decisions, knownIssues });
+});
+
+// The key comes in the body, because addresses are written to logs and histories.
+webApi.post("/leaks/find", async (c) =>
+  c.json({ places: await findLeaks(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw)) }),
+);
+
+webApi.post("/leaks/remove", async (c) => {
+  const places = await removeLeaks(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw));
+  // A draft is not announced, because a signal would tell others that it exists.
+  const shared = places.filter((place) => place.kind !== "handoff" || place.number !== null);
+  for (const topic of new Set(shared.map(({ kind }) => LEAK_TOPICS[kind]))) announce(c.env, topic);
+  return c.json({ places });
 });
 
 webApi.get("/for-you", async (c) => {

@@ -1,5 +1,6 @@
 import type { Decision } from "../../src/decision.ts";
 import type { KnownIssue } from "../../src/known-issue.ts";
+import type { LeakPlace } from "../../src/leak.ts";
 import type { Message } from "../../src/message.ts";
 import type { ChosenStatus, Status } from "../../src/person.ts";
 import type { NewToken } from "../../src/token.ts";
@@ -50,6 +51,14 @@ export async function setPinned(id: number, isPinned: boolean): Promise<Message>
 
 export async function deleteMessage(id: number): Promise<void> {
   await request(`/messages/${id}`, { method: "DELETE" });
+}
+
+export async function findLeaks(key: string): Promise<LeakPlace[]> {
+  return (await (await request("/leaks/find", { method: "POST", body: JSON.stringify({ key }) })).json()).places;
+}
+
+export async function removeLeaks(key: string): Promise<LeakPlace[]> {
+  return (await (await request("/leaks/remove", { method: "POST", body: JSON.stringify({ key }) })).json()).places;
 }
 
 export async function saveAbout(about: string): Promise<string> {

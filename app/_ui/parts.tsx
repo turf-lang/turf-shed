@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { REMOVED } from "../../src/leak.ts";
 import type { NotePart } from "../_lib/notes.ts";
 import { whoIs } from "../_lib/people.ts";
 import { type Target, targetPath } from "../_lib/references.ts";
@@ -10,8 +12,14 @@ type Props = { parts: NotePart[]; viewer?: string; target?: Target | null };
 export function Parts({ parts, viewer, target }: Props) {
   const { people } = usePeople();
   return parts.map((part, index) => {
-    if (part.kind === "text") return part.text;
-    if (part.kind === "code") return <code key={index}>{part.text}</code>;
+    if (part.kind === "text") return <WithGaps key={index} text={part.text} />;
+    if (part.kind === "code") {
+      return (
+        <code key={index}>
+          <WithGaps text={part.text} />
+        </code>
+      );
+    }
     if (part.kind === "mention") {
       const name = part.text.slice(1);
       const isViewer = name.toLowerCase() === viewer?.toLowerCase();
@@ -44,4 +52,14 @@ export function Parts({ parts, viewer, target }: Props) {
       </a>
     );
   });
+}
+
+/** Sets apart what stands where a leaked key was. */
+export function WithGaps({ text }: { text: string }) {
+  return text.split(REMOVED).map((piece, index) => (
+    <Fragment key={index}>
+      {index > 0 && <span className="removed">{REMOVED}</span>}
+      {piece}
+    </Fragment>
+  ));
 }

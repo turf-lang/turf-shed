@@ -1,3 +1,5 @@
+import type { Redaction } from "./leak.ts";
+
 export const DECISION_LIST_LIMIT = 50;
 export const OUTCOME_LIMIT = 200;
 export const REASON_LIMIT = 10_000;
@@ -9,7 +11,7 @@ export type DecisionLink = Pick<Decision, "id" | "outcome" | "owner" | "settledA
 /** What a thread shows of the decisions it led to. */
 export type ThreadDecision = Pick<Decision, "id" | "outcome" | "state">;
 
-export type Decision = {
+export type Decision = Redaction & {
   id: number;
   /** One sentence that makes sense without the thread. */
   outcome: string;
