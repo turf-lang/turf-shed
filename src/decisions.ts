@@ -59,7 +59,7 @@ const SELECT_DECISIONS = `
     newer.settled_at AS replacedBySettledAt,
     c.name AS channel, d.thread_id AS threadId, d.revision,
     d.created_at AS createdAt, d.edited_at AS editedAt, e.name AS editedBy, d.edited_agent AS editedAgent,
-    d.settled_at AS settledAt, s.name AS settledBy
+    d.settled_at AS settledAt, s.name AS settledBy, d.redacted_at AS redactedAt, x.name AS redactedBy
   FROM decisions d
   JOIN members o ON o.id = d.owner_id
   JOIN members a ON a.id = d.author_id
@@ -67,6 +67,7 @@ const SELECT_DECISIONS = `
   JOIN channels c ON c.id = m.channel_id
   LEFT JOIN members e ON e.id = d.edited_by
   LEFT JOIN members s ON s.id = d.settled_by
+  LEFT JOIN members x ON x.id = d.redacted_by
   LEFT JOIN decisions older ON older.id = d.replaces
   LEFT JOIN members older_owner ON older_owner.id = older.owner_id
   LEFT JOIN decisions newer ON newer.replaces = d.id AND newer.state = 'decided'

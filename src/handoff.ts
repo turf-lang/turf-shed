@@ -1,3 +1,5 @@
+import type { Redaction } from "./leak.ts";
+
 export const LIST_LIMIT = 50;
 
 export type HandoffContent = {
@@ -14,7 +16,7 @@ export type HandoffContent = {
 
 export type HandoffState = "draft" | "current" | "replaced";
 
-export type Handoff = HandoffContent & {
+export type Handoff = HandoffContent & Redaction & {
   id: string;
   /** Counts up in the order of publishing, across all repos. A draft has none. */
   number: number | null;

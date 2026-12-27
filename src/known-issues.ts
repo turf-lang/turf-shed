@@ -51,13 +51,14 @@ const SELECT_KNOWN_ISSUES = `
     k.id, k.repo, k.github, k.problem, k.symptoms, k.workaround, k.state, k.ending, a.name AS author, k.agent,
     c.name AS channel, k.thread_id AS threadId, k.revision,
     k.created_at AS createdAt, k.edited_at AS editedAt, e.name AS editedBy, k.edited_agent AS editedAgent,
-    k.state_at AS stateAt, s.name AS stateBy
+    k.state_at AS stateAt, s.name AS stateBy, k.redacted_at AS redactedAt, x.name AS redactedBy
   FROM known_issues k
   JOIN members a ON a.id = k.author_id
   JOIN messages m ON m.id = k.thread_id
   JOIN channels c ON c.id = m.channel_id
   LEFT JOIN members e ON e.id = k.edited_by
-  LEFT JOIN members s ON s.id = k.state_by`;
+  LEFT JOIN members s ON s.id = k.state_by
+  LEFT JOIN members x ON x.id = k.redacted_by`;
 
 const NEXT_ID = "(SELECT COALESCE(MAX(id), 0) + 1 FROM known_issues)";
 

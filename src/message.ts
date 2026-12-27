@@ -1,6 +1,7 @@
 import type { ThreadDecision } from "./decision.ts";
 import type { Handoff } from "./handoff.ts";
 import type { ThreadKnownIssue } from "./known-issue.ts";
+import type { Redaction } from "./leak.ts";
 
 export const MESSAGE_PAGE = 50;
 /** Per channel, so the list stays short enough to read. */
@@ -22,7 +23,7 @@ export type Channel = {
 /** What a message shows of a published handoff. */
 export type MessageHandoff = Pick<Handoff, "id" | "repo" | "branch" | "next" | "state"> & { number: number };
 
-export type Message = {
+export type Message = Redaction & {
   id: number;
   channel: string;
   threadId: number | null;

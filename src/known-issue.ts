@@ -1,3 +1,5 @@
+import type { Redaction } from "./leak.ts";
+
 export const KNOWN_ISSUE_LIST_LIMIT = 50;
 export const PROBLEM_LIMIT = 200;
 export const ENDING_LIMIT = 500;
@@ -14,7 +16,7 @@ export function shortenGithubLink(text: string): string {
 /** What a thread shows of the known issues it led to. */
 export type ThreadKnownIssue = Pick<KnownIssue, "id" | "problem" | "state"> & { hasWorkaround: boolean };
 
-export type KnownIssue = {
+export type KnownIssue = Redaction & {
   id: number;
   /** The repo that has the problem, which can differ from the one that tracks it. */
   repo: string;

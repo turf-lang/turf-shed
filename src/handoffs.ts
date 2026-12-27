@@ -23,10 +23,11 @@ const SELECT_VISIBLE = `
     h.id, h.publish_order AS number, m.name AS author, h.agent, h.repo, h.branch, h.commit_sha AS "commit", h.pushed,
     h.done, h.in_progress AS inProgress, h.next, h.blockers, h.gotchas,
     h.created_at AS createdAt, h.updated_at AS updatedAt, h.published_at AS publishedAt,
-    h.revision,
+    h.revision, h.redacted_at AS redactedAt, x.name AS redactedBy,
     ${HANDOFF_STATE} AS state
   FROM handoffs h
   JOIN members m ON m.id = h.author_id
+  LEFT JOIN members x ON x.id = h.redacted_by
   WHERE (h.publish_order IS NOT NULL OR h.author_id = ?1)`;
 
 const toHandoff = (row: HandoffRow): Handoff => ({ ...row, pushed: row.pushed === 1 });

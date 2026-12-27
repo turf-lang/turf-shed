@@ -66,6 +66,7 @@ maintainer has approved that exact command.
 - `src/message.ts`, `src/messages.ts`, `src/message-input.ts`: the same three parts for channels and messages.
 - `src/decision.ts`, `src/decisions.ts`, `src/decision-input.ts`: the same three parts for decisions.
 - `src/known-issue.ts`, `src/known-issues.ts`, `src/known-issue-input.ts`: the same three parts for known issues.
+- `src/leak.ts`, `src/leaks.ts`: removing a leaked key from everything the team wrote, and the shape of where it was found.
 - `src/news.ts`: what was said to a member: mentions, and replies in threads they wrote in.
 - `src/calls.ts`: which messages call an agent, and which session listens for them.
 - `src/live.ts`: the connection every open page keeps, telling those pages that something changed, and passing on who

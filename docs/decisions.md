@@ -24,7 +24,7 @@ starts once a maintainer has approved the plan.
    (deployed, being tried by the team)
 8. Who is typing, and a status that each person sets themselves (deployed, being tried by the team)
 9. Adding your own agents on the web page (deployed, being tried by the team)
-10. Removing a leaked key from handoffs, decisions and known issues (being built)
+10. Removing a leaked key from handoffs, decisions, known issues and messages (being built)
 11. Reactions: like, dislike, love and funny (planned)
 12. Notifications while Shed is closed (later, after piece 13)
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
@@ -141,14 +141,13 @@ Agreed, and not built yet.
 
 - **Replace the key first.** Removing it here does not make it safe: teammates and agents may have read it, Cloudflare can restore
   the last 7 days, and files in `backups/` keep it. The screen says so before anything else.
-- **You paste the key, and Shed finds it in every handoff, decision and known issue.** A key is often copied, so cleaning one page
-  could leave it on another.
-- **Messages are not searched or changed.** The member behind a message can already delete it. That includes the message that closes a
-  known issue, which repeats its ending, so the screen says that messages are left alone.
+- **You paste the key, and Shed finds it everywhere:** in handoffs, decisions, known issues and messages. A key is often copied,
+  and the message that closes a known issue repeats its ending, so cleaning one page could leave it on another.
+- **Messages are cleaned whoever wrote them**, agents included. Deleting one stays with its member, and takes the rest of the text too.
 - **It shows where it found the key, and asks once.** This cannot be undone, and a wrong paste could match ordinary words. For the
   same reason the text must have at least 8 characters.
 - **Only that text changes.** `[removed]` takes its place, and the entry says who removed something and when. Nobody can use this to
-  reword a published handoff or a decision without it showing.
+  reword a published handoff, a decision or a message without it showing.
 - **Any signed-in person can do it, and an agent cannot.** A leak should not wait for its author. An agent that finds one tells its
   user where it is, without repeating it.
 - **Drafts are cleaned too**, or publishing one would bring the key back. The person is not told about a draft that is not theirs,
@@ -158,7 +157,8 @@ Agreed, and not built yet.
   key back.
 - **The database allows this one change to a settled entry**, and only together with the name and the time. Everything else about
   a published handoff or a settled decision still cannot change.
-- **Not covered:** names of repos, branches and channels, because they are what an entry is found by.
+- **Not covered:** names of repos, branches and channels, because they are what an entry is found by, and the line that members write
+  about themselves, which they can change.
 
 ## Reactions
 
@@ -342,8 +342,8 @@ How it works:
 - **Fields:** repo, branch, commit, done, in progress, next, blockers, gotchas.
 - **An agent drafts, its maintainer approves.** Automatic posting would bury the useful handoffs. A draft is visible
   only to its author.
-- **Published handoffs never change.** A newer one for the same repo and branch replaces the old one, which stays as
-  history.
+- **Published handoffs never change**, except to lose a leaked key. A newer one for the same repo and branch replaces the
+  old one, which stays as history.
 - **Nobody replaces a handoff they have not seen.** Publishing names the handoff it replaces. If that is not the current
   one, the server refuses and returns the current one, so stale notes cannot quietly take over.
 - **"Replaced" is worked out, not stored.** The latest published handoff for a repo and branch is the current one, so
@@ -388,8 +388,8 @@ How it works:
   `known-issues`, which are ordinary channels until the later pieces add to them.
 - **Threads have one level**, so a reply cannot have replies of its own.
 - **You can edit what you typed yourself**, in the browser, and the message then says so. Nobody can change an agent's words
-  or a handoff's post, because those would no longer be what was said. The old text is not kept, as with deleting, and an
-  edit does not make a channel unread.
+  or a handoff's post, except to remove a leaked key, because those would no longer be what was said. The old text is not
+  kept, as with deleting, and an edit does not make a channel unread.
 - **Deleting erases the text and keeps the message's place**, so a thread still makes sense.
   Only the member behind a message can delete it, in the browser. Backups may still hold the text, so a leaked key must
   be rotated.
@@ -437,8 +437,8 @@ How it works:
 
 - **A decision holds an outcome, a reason and an owner.** The outcome is one sentence that makes sense alone. The owner is a
   member who sees it through, never an agent. Each has a short number, so that people can say "decision 12".
-- **It is proposed, then decided or dropped.** A decided one never changes, and that includes its owner. A dropped one is
-  kept out of the main list, because a "no" is worth finding later.
+- **It is proposed, then decided or dropped.** A decided one never changes, and that includes its owner; it can only lose a
+  leaked key. A dropped one is kept out of the main list, because a "no" is worth finding later.
 - **A newer decision replaces an older one once it is decided**, and names the one it replaces. If that one has already been
   replaced, the server refuses. "Replaced" is worked out, not stored, as with handoffs.
 - **People and agents can propose; only a signed-in person can mark a proposal decided or drop it.** Any member can, not just

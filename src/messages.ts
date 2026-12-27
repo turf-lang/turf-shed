@@ -58,7 +58,7 @@ const SELECT_MESSAGES = `
       WHERE r.thread_id = COALESCE(m.thread_id, m.id) AND r.deleted_at IS NULL
       ORDER BY r.id DESC LIMIT 1) AS lastReplyAt,
     m.created_at AS createdAt, m.edited_at AS editedAt, m.pinned_at AS pinnedAt, p.name AS pinnedBy,
-    m.deleted_at AS deletedAt, m.change_order AS changeOrder,
+    m.deleted_at AS deletedAt, m.redacted_at AS redactedAt, x.name AS redactedBy, m.change_order AS changeOrder,
     (SELECT ${HANDOFF_JSON} FROM handoffs h
       WHERE h.id = m.handoff_id AND h.publish_order IS NOT NULL AND m.deleted_at IS NULL) AS handoff,
     m.decision_id AS decisionId,
@@ -77,7 +77,8 @@ const SELECT_MESSAGES = `
   FROM messages m
   JOIN channels c ON c.id = m.channel_id
   JOIN members a ON a.id = m.author_id
-  LEFT JOIN members p ON p.id = m.pinned_by`;
+  LEFT JOIN members p ON p.id = m.pinned_by
+  LEFT JOIN members x ON x.id = m.redacted_by`;
 
 /** For a query with a channel `c`, the member `?1` and their channel_reads row `r`. */
 const IS_UNREAD = `
