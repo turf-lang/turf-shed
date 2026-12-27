@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Handoff } from "../../src/handoff.ts";
+import { plainText } from "../_lib/notes.ts";
 import { formatAge, formatMoment } from "../_lib/time.ts";
 import { Avatar } from "./avatar.tsx";
 import { Chevron } from "./chevron.tsx";
@@ -63,7 +64,7 @@ function HandoffRow({ handoff }: { handoff: Handoff }) {
     >
       <Avatar name={author} />
       <span className="row-text">
-        <span className="row-next">{next}</span>
+        <span className="row-next">{plainText(next)}</span>
         <span className="quiet">
           {author} on {branch}, {formatAge(publishedAt ?? updatedAt)}
         </span>

@@ -181,4 +181,6 @@ another app.
   and touch screens keep the browser's menu, for spelling, pasting and selecting, and Shift with a right click always opens
   it. The menu is a shortcut: replying and deleting stay reachable without it.
 - **Every screen works on a phone**, including review and publish.
-- **Notes are shown as plain text.** Rendering Markdown can come later if people miss it.
+- **Notes show the Markdown agents write most**: headings, lists, fenced code, bold and links. The app reads it itself, so
+  there is no library to trust, and HTML is never run. Italics stay as typed, because `*` is common in file patterns. Lists
+  of handoffs show the words alone.

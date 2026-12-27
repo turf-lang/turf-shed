@@ -2,10 +2,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { AnnouncedHandoff, Message } from "../../src/message.ts";
-import { type Entry, type Part, parseBody } from "../_lib/chat.ts";
+import { type Entry, parseBody } from "../_lib/chat.ts";
+import { plainText } from "../_lib/notes.ts";
 import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
 import { Avatar } from "../_ui/avatar.tsx";
 import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
+import { Parts } from "../_ui/parts.tsx";
 import { countReplies } from "./thread.tsx";
 
 type Props = { entry: Entry; viewer: string; remove: (message: Message) => Promise<void>; isInThread?: boolean };
@@ -132,7 +134,7 @@ function Body({ text }: { text: string }) {
       </pre>
     ) : (
       <p key={index} className="post-body">
-        {block.parts.map(renderPart)}
+        <Parts parts={block.parts} />
       </p>
     ),
   );
@@ -141,22 +143,12 @@ function Body({ text }: { text: string }) {
 function HandoffCard({ handoff }: { handoff: AnnouncedHandoff }) {
   return (
     <Link className="handoff-card" data-menu-area href={`/handoffs/${handoff.id}`}>
-      <span className="handoff-next">{handoff.next}</span>
+      <span className="handoff-next">{plainText(handoff.next)}</span>
       <span className="quiet">
         {handoff.repo} on {handoff.branch}
       </span>
       <span className="handoff-read">Read the handoff</span>
     </Link>
-  );
-}
-
-function renderPart({ kind, text }: Part, index: number) {
-  if (kind === "code") return <code key={index}>{text}</code>;
-  if (kind === "text") return text;
-  return (
-    <a key={index} href={text} target="_blank" rel="noreferrer">
-      {text}
-    </a>
   );
 }
 

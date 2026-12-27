@@ -82,7 +82,7 @@ export function parseBody(body: string): Block[] {
   return blocks;
 }
 
-function splitText(text: string): Part[] {
+export function splitText(text: string): Part[] {
   const parts: Part[] = [];
   let end = 0;
   for (const match of text.matchAll(/`([^`\n]+)`|https?:\/\/[^\s<>"`]+/g)) {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type Handoff, LIST_LIMIT } from "../../src/handoff.ts";
 import { getJson } from "../_lib/api.ts";
 import { groupByRepo } from "../_lib/history.ts";
+import { plainText } from "../_lib/notes.ts";
 import { formatAge } from "../_lib/time.ts";
 import { useApi } from "../_lib/use-api.ts";
 import { HandoffList } from "../_ui/handoff-list.tsx";
@@ -57,7 +58,7 @@ function DraftPanel({ draft }: { draft: Handoff }) {
   return (
     <div className="draft-panel">
       <div className="draft-text">
-        <p className="draft-next">{draft.next}</p>
+        <p className="draft-next">{plainText(draft.next)}</p>
         <p>
           Written {draft.agent && `by ${draft.agent} `}for {draft.repo} on {draft.branch}, {formatAge(draft.updatedAt)}
         </p>

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { arrange, arrangeThread, mergeMessages, parseBody, selectMessages } from "../app/_lib/chat.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
+import { parseNotes, plainText } from "../app/_lib/notes.ts";
 import { parsePreferences } from "../app/_lib/preferences.ts";
 import { formatAge, formatDay } from "../app/_lib/time.ts";
 import type { Handoff, HandoffState } from "../src/handoff.ts";
@@ -181,4 +182,63 @@ test("saved preferences are kept, and anything missing or unknown falls back to 
     appearance: "dark",
   });
   for (const broken of ["", "{", "null", "7", "[]"]) expect(parsePreferences(broken)).toEqual(defaults);
+});
+
+const plain = (text: string) => ({ kind: "text", parts: [{ kind: "text", text }] });
+
+test("notes keep their headings, nested lists and code", () => {
+  const notes = "## Left\n1. Parser\n   - spans\n   - errors\n\n2. Tests\n   ```\n   pnpm test\n     -x\n   ```\nAfter\nthat";
+  expect(parseNotes(notes)).toEqual([
+    { kind: "heading", parts: [{ kind: "text", text: "Left" }] },
+    {
+      kind: "list",
+      start: 1,
+      items: [
+        [plain("Parser"), { kind: "list", start: null, items: [[plain("spans")], [plain("errors")]] }],
+        [plain("Tests"), { kind: "code", text: "pnpm test\n  -x" }],
+      ],
+    },
+    plain("After\nthat"),
+  ]);
+});
+
+test("notes show bold and named links, but only to web addresses", () => {
+  expect(parseNotes("**Do not** merge [the PR](https://a.example/1)")).toEqual([
+    {
+      kind: "text",
+      parts: [
+        { kind: "strong", parts: [{ kind: "text", text: "Do not" }] },
+        { kind: "text", text: " merge " },
+        { kind: "named-link", text: "the PR", href: "https://a.example/1" },
+      ],
+    },
+  ]);
+});
+
+test.each([
+  "[x](javascript:alert(1))",
+  "src/**/*.ts and app/**/*.tsx",
+  "**/*.ts and **/*.js",
+  "2 ** 3 ** 4",
+  "a * b * c",
+  "#general is busy",
+  "-5 is negative",
+  "<b>not bold</b>",
+  "```\nnever closed",
+])("notes leave %j as it was typed", (text) => {
+  expect(parseNotes(text)).toEqual([plain(text)]);
+});
+
+test("code in notes is not read as Markdown", () => {
+  expect(parseNotes("run `a **b** c`")[0]).toEqual({
+    kind: "text",
+    parts: [
+      { kind: "text", text: "run " },
+      { kind: "code", text: "a **b** c" },
+    ],
+  });
+});
+
+test("the plain text of notes drops the marks and keeps the words", () => {
+  expect(plainText("- **Fix** `spans`\n- See [the PR](https://a.example)")).toBe("Fix spans\nSee the PR");
 });

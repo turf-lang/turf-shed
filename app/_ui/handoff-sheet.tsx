@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
 import type { Handoff } from "../../src/handoff.ts";
 import { changedFields } from "../_lib/history.ts";
+import { parseNotes } from "../_lib/notes.ts";
 import { formatAge, formatMoment } from "../_lib/time.ts";
 import { Avatar } from "./avatar.tsx";
+import { Notes } from "./notes.tsx";
 import { PageTitle } from "./page-title.tsx";
+import { Parts } from "./parts.tsx";
 
 const HEADLINE_LENGTH = 180;
 
@@ -17,7 +20,9 @@ type Props = {
 export function HandoffSheet({ handoff, before = handoff, headingLevel: Heading = "h1" }: Props) {
   const { author, agent, repo, branch, next, publishedAt, updatedAt } = handoff;
   const changed = new Set(changedFields(before, handoff));
-  const isLong = next.length > HEADLINE_LENGTH || next.includes("\n");
+  const [first, ...others] = parseNotes(next);
+  const isHeadline =
+    first?.kind === "text" && others.length === 0 && next.length <= HEADLINE_LENGTH && !next.trim().includes("\n");
   const previous = (field: "blockers" | "inProgress" | "gotchas" | "done") =>
     changed.has(field) ? before[field] : undefined;
 
@@ -40,13 +45,15 @@ export function HandoffSheet({ handoff, before = handoff, headingLevel: Heading 
           <Change before={`${before.repo} on ${before.branch}`}>This draft moved to another branch.</Change>
         )}
         <div>
-          {isLong ? (
+          {isHeadline ? (
+            <Heading className="next">
+              Next: <Parts parts={first.parts} />
+            </Heading>
+          ) : (
             <>
               <Heading className="next">Next</Heading>
-              <p className="note-text">{next}</p>
+              <Notes text={next} />
             </>
-          ) : (
-            <Heading className="next">Next: {next}</Heading>
           )}
           {changed.has("next") && <Change before={before.next} />}
         </div>
@@ -83,7 +90,7 @@ function Part({ title, text, before, isWarning = false }: PartProps) {
     <section className={isWarning && !isEmpty ? "part warning" : "part"}>
       <h2>{title}</h2>
       <div>
-        {isEmpty ? <p className="quiet">Nothing noted</p> : <p className="note-text">{text}</p>}
+        {isEmpty ? <p className="quiet">Nothing noted</p> : <Notes text={text} />}
         {before !== undefined && <Change before={before} />}
       </div>
     </section>

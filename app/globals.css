@@ -464,6 +464,75 @@ h2.next {
   text-wrap: pretty;
 }
 
+.notes {
+  display: grid;
+  gap: 10px;
+  max-width: 66ch;
+  font-size: 1.0625rem;
+}
+
+.notes p {
+  white-space: pre-wrap;
+  text-wrap: pretty;
+}
+
+.notes :is(ul, ol) {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 24px;
+  list-style: disc;
+}
+
+.notes ol {
+  list-style: decimal;
+}
+
+.notes li {
+  position: static;
+}
+
+.notes li > * + * {
+  margin-top: 6px;
+}
+
+.notes li + li::before {
+  display: none;
+}
+
+.notes li::marker {
+  color: var(--quiet);
+}
+
+.notes .post-code {
+  margin: 0;
+  background: var(--page);
+}
+
+.notes a,
+.next a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+.next code {
+  font-weight: 600;
+}
+
+.notes h3 {
+  font-size: inherit;
+}
+
+.notes :not(pre) > code {
+  padding: 2px 5px;
+  border-radius: var(--radius-small);
+  background: var(--soft);
+}
+
+.part.warning :not(pre) > code {
+  background: var(--sheet);
+}
+
 .part {
   display: grid;
   grid-template-columns: 148px minmax(0, 1fr);
