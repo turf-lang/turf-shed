@@ -16,8 +16,8 @@ starts once a maintainer has approved the plan.
 
 1. Handoffs, API and MCP (deployed, being tried by the team)
 2. Login and web view (deployed, being tried by the team)
-3. **Channels and threads** (current)
-4. Decisions
+3. Channels and threads (deployed, being tried by the team)
+4. **Decisions** (current)
 5. Live updates
 6. Known issues, linked to GitHub
 
@@ -51,10 +51,20 @@ Piece 3 is built in steps, with a review after each:
 3. Screen research and design, approved before any screen is built (done)
 4. The browser API and the chat screens (done)
 5. Handoffs posted to a channel (done)
-6. Deployment
+6. Deployment (done)
 
 Piece 3 is done when two maintainers and at least one agent have settled something real in a channel, without moving to
 another app.
+
+Piece 4 is built in steps, with a review after each. Its screens were designed and approved before the first one:
+
+1. Load a page only when someone opens it (done)
+2. Tables and rules
+3. `/v1` and the MCP tools
+4. The browser API, the list, a decision's page and the form
+5. Decisions in threads and channels, and the sidebar count
+6. Decisions in Ctrl+K
+7. Deployment
 
 ## Architecture
 
@@ -165,6 +175,22 @@ another app.
   size of the text, so that one message cannot shout over the others. You still type plain text, with no toolbar or preview.
 - **Left out for now:** direct messages, private channels, reactions, uploads, and
   renaming or archiving channels.
+
+## Decisions
+
+- **A decision holds an outcome, a reason and an owner.** The outcome is one sentence that makes sense alone. The owner is a
+  member who sees it through, never an agent. Each has a short number, so that people can say "decision 12".
+- **It is proposed, then decided or dropped.** A decided one never changes, and that includes its owner. A dropped one is
+  kept out of the main list, because a "no" is worth finding later.
+- **A newer decision replaces an older one once it is decided**, and names the one it replaces. If that one has already been
+  replaced, the server refuses. "Replaced" is worked out, not stored, as with handoffs.
+- **People and agents can propose; only a signed-in person can mark a proposal decided or drop it.** Any member can, not just
+  the owner, so that work goes on while someone is away. The decision shows who did it.
+- **Any signed-in person can change a proposal's wording**, and it shows who changed it last. An agent can change only its own
+  member's proposals. Deciding names the version that was read, as publishing a handoff does.
+- **Every decision has one thread**, the one it came from or a new one. The thread and its channel show the outcome and its
+  state, and a short reply says when it was proposed, decided or dropped.
+- **`decisions` stays an ordinary channel**, and is where a proposal without a thread is discussed unless someone picks another.
 
 ## Access
 
