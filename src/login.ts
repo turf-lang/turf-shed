@@ -1,4 +1,5 @@
-import { verifyWithJwks } from "hono/jwt";
+import { decode, verifyWithJwks } from "hono/jwt";
+import { getSigningKeys } from "./access-keys.ts";
 import { isLocal } from "./local.ts";
 
 type LoginSettings = Pick<Env, "ACCESS_TEAM_DOMAIN" | "ACCESS_AUD" | "LOCAL_LOGIN_EMAIL">;
@@ -11,7 +12,9 @@ export async function readLoginEmail(request: Request, settings: LoginSettings):
   if (!token || !settings.ACCESS_TEAM_DOMAIN || !settings.ACCESS_AUD) return null;
 
   const issuer = `https://${settings.ACCESS_TEAM_DOMAIN}`;
-  const keys = await fetchSigningKeys(issuer);
+  const kid = readKeyId(token);
+  if (kid === null) return null;
+  const keys = await getSigningKeys(issuer, kid);
   try {
     const { email, exp } = await verifyWithJwks(token, {
       keys,
@@ -25,8 +28,11 @@ export async function readLoginEmail(request: Request, settings: LoginSettings):
   }
 }
 
-async function fetchSigningKeys(issuer: string): Promise<(JsonWebKey & { kid?: string })[]> {
-  const response = await fetch(`${issuer}/cdn-cgi/access/certs`);
-  if (!response.ok) throw new Error(`Cloudflare Access returned ${response.status} for its signing keys`);
-  return (await response.json<{ keys: (JsonWebKey & { kid?: string })[] }>()).keys;
+function readKeyId(token: string): string | null {
+  try {
+    const { kid } = decode(token).header as { kid?: unknown };
+    return typeof kid === "string" ? kid : null;
+  } catch {
+    return null;
+  }
 }

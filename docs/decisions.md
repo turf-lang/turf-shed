@@ -160,7 +160,8 @@ another app.
 - **Access protects the whole domain except `/mcp`, `/v1/*` and `/health`**, so a new route is private unless someone
   exempts it. The exempt paths are a separate Access application, created first so that agents never lose access.
 - **The Worker verifies the signed login token itself.** Cloudflare's `ctx.access` does not reach a Worker that also serves
-  static files.
+  static files. It keeps Access's signing keys for an hour, and asks again for a key id it does not know, at most every 10
+  seconds.
 - **A login is linked to a member by email**, which an admin sets. A signed-in person whose email belongs to no member is
   refused, and clearing the email locks them out at once. The API never returns emails.
 - **Other sites cannot show the pages in a frame**, which could trick someone into clicking Publish.
