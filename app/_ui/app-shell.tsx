@@ -11,6 +11,7 @@ import { useChat } from "../channels/use-chat.ts";
 import { ContextMenuProvider, copyLink, type MenuItem, usePageMenu } from "./context-menu.tsx";
 import { LoadResult } from "./load-result.tsx";
 import { PageFrame } from "./page-frame.tsx";
+import { PageTitle, UnreadContext } from "./page-title.tsx";
 import { Settings } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
 
@@ -102,7 +103,7 @@ function Shell({ children }: { children: ReactNode }) {
   const hasHiddenUnread = isHidden && unread.length > 0;
   const toggleLabel = isHidden ? "Show sidebar" : "Hide sidebar";
   return (
-    <>
+    <UnreadContext value={unread.length}>
       <div className="shell" data-view={isChat && !failure ? chatView : "page"} onContextMenu={openPageMenu}>
         <button
           className="icon-button sidebar-toggle"
@@ -134,7 +135,7 @@ function Shell({ children }: { children: ReactNode }) {
         )}
         {isChat && !failure && !isReady && (
           <main className="pane chat-main pane-empty">
-            <title>Shed</title>
+            <PageTitle />
             <p className="loading quiet" role="status">
               Loading
             </p>
@@ -142,7 +143,7 @@ function Shell({ children }: { children: ReactNode }) {
         )}
         {isChat && isReady && channel === null && (
           <main className="pane chat-main pane-empty">
-            <title>Shed</title>
+            <PageTitle />
             <p className="quiet">Choose a channel to start reading.</p>
           </main>
         )}
@@ -155,7 +156,7 @@ function Shell({ children }: { children: ReactNode }) {
         {children}
       </div>
       <Settings dialog={settings} />
-    </>
+    </UnreadContext>
   );
 }
 

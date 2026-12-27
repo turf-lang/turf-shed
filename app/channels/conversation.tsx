@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { arrange, selectMessages } from "../_lib/chat.ts";
 import { Chevron } from "../_ui/chevron.tsx";
+import { PageTitle } from "../_ui/page-title.tsx";
 import { Composer } from "./composer.tsx";
 import { MessageItem } from "./message-item.tsx";
 import { MessageLog } from "./message-log.tsx";
@@ -20,7 +21,7 @@ export function Conversation({ channel, conversation, chat, viewer }: Props) {
   );
   return (
     <main className="pane chat-main">
-      <title>{`#${channel} | Shed`}</title>
+      <PageTitle>{`#${channel}`}</PageTitle>
       <header className="pane-header">
         <Link className="icon-button pane-back" href="/channels" aria-label="All channels">
           <Chevron direction="left" />

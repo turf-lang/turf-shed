@@ -6,6 +6,8 @@ import { rememberChannel } from "../_lib/last-channel.ts";
 import { type FailureReason, failureReason } from "../_lib/use-api.ts";
 
 const POLL_MS = 5_000;
+/** Only the unread count in the tab title needs a hidden page to keep asking. */
+const HIDDEN_POLL_MS = 60_000;
 
 type Page = { messages: Message[]; cursor: number };
 
@@ -94,11 +96,9 @@ export function useChat(channel: string | null) {
       isRunning = false;
       if (signal.aborted) return;
       setProblem(reason);
-      if (reason === null || reason === "unavailable") timer = setTimeout(runIfVisible, POLL_MS);
-    }
-
-    function runIfVisible() {
-      if (document.visibilityState === "visible") void run();
+      if (reason === null || reason === "unavailable") {
+        timer = setTimeout(run, document.visibilityState === "visible" ? POLL_MS : HIDDEN_POLL_MS);
+      }
     }
 
     function onVisibilityChange() {

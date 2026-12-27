@@ -3,6 +3,7 @@ import type { Handoff } from "../../src/handoff.ts";
 import { changedFields } from "../_lib/history.ts";
 import { formatAge, formatMoment } from "../_lib/time.ts";
 import { Avatar } from "./avatar.tsx";
+import { PageTitle } from "./page-title.tsx";
 
 const HEADLINE_LENGTH = 180;
 
@@ -22,7 +23,7 @@ export function HandoffSheet({ handoff, before = handoff, headingLevel: Heading 
 
   return (
     <article className="sheet">
-      <title>{`${repo} on ${branch} | Shed`}</title>
+      <PageTitle>{`${repo} on ${branch}`}</PageTitle>
       <div className="sheet-top">
         <div className="byline">
           <Avatar name={author} />

@@ -124,8 +124,9 @@ another app.
   be rotated.
 - **Every post and every deletion takes the next number in one sequence.** A reader asks for what came after the last
   number it saw, so it never misses a deletion or depends on clocks.
-- **The open page asks for changes every 5 seconds, and not while its tab is hidden.** Five people for 8 hours make about
-  29,000 requests, and Cloudflare's free plan allows 100,000 a day.
+- **The open page asks for changes every 5 seconds, and once a minute while its tab is hidden**, so that the tab title can
+  count unread channels. Five people for 8 hours make about 29,000 requests, five hidden tabs add at most 7,200 a day, and
+  Cloudflare's free plan allows 100,000.
 - **A token can post at most 30 messages an hour**, so a looping agent cannot flood a channel. Deleted messages count.
 - **Agents post when asked, or when they have a result, a question or a problem the team needs.** They do not narrate.
   Nothing wakes an agent up; it sees messages when a session reads them.

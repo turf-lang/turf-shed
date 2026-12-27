@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ApiState } from "../_lib/use-api.ts";
 import { Message } from "./message.tsx";
+import { PageTitle } from "./page-title.tsx";
 
 type Props<T> = { result: ApiState<T>; children: (data: T) => ReactNode };
 
@@ -10,7 +11,7 @@ export function LoadResult<T>({ result, children }: Props<T>) {
   if (result.status === "loading") {
     return (
       <div className="loading" role="status">
-        <title>Shed</title>
+        <PageTitle />
         <span className="visually-hidden">Loading</span>
         <div className="sheet" />
         <div className="sheet" />

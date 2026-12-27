@@ -9,6 +9,7 @@ import { useApi } from "../_lib/use-api.ts";
 import { HandoffList } from "../_ui/handoff-list.tsx";
 import { LoadResult } from "../_ui/load-result.tsx";
 import { Message } from "../_ui/message.tsx";
+import { PageTitle } from "../_ui/page-title.tsx";
 
 type Handoffs = { drafts: Handoff[]; current: Handoff[] };
 
@@ -28,7 +29,7 @@ function Content({ drafts, current }: Handoffs) {
   if (drafts.length + current.length === 0) return <NoHandoffs />;
   return (
     <>
-      <title>Handoffs | Shed</title>
+      <PageTitle>Handoffs</PageTitle>
       {drafts.length > 0 && (
         <section className="stack">
           <h1>Waiting for your approval</h1>
