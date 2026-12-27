@@ -1,4 +1,5 @@
-const CODE = /^ *```[^`\n]*\n[\s\S]*?\n? *```[ \t]*$|`[^`\n]+`/gm;
+const FENCE = /^ *```[^`]*$/;
+const FENCE_END = /^ *```\s*$/;
 
 export type Mention = { start: number; end: number; name: string };
 
@@ -36,5 +37,15 @@ export function findReferences(text: string): Reference[] {
 
 /** Every other character keeps its place. */
 function hideCode(text: string): string {
-  return text.replace(CODE, (code) => " ".repeat(code.length));
+  const lines = text.split("\n");
+  // One pattern for a whole block would take seconds on a text of many fences that never end.
+  const isEnd = lines.map((line) => FENCE_END.test(line));
+  const hide = (code: string) => " ".repeat(code.length);
+  let hiddenThrough = -1;
+  return lines
+    .map((line, at) => {
+      if (at > hiddenThrough && FENCE.test(line)) hiddenThrough = Math.max(hiddenThrough, isEnd.indexOf(true, at + 1));
+      return at <= hiddenThrough ? hide(line) : line.replace(/`[^`]+`/g, hide);
+    })
+    .join("\n");
 }

@@ -14,6 +14,7 @@ export type NoteBlock =
 const MAX_DEPTH = 6;
 
 const FENCE = /^ {0,3}```[^`]*$/;
+const FENCE_END = /^ {0,3}```\s*$/;
 const HEADING = /^#{1,6} +(.+)$/;
 const ITEM = /^( {0,3})([-*+]|\d{1,9}[.)]) +(\S.*)$/;
 
@@ -21,6 +22,7 @@ const ITEM = /^( {0,3})([-*+]|\d{1,9}[.)]) +(\S.*)$/;
  * of `names`. The rest stays as typed. */
 export function parseNotes(text: string, names: string[] = [], depth = 0): NoteBlock[] {
   const lines = text.split(/\r?\n/);
+  const isEnd = lines.map((line) => FENCE_END.test(line));
   const blocks: NoteBlock[] = [];
   let paragraph: string[] = [];
 
@@ -31,7 +33,7 @@ export function parseNotes(text: string, names: string[] = [], depth = 0): NoteB
 
   for (let at = 0; at < lines.length; at++) {
     const line = lines[at]!;
-    const fenceEnd = FENCE.test(line) ? lines.findIndex((other, i) => i > at && /^ {0,3}```\s*$/.test(other)) : -1;
+    const fenceEnd = FENCE.test(line) ? isEnd.indexOf(true, at + 1) : -1;
     const heading = HEADING.exec(line);
     const item = depth < MAX_DEPTH ? ITEM.exec(line) : null;
     if (fenceEnd > at) {

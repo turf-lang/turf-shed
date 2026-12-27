@@ -347,12 +347,22 @@ test("the prompt for an agent names the channel and the thread", () => {
   expect(threadPrompt("compiler", 42)).toContain('read_messages with channel "compiler" and thread 42.');
 });
 
+test("fences that never end are read quickly, by the page and by the server", () => {
+  const fences = "```x\n".repeat(1_000) + " ".repeat(5_000) + "@Alice";
+  const before = performance.now();
+  expect(parseNotes(fences, ["Alice"])).toHaveLength(1);
+  expect(findMentions(fences, ["Alice"])).toHaveLength(1);
+  expect(performance.now() - before).toBeLessThan(1_000);
+});
+
 test("mentions are found in bold, headings and lists, but not in code", () => {
   const alice = { kind: "mention", text: "@Alice" };
   const mentioned = (body: string) => JSON.stringify(parseNotes(body, ["Alice"])).split(JSON.stringify(alice)).length - 1;
   expect(mentioned("# For @Alice\n- **@Alice** first\n  1. then @alice")).toBe(2);
   expect(mentioned("`@Alice`\n```\n@Alice\n```\n- see\n  ```\n  @Alice\n  ```")).toBe(0);
   expect(findMentions("- see\n  ```\n  @Alice\n  ```", ["Alice"])).toEqual([]);
+  expect(findMentions("```ts\r\n@Alice\r\n```\r\n@Alice `@Alice`", ["Alice"])).toEqual([{ start: 20, end: 26, name: "Alice" }]);
+  expect(findMentions("```\n@Alice", ["Alice"])).toHaveLength(1);
 });
 
 test("line breaks stay, and a blank line starts a new paragraph", () => {
