@@ -6,6 +6,12 @@
   // Cloudflare Access protects a custom domain; these public URLs would bypass it.
   "workers_dev": false,
   "preview_urls": false,
+  // Keeps errors for 7 days. Logging every request would also store people's IP addresses, and the URL holds what
+  // someone searched for.
+  "observability": {
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  },
   "vars": {
     // Logins are refused while these are empty. A deployment gets them from .env.deploy.
     "ACCESS_TEAM_DOMAIN": "",

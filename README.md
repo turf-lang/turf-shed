@@ -149,6 +149,9 @@ Members connect their agents as described above, with `https://<your domain>/mcp
 because anyone who has it can read the team's handoffs and channels, and write as that member. To cut off a token, find its id with
 `pnpm admin list-tokens --remote`, then run `pnpm admin revoke-token <id> --remote`.
 
+When something fails, look under **Workers & Pages > turf-shed > Observability** in the Cloudflare dashboard. Errors stay
+there for 7 days, without message text, emails or tokens.
+
 Cloudflare can restore the database to any minute of the last 7 days on the free plan. Every deployment
 also saves a copy in `backups/`, and `pnpm backup --remote` saves one at any time.
 

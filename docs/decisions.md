@@ -70,6 +70,9 @@ another app.
 - **Scripts are local by default.** Only `--remote` reaches the deployed database.
 - **Cost:** a small team should fit Cloudflare's free plan, and features are designed to keep it that way. Access asks for
   payment details even on its free plan.
+- **Cloudflare keeps the Worker's errors for 7 days, and no record of ordinary requests.** Such a record would hold people's
+  IP addresses, and the free plan stops storing logs for the day after 0.5 GB. Logs never hold message text, emails or
+  tokens, because everyone with access to the Cloudflare account can read them.
 - **The web UI is a Next.js app in the same Worker**, run by OpenNext. Hono answers first and hands every address the APIs
   do not own to Next.js, so the pages cannot change how the APIs or the login check behave.
 - **OpenNext rather than vinext.** Cloudflare suggests vinext for new apps, but it is in beta, and this app controls who can
