@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type Channel, type Message, MESSAGE_PAGE } from "../../src/message.ts";
 import { deleteMessage, editMessage, getJson, markRead, postMessage, setPinned } from "../_lib/api.ts";
-import { type Messages, mergeMessages, newestId } from "../_lib/chat.ts";
+import { isQuiet, type Messages, mergeMessages, newestId, pollDelay } from "../_lib/chat.ts";
 import { rememberChannel } from "../_lib/last-channel.ts";
 import { type FailureReason, failureReason } from "../_lib/use-api.ts";
 
-const POLL_MS = 5_000;
-/** Only the tab title's unread count and mention alerts need a hidden page to keep asking. */
-const HIDDEN_POLL_MS = 60_000;
+const ACTIVITY = ["pointerdown", "pointermove", "keydown", "wheel"] as const;
 
 type Page = { messages: Message[]; cursor: number };
 
@@ -18,6 +16,8 @@ export type Conversation = {
   oldestId: number;
   /** The last message seen before the ones to mark as new. */
   readThrough: number;
+  /** Where to ask for later changes from. */
+  cursor: number;
 };
 
 export type Chat = ReturnType<typeof useChat>;
@@ -25,14 +25,29 @@ export type Chat = ReturnType<typeof useChat>;
 /** Keeps the channel list current, and the open channel's messages when there is one. */
 export function useChat(channel: string | null) {
   const [channels, setChannels] = useState<Channel[] | null>(null);
-  const [loaded, setLoaded] = useState<Conversation | null>(null);
+  const [conversations, setConversations] = useState<ReadonlyMap<string, Conversation>>(new Map());
+  const latestConversations = useRef(conversations);
+  latestConversations.current = conversations;
   const [problem, setProblem] = useState<FailureReason | null>(null);
+
+  const change = useCallback(
+    (name: string, next: (conversation: Conversation) => Conversation) =>
+      setConversations((all) => {
+        const conversation = all.get(name);
+        return conversation ? new Map(all).set(name, next(conversation)) : all;
+      }),
+    [],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
+    // A channel that was open before only needs what changed since.
+    const kept = channel === null ? undefined : latestConversations.current.get(channel);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let cursor: number | null = null;
+    let cursor: number | null = kept?.cursor ?? null;
+    let isReopening = kept !== undefined;
+    let activeAt = Date.now();
     let isRunning = false;
     let isRead = false;
     setProblem(null);
@@ -49,24 +64,36 @@ export function useChat(channel: string | null) {
       });
       const { channels } = await list;
       cursor = page.cursor;
-      setLoaded({
+      const conversation = {
         channel: name,
         messages: mergeMessages(new Map(), page.messages),
         oldestId: startOf(page.messages),
-        readThrough: channels.find((c) => c.name === name)?.lastReadId ?? 0,
-      });
-      rememberChannel(name);
+        readThrough: lastReadIn(channels, name),
+        cursor,
+      };
+      setConversations((all) => new Map(all).set(name, conversation));
       return channels;
     }
 
     async function update(name: string): Promise<Channel[]> {
       for (;;) {
         const page: Page & { channels: Channel[] } = await getJson(`${pathOf(name)}/updates?after=${cursor}`, signal);
+        const isFull = page.messages.length === MESSAGE_PAGE;
+        // After a long time away, the newest messages cost less than everything that was missed.
+        if (isReopening && isFull) return open(name);
         cursor = page.cursor;
-        if (page.messages.length > 0) {
-          setLoaded((c) => c && { ...c, messages: mergeMessages(c.messages, page.messages) });
+        if (page.messages.length > 0 || isReopening) {
+          const readThrough = isReopening ? lastReadIn(page.channels, name) : null;
+          change(name, (c) => ({
+            ...c,
+            messages: mergeMessages(c.messages, page.messages),
+            readThrough: readThrough ?? c.readThrough,
+            cursor: page.cursor,
+          }));
         }
-        if (page.messages.length < MESSAGE_PAGE) return page.channels;
+        if (page.messages.length > 0) activeAt = Date.now();
+        isReopening = false;
+        if (!isFull) return page.channels;
       }
     }
 
@@ -76,6 +103,8 @@ export function useChat(channel: string | null) {
         return;
       }
       const latest = cursor === null ? await open(channel) : await update(channel);
+      isReopening = false;
+      rememberChannel(channel);
       const isVisible = document.visibilityState === "visible";
       setChannels(isVisible ? latest.map((c) => (c.name === channel ? { ...c, unread: false, mentionId: 0 } : c)) : latest);
       if (!isVisible) return;
@@ -97,39 +126,56 @@ export function useChat(channel: string | null) {
       if (signal.aborted) return;
       setProblem(reason);
       if (reason === null || reason === "unavailable") {
-        timer = setTimeout(run, document.visibilityState === "visible" ? POLL_MS : HIDDEN_POLL_MS);
+        timer = setTimeout(run, pollDelay(document.visibilityState === "visible", Date.now() - activeAt));
       }
     }
 
     function onVisibilityChange() {
-      if (document.visibilityState === "visible") return void run();
-      if (isRead) setLoaded((c) => c && { ...c, readThrough: newestId(c.messages) });
+      if (document.visibilityState === "visible") {
+        activeAt = Date.now();
+        return void run();
+      }
+      forgetNew();
+    }
+
+    /** The messages marked as new have been seen, so the mark goes. */
+    function forgetNew() {
+      if (isRead) change(channel!, (c) => ({ ...c, readThrough: newestId(c.messages) }));
       isRead = false;
     }
 
+    function onActivity() {
+      const wasQuiet = isQuiet(Date.now() - activeAt);
+      activeAt = Date.now();
+      if (wasQuiet) void run();
+    }
+
     void run();
+    for (const type of ACTIVITY) document.addEventListener(type, onActivity, { capture: true, passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       controller.abort();
       clearTimeout(timer);
+      forgetNew();
+      for (const type of ACTIVITY) document.removeEventListener(type, onActivity, { capture: true });
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [channel]);
+  }, [channel, change]);
 
   const receive = useCallback(
     (name: string, messages: Message[]) =>
-      setLoaded((c) => (c?.channel === name ? { ...c, messages: mergeMessages(c.messages, messages) } : c)),
-    [],
+      change(name, (c) => ({ ...c, messages: mergeMessages(c.messages, messages) })),
+    [change],
   );
 
   const loadEarlier = useCallback(async (name: string, before: number) => {
     const page = await getJson<Page>(`${pathOf(name)}/messages?before=${before}`);
-    setLoaded((c) =>
-      c?.channel === name
-        ? { ...c, messages: mergeMessages(c.messages, page.messages), oldestId: startOf(page.messages) }
-        : c,
-    );
-  }, []);
+    change(name, (c) => ({
+      ...c,
+      messages: mergeMessages(c.messages, page.messages),
+      oldestId: startOf(page.messages),
+    }));
+  }, [change]);
 
   const post = useCallback(
     async (name: string, body: string, thread?: number) => receive(name, [await postMessage(name, body, thread)]),
@@ -161,7 +207,7 @@ export function useChat(channel: string | null) {
     setChannels((list) => list && list.map((c) => (c.name === name ? { ...c, unread: false, mentionId: 0 } : c)));
   }, []);
 
-  const conversation = loaded?.channel === channel ? loaded : null;
+  const conversation = (channel !== null && conversations.get(channel)) || null;
   return { channels, conversation, problem, receive, loadEarlier, post, edit, pin, remove, markChannelRead };
 }
 
@@ -189,6 +235,10 @@ export function useThread(channel: string, id: number, receive: Chat["receive"])
   }, [load]);
 
   return { oldestId, problem, loadEarlier: load };
+}
+
+function lastReadIn(channels: Channel[], name: string): number {
+  return channels.find((c) => c.name === name)?.lastReadId ?? 0;
 }
 
 function startOf(page: Message[]): number {

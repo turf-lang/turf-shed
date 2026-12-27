@@ -2,6 +2,23 @@ import type { Message } from "../../src/message.ts";
 
 const GROUP_MS = 5 * 60 * 1000;
 
+const POLL_MS = 5_000;
+const QUIET_POLL_MS = 30_000;
+/** Only the tab title's unread count and mention alerts need a hidden page to keep asking. */
+const HIDDEN_POLL_MS = 60_000;
+const QUIET_AFTER_MS = 2 * 60 * 1000;
+
+/** Whether nobody has touched the page or written in its channel for a while. */
+export function isQuiet(sinceActiveMs: number): boolean {
+  return sinceActiveMs >= QUIET_AFTER_MS;
+}
+
+/** How long to wait before asking for changes again. Every request counts towards the free plan, even a cached one. */
+export function pollDelay(isVisible: boolean, sinceActiveMs: number): number {
+  if (!isVisible) return HIDDEN_POLL_MS;
+  return isQuiet(sinceActiveMs) ? QUIET_POLL_MS : POLL_MS;
+}
+
 export type Messages = ReadonlyMap<number, Message>;
 
 export type Entry = {

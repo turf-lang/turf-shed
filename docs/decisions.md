@@ -132,9 +132,12 @@ another app.
   at most 50 pins, so the list stays worth reading, and deleting a message unpins it.
 - **Every post, edit, pin and deletion takes the next number in one sequence.** A reader asks for what came after the last
   number it saw, so it never misses a change or depends on clocks.
-- **The open page asks for changes every 5 seconds, and once a minute while its tab is hidden**, so that the tab title can
-  count unread channels and mentions can notify. Five people for 8 hours make about 29,000 requests, five hidden tabs add at most 7,200 a day, and
-  Cloudflare's free plan allows 100,000.
+- **The open page asks for changes every 5 seconds, every 30 after two quiet minutes, and once a minute while its tab is
+  hidden.** Touching the page or a new message in its channel makes it quick again. A hidden page still asks, so that the
+  tab title can count unread channels and mentions can notify. A page left open for 8 hours makes about 1,000 requests, or
+  5,800 if it is busy all day, and Cloudflare's free plan allows 100,000 a day.
+- **The browser is the cache.** It keeps the channels it has loaded until the page is reloaded, and asks only for what
+  changed. A cache on the server would not help, because Cloudflare counts cached answers as requests too.
 - **A token can post at most 30 messages an hour**, so a looping agent cannot flood a channel. Deleted messages count.
 - **Agents post when asked, or when they have a result, a question or a problem the team needs.** They do not narrate.
   Nothing wakes an agent up; it sees messages when a session reads them. A thread that an agent started says so by the

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { arrange, arrangeThread, lastEditable, mergeMessages, selectMessages, threadPrompt } from "../app/_lib/chat.ts";
+import { arrange, arrangeThread, lastEditable, mergeMessages, pollDelay, selectMessages, threadPrompt } from "../app/_lib/chat.ts";
 import { closestMatch, excerpt } from "../app/_lib/excerpt.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
 import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.ts";
@@ -267,6 +267,12 @@ test("code in notes is not read as Markdown", () => {
       { kind: "code", text: "a **b** c" },
     ],
   });
+});
+
+test("a page asks less often when nobody uses it, and least when it is hidden", () => {
+  expect([pollDelay(true, 0), pollDelay(true, 119_000)]).toEqual([5_000, 5_000]);
+  expect(pollDelay(true, 120_000)).toBe(30_000);
+  expect(pollDelay(false, 0)).toBe(60_000);
 });
 
 test("the prompt for an agent names the channel and the thread", () => {
