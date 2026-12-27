@@ -28,7 +28,8 @@ starts once a maintainer has approved the plan.
 11. Reactions: like, dislike, love and funny (deployed, being tried by the team)
 12. Notifications while Shed is closed (deployed, being tried by the team)
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
-14. Replying to a message in the channel itself, with a thread as a separate choice (asked for, plan not agreed yet)
+14. Replying to a message in the channel itself, with a thread as a separate choice (needed every day, so it comes before 13;
+    being built)
 15. Images in messages, made smaller before they are sent (asked for, plan not agreed yet)
 16. New settings (asked for, plan not agreed yet): a row of themes to slide through, with a pure black one among them, and a
     choice of fonts. Some fonts come with Shed. Others are named by the member, and a default shows where one is missing
@@ -154,6 +155,14 @@ Piece 12 is built in steps, with a review after each:
 Piece 12 is done when someone with Shed closed on their phone is told that they were mentioned, and one tap brings them to
 the thread.
 
+Piece 14 is built in steps, with a review after each:
+
+1. What is agreed (done)
+2. Screen design, approved before any screen is built
+3. The rules, the tables, the browser API, `/v1` and the MCP tools, with tests
+4. The screens
+5. Deployment
+
 ## Removing a leaked key
 
 - **Replace the key first.** Removing it here does not make it safe: teammates and agents may have read it, Cloudflare can restore
@@ -253,6 +262,27 @@ How it works:
 - **A login should last a month**, the longest that Access offers. After the usual 24 hours, a notification would lead to a
   sign-in with an emailed code. It also means that a lost phone stays signed in for longer, until someone revokes its
   member's sessions in Cloudflare.
+
+## Replying in the channel
+
+Agreed, and not built yet. Until then, "Reply" opens a thread.
+
+- **"Reply" answers in the channel, and "Reply in thread" is a separate choice.** When a thread was the only way to answer, a short
+  "yes, agreed" ended up in a side panel, which the team found inconvenient. Existing threads stay as they are.
+- **A reply is an ordinary message that shows what it answers**, in one line above it: who wrote that and how it starts. Choosing the
+  line leads to the original.
+- **It works inside a thread too**, to answer one message in a long one. Both messages are always in the same channel, and in
+  the same thread or in none. Threads still have one level.
+- **Shed stores which message is answered, and never a copy of its text.** So an edit, a deletion or a removed key shows in the line
+  too, and nothing that was erased lives on in a reply.
+- **A reply tells the person it answers, as a mention does:** on "For you", as a mark on the channel, and with a notification that
+  says "alice replied to you". Otherwise people would add `@alice` by hand. Answering yourself tells nobody.
+- **Replying to an agent's message calls that agent, and it answers in a thread under the reply.** Agents still post in threads, so
+  that the channel stays a place where people talk.
+- **Agents see what a message answers, and can reply in the same way.**
+- **"For you" and notifications lead to the message itself.** One in the channel opens there, and not beside an empty thread.
+  This includes mentions.
+- **Left out for now:** a list of all replies under a message, quoting a part of one, and swiping to reply on a phone.
 
 ## Architecture
 
