@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, test } from "vitest";
 import { createDraft, getHandoff, publishDraft, updateDraft } from "../src/handoffs.ts";
+import { SEARCH_LIMIT } from "../src/search.ts";
 import { app } from "./app.ts";
 import { addToken, db, resetDatabase } from "./database.ts";
 
@@ -287,4 +288,29 @@ test("the requests a page repeats say how many proposals wait for the person who
 
   await call("alice", "POST", `/decisions/${decision.id}/settle`, { state: "decided", revision: decision.revision });
   expect(await counts("bob")).toEqual([0, 0]);
+});
+
+test("one request lists what a person can go to by name, without other people's drafts", async () => {
+  const draft = await createDraft(db, alice, content);
+  const { decision } = (await call("alice", "POST", "/channels/general/decisions", proposal)).body;
+  const dropped = (await call("alice", "POST", "/channels/general/decisions", proposal)).body.decision;
+  await call("alice", "POST", `/decisions/${dropped.id}/settle`, { state: "dropped", revision: dropped.revision });
+
+  expect((await call("alice", "GET", "/places")).body).toEqual({ handoffs: [draft], decisions: [decision] });
+  expect((await call("bob", "GET", "/places")).body).toEqual({ handoffs: [], decisions: [decision] });
+  expect((await call("stranger", "GET", "/places")).status).toBe(403);
+});
+
+test("a search covers the reasons and numbers of decisions, and those that were dropped", async () => {
+  const { decision } = (await call("alice", "POST", "/channels/general/decisions", proposal)).body;
+  await call("alice", "POST", `/decisions/${decision.id}/settle`, { state: "dropped", revision: decision.revision });
+  const found = async (q: string) => (await call("bob", "GET", `/search?${new URLSearchParams({ q })}`)).body.decisions;
+  expect(await found("people SEARCH")).toMatchObject([{ id: decision.id, state: "dropped" }]);
+  expect(await found(`decision ${decision.id}`)).toHaveLength(1);
+  expect(await found("people compiler")).toEqual([]);
+});
+
+test("a search returns only so many decisions", async () => {
+  for (let i = 0; i <= SEARCH_LIMIT; i++) await call("alice", "POST", "/channels/decisions/decisions", proposal);
+  expect((await call("bob", "GET", "/search?q=reused")).body.decisions).toHaveLength(SEARCH_LIMIT);
 });

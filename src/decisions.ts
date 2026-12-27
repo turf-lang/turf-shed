@@ -105,14 +105,20 @@ export async function getDecision(db: D1Database, id: number): Promise<Decision 
 }
 
 /** Those that hold every word, in the outcome or the reason. Proposals come first, then the latest settled. */
-export async function listDecisions(db: D1Database, states: DecisionState[], words: string[] = []): Promise<Decision[]> {
+/** A word can also be a decision's number. */
+export async function listDecisions(
+  db: D1Database,
+  states: readonly DecisionState[],
+  words: string[] = [],
+  limit = DECISION_LIST_LIMIT,
+): Promise<Decision[]> {
   const { results } = await db
     .prepare(
       `SELECT * FROM (${SELECT_DECISIONS}) WHERE state IN (SELECT value FROM json_each(?1))
-        AND ${hasEveryWord("outcome || ' ' || reason", "?2")}
-      ORDER BY state = 'proposed' DESC, settledAt DESC, id DESC LIMIT ${DECISION_LIST_LIMIT}`,
+        AND ${hasEveryWord("'decision ' || id || ' ' || outcome || ' ' || reason", "?2")}
+      ORDER BY state = 'proposed' DESC, settledAt DESC, id DESC LIMIT ?3`,
     )
-    .bind(JSON.stringify(states), JSON.stringify(words))
+    .bind(JSON.stringify(states), JSON.stringify(words), limit)
     .all<DecisionRow>();
   return results.map(toDecision);
 }

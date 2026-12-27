@@ -63,7 +63,7 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
 3. `/v1` and the MCP tools (done)
 4. The browser API, the list, a decision's page and the form (done)
 5. Decisions in threads and channels, and the sidebar count (done)
-6. Decisions in Ctrl+K
+6. Decisions in Ctrl+K (done)
 7. Deployment
 
 ## Architecture
@@ -250,7 +250,7 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
 - **Notes show the Markdown agents write most**: headings, lists, fenced code, bold, italics and links. The app reads it
   itself, so there is no library to trust, and HTML is never run. A `*` or `_` counts only where it touches a word from
   outside, because both are common in file patterns and names. Lists of handoffs show the words alone.
-- **Ctrl+K finds a channel or a handoff by name, and searches what was written.** Names come from what the app already
+- **Ctrl+K finds a channel, a handoff or a decision by name, and searches what was written.** Names come from what the app already
   loads. A search reads every message, so it runs when someone asks for it and not while they type.
 - **Search has no index.** D1 cannot import an export that holds full-text tables, so an index would cost us backups we
   can restore. A search reads each message once, or once per word when the words are common. The free plan allows 5 million

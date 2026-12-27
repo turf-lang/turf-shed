@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { type LoggedInEnv, requireLogin } from "./auth.ts";
-import { parseSettlement } from "./decision-input.ts";
-import { CHANGE_ERRORS, countProposals, recordDecision, settleProposal } from "./decisions.ts";
-import { discardDraft, publishDraft, searchHandoffs } from "./handoffs.ts";
+import { DECISION_STATES, parseSettlement } from "./decision-input.ts";
+import { CHANGE_ERRORS, countProposals, listDecisions, recordDecision, settleProposal } from "./decisions.ts";
+import { discardDraft, listHandoffs, publishDraft, searchHandoffs } from "./handoffs.ts";
 import {
   answerProposal,
   channelRoutes,
@@ -28,7 +28,7 @@ import {
   searchMessages,
   setPinned,
 } from "./messages.ts";
-import { parseSearch } from "./search.ts";
+import { parseSearch, SEARCH_LIMIT } from "./search.ts";
 
 export const webApi = new Hono<LoggedInEnv>();
 
@@ -89,11 +89,22 @@ webApi.post("/channels/:name/decisions/decided", async (c) =>
 
 webApi.get("/search", async (c) => {
   const words = parseSearch(c.req.query("q"));
-  const [messages, handoffs] = await Promise.all([
+  const [messages, handoffs, decisions] = await Promise.all([
     searchMessages(c.env.DB, words),
     searchHandoffs(c.env.DB, c.var.actor.memberId, words),
+    listDecisions(c.env.DB, DECISION_STATES, words, SEARCH_LIMIT),
   ]);
-  return c.json({ messages, handoffs });
+  return c.json({ messages, handoffs, decisions });
+});
+
+// What someone can go to by name. It is one request because it is asked for each time the switcher opens.
+webApi.get("/places", async (c) => {
+  const [drafts, current, decisions] = await Promise.all([
+    listHandoffs(c.env.DB, c.var.actor.memberId, { state: "draft" }),
+    listHandoffs(c.env.DB, c.var.actor.memberId, { state: "current" }),
+    listDecisions(c.env.DB, ["proposed", "decided"]),
+  ]);
+  return c.json({ handoffs: [...drafts, ...current], decisions });
 });
 
 webApi.post("/handoffs/:id/publish", async (c) => {

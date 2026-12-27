@@ -1,6 +1,6 @@
 import { InputError, isText } from "./input.ts";
 
-/** Of messages and of handoffs, each. */
+/** Of messages, of handoffs and of decisions, each. */
 export const SEARCH_LIMIT = 20;
 
 const MAX_LENGTH = 200;

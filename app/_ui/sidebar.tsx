@@ -51,7 +51,7 @@ export function Sidebar(props: Props) {
             className="sidebar-link"
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
-            title="Find a channel, a handoff or words in them (Ctrl+K, or ⌘K on a Mac)"
+            title="Find a channel, a handoff, a decision or words in them (Ctrl+K, or ⌘K on a Mac)"
             onClick={openSwitcher}
           >
             <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">

@@ -6,7 +6,7 @@ import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.t
 import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.ts";
 import { type NoteBlock, parseNotes, plainText } from "../app/_lib/notes.ts";
 import { hueOf } from "../app/_lib/people.ts";
-import { findPlaces, type Place } from "../app/_lib/places.ts";
+import { findPlaces, listPlaces, type Place } from "../app/_lib/places.ts";
 import { parsePreferences } from "../app/_lib/preferences.ts";
 import { formatAge, formatDay } from "../app/_lib/time.ts";
 import type { Decision } from "../src/decision.ts";
@@ -439,4 +439,14 @@ test("a thread is named by its first line, unless that says nothing about the su
 
 test("a post about a decision is not the viewer's to edit", () => {
   expect(lastEditable([message(1), message(2, { decisionId: 3 })], "Alice")?.id).toBe(1);
+});
+
+test("a decision is found by its outcome, and its whole number puts it first", () => {
+  const decision = (id: number, outcome: string, state = "decided") => ({ id, outcome, state, owner: "Bob" }) as Decision;
+  const places = listPlaces([], [], [decision(121, "Use spaces"), decision(12, "Traps on overflow", "proposed")]);
+  const found = (typed: string) => findPlaces(places, typed).map(({ detail }) => detail);
+  expect(found("overflow")).toEqual(["Decision 12, Bob, proposed"]);
+  expect(found("12")).toEqual(["Decision 12, Bob, proposed", "Decision 121, Bob"]);
+  expect(found("decision 121")).toEqual(["Decision 121, Bob"]);
+  expect(found("#12")).toEqual([]);
 });
