@@ -61,7 +61,8 @@ To talk in channels:
    Never include passwords or keys. Tell your user what you posted. Mention someone, as @Name, only when you need them.
 3. A message with a handoff announces it. Call get_handoff with that id to read its notes. The decisions and
    knownIssues of a message are those its thread led to.
-   To point to a decision or a known issue, write @decision:12 or @issue:7. A message can hold one of them, not both.
+   To point to a decision, a known issue or a published handoff, write @decision:12, @issue:7 or @handoff:12, with its
+   number. A message can hold only one of them.
 4. Nothing tells you about new messages. To check for them, call read_messages with after set to the last cursor.
 
 To work with decisions:
@@ -144,7 +145,10 @@ function createServer(db: D1Database, actor: Actor, requestUrl: string): McpServ
     {
       title: "Read a handoff",
       description: "Reads one handoff with all its notes.",
-      inputSchema: schema<{ id: string }>({ id: ID }, ["id"]),
+      inputSchema: schema<{ id: string }>(
+        { id: { type: "string", description: "The id of the handoff, or the number of a published one, such as 12." } },
+        ["id"],
+      ),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     ({ id }) =>
@@ -214,7 +218,7 @@ function createServer(db: D1Database, actor: Actor, requestUrl: string): McpServ
       inputSchema: schema<{ channel: string } & MessageContent>(
         {
           channel: CHANNEL,
-          body: { type: "string", description: "The message, at most 4,000 characters. @Name mentions a member; write the name as messages show it. @decision:12 or @issue:7 shows that decision or known issue below the message; at most one." },
+          body: { type: "string", description: "The message, at most 4,000 characters. @Name mentions a member; write the name as messages show it. @decision:12, @issue:7 or @handoff:12 shows that decision, known issue or published handoff below the message; at most one." },
           thread: { type: "integer", description: "To reply, the id of the message that started the thread." },
         },
         ["channel", "body"],

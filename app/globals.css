@@ -314,11 +314,6 @@ main {
   flex: none;
   width: 20px;
   height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .button {
@@ -705,7 +700,7 @@ h2.next {
   color: var(--quiet);
 }
 
-.decision-state:is([data-state="proposed"], [data-state="open"]) {
+.decision-state:is([data-state="proposed"], [data-state="open"], [data-state="current"]) {
   color: var(--ink);
 }
 
@@ -717,11 +712,6 @@ h2.next {
   flex: none;
   width: 16px;
   height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .decision-headline {
@@ -1065,11 +1055,6 @@ h2.next {
 .icon-button svg {
   width: 20px;
   height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .sidebar {
@@ -1205,11 +1190,6 @@ button.sidebar-link {
   flex: none;
   width: 20px;
   height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .unread {
@@ -1267,10 +1247,7 @@ button.sidebar-link {
   width: 20px;
   height: 20px;
   margin-left: auto;
-  fill: none;
-  stroke: var(--quiet);
-  stroke-width: 1.6;
-  stroke-linecap: round;
+  color: var(--quiet);
 }
 
 .switcher {
@@ -2163,11 +2140,6 @@ button.sidebar-link {
   flex: none;
   width: 18px;
   height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .menu-item[data-starts-group] {
@@ -2320,7 +2292,7 @@ button.sidebar-link {
   }
 
   .user-card:hover svg {
-    stroke: var(--ink);
+    color: var(--ink);
   }
 
   .composer-send {

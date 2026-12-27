@@ -6,6 +6,7 @@ import { ApiError, createChannel, getJson } from "../_lib/api.ts";
 import { Avatar } from "./avatar.tsx";
 import { copyLink, type MenuItem, openInNewTab, useContextMenu } from "./context-menu.tsx";
 import { HomeLink } from "./home-link.tsx";
+import { Icon } from "./icon.tsx";
 import Link from "./link.tsx";
 
 type Props = {
@@ -51,25 +52,19 @@ export function Sidebar(props: Props) {
             className="sidebar-link"
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
-            title="Find a channel, a handoff, a decision or words in them (Ctrl+K, or ⌘K on a Mac)"
+            title="Find a channel, a handoff, a decision, a known issue or words in them (Ctrl+K, or ⌘K on a Mac)"
             onClick={openSwitcher}
           >
-            <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M13 13l4 4" />
-            </svg>
+            <Icon name="search" className="sidebar-icon" />
             Find…
           </button>
           <Link className="sidebar-link" href="/handoffs" aria-current={section === "handoffs" ? "page" : undefined}>
-            <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M5 3h7l3 3v11H5zM8 9h4M8 12.5h4" />
-            </svg>
+            <Icon name="handoff" className="sidebar-icon" />
             Handoffs
             {draftCount > 0 && <span className="count">{draftCount} to review</span>}
           </Link>
           <Link className="sidebar-link" href="/decisions" aria-current={section === "decisions" ? "page" : undefined}>
-            <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M4 4h12v12H4zM7 10.2l2.2 2.2L13.2 8" />
-            </svg>
+            <Icon name="decision" className="sidebar-icon" />
             Decisions
             {toDecide > 0 && <span className="count">{toDecide} to decide</span>}
           </Link>
@@ -78,9 +73,7 @@ export function Sidebar(props: Props) {
             href="/known-issues"
             aria-current={section === "known-issues" ? "page" : undefined}
           >
-            <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M10 6.5v4.3M10 13.4v.1" />
-            </svg>
+            <Icon name="known-issue" className="sidebar-icon" />
             Known issues
           </Link>
         </div>
@@ -94,9 +87,7 @@ export function Sidebar(props: Props) {
                 aria-expanded={isAdding}
                 onClick={() => setIsAdding(!isAdding)}
               >
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <path d={isAdding ? "M5 5l10 10M15 5 5 15" : "M10 4v12M4 10h12"} />
-                </svg>
+                <Icon name={isAdding ? "close" : "plus"} />
               </button>
             </div>
             {isAdding && <NewChannel onDone={() => setIsAdding(false)} />}
@@ -145,9 +136,7 @@ export function Sidebar(props: Props) {
         <button className="user-card" aria-haspopup="dialog" onClick={openSettings}>
           <Avatar name={viewer} />
           <span className="clipped">{viewer}</span>
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M3 6h7M14 6h3M3 14h3M10 14h7M12 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4" />
-          </svg>
+          <Icon name="settings" />
           <span className="visually-hidden">Settings</span>
         </button>
       )}

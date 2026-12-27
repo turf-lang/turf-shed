@@ -13,6 +13,7 @@ import type { Target } from "../channels/message-item.tsx";
 import { Thread } from "../channels/thread.tsx";
 import { useChat } from "../channels/use-chat.ts";
 import { ContextMenuProvider, copyLink, type MenuItem, usePageMenu } from "./context-menu.tsx";
+import { Icon } from "./icon.tsx";
 import { LoadResult } from "./load-result.tsx";
 import { LoadingMessages } from "./loading.tsx";
 import { PageFrame } from "./page-frame.tsx";
@@ -176,9 +177,7 @@ function Shell({ children }: { children: ReactNode }) {
           title={`${toggleLabel} (Ctrl+B, or ⌘B on a Mac)`}
           onClick={toggleSidebar}
         >
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M3.5 4h13v12h-13zM8 4v12" />
-          </svg>
+          <Icon name="sidebar" />
           {hasHiddenUnread && <span className="toggle-unread" />}
         </button>
         <Sidebar

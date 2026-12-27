@@ -30,7 +30,7 @@ test("publishing posts the handoff to the chosen channel, by the person who publ
 
   await publishDraft(db, "alice", id, null, revision);
   expect(await posts()).toMatchObject([
-    { author: "Alice", agent: null, handoff: { id, repo: content.repo, branch: content.branch, next: content.next } },
+    { author: "Alice", agent: null, handoff: { id, number: 1, state: "current", repo: content.repo, branch: content.branch, next: content.next } },
   ]);
   expect(JSON.stringify(await posts())).not.toContain(content.done);
   expect((await listChannels(db, "bob"))[0]).toMatchObject({ name: "general", unread: true });

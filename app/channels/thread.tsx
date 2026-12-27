@@ -4,6 +4,7 @@ import { arrangeThread, lastEditable, selectMessages } from "../_lib/chat.ts";
 import type { Message } from "../../src/message.ts";
 import { Chevron } from "../_ui/chevron.tsx";
 import { DecisionState } from "../_ui/decision-state.tsx";
+import { Icon } from "../_ui/icon.tsx";
 import { ThreadKnownIssueState } from "../_ui/known-issue-state.tsx";
 import Link from "../_ui/link.tsx";
 import { AgentHint } from "./agent-hint.tsx";
@@ -63,9 +64,7 @@ export function Thread({ id, conversation, chat, viewer, target }: Props) {
               aria-label="Add a known issue from this thread"
               title="Add a known issue from this thread"
             >
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M10 6.5v4.3M10 13.4v.1" />
-              </svg>
+              <Icon name="known-issue" />
             </Link>
             <Link
               className="icon-button pane-end"
@@ -73,16 +72,12 @@ export function Thread({ id, conversation, chat, viewer, target }: Props) {
               aria-label="Propose a decision from this thread"
               title="Propose a decision from this thread"
             >
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M4 4h12v12H4zM7 10.2l2.2 2.2L13.2 8" />
-              </svg>
+              <Icon name="decision" />
             </Link>
           </>
         )}
         <Link className="icon-button pane-close pane-end" href={channelHref} aria-label="Close thread">
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M5 5l10 10M15 5 5 15" />
-          </svg>
+          <Icon name="close" />
         </Link>
       </header>
       {start && start.decisions.length + start.knownIssues.length > 0 && <Outcomes start={start} />}

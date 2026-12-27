@@ -2,6 +2,7 @@ import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from "rea
 import { ApiError } from "../_lib/api.ts";
 import { useMentionPicker } from "./mention-picker.tsx";
 import { isSendKey } from "./send-key.ts";
+import { Icon } from "../_ui/icon.tsx";
 
 const unsent = new Map<string, string>();
 
@@ -79,9 +80,7 @@ export function Composer({ draftKey, label, send, editLast }: Props) {
           aria-label={isSending ? "Sending" : "Send"}
           disabled={isSending || !text.trim()}
         >
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M3.5 3.5 17 10 3.5 16.5 5.5 10zM5.5 10H11" />
-          </svg>
+          <Icon name="send" />
         </button>
       </div>
     </form>

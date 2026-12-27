@@ -8,18 +8,21 @@ export type Choice = Target & { title: string; note: string | null };
 
 const MOST_SHOWN = 6;
 
-export function targetOf({ mentionedDecision, mentionedKnownIssue }: Message): Target | null {
+const PATHS: Record<Target["kind"], string> = { decision: "decisions", issue: "known-issues", handoff: "handoffs" };
+
+export function targetOf({ mentionedDecision, mentionedKnownIssue, mentionedHandoff }: Message): Target | null {
   if (mentionedDecision) return { kind: "decision", id: mentionedDecision.id };
-  return mentionedKnownIssue && { kind: "issue", id: mentionedKnownIssue.id };
+  if (mentionedKnownIssue) return { kind: "issue", id: mentionedKnownIssue.id };
+  return mentionedHandoff && { kind: "handoff", id: mentionedHandoff.number };
 }
 
 export function targetPath({ kind, id }: Target): string {
-  return `/${kind === "decision" ? "decisions" : "known-issues"}/${id}`;
+  return `/${PATHS[kind]}/${id}`;
 }
 
 /** Splits `issue:7` or `issue:lexer` once the colon is typed. */
 export function referenceTyped(typed: string): { kind: Target["kind"]; rest: string } | null {
-  const [, kind, rest] = /^(decision|issue):(.*)$/i.exec(typed) ?? [];
+  const [, kind, rest] = /^(decision|issue|handoff):(.*)$/i.exec(typed) ?? [];
   return kind === undefined ? null : { kind: kind.toLowerCase() as Target["kind"], rest: rest! };
 }
 

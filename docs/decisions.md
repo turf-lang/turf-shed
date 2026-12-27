@@ -18,7 +18,7 @@ starts once a maintainer has approved the plan.
 2. Login and web view (deployed, being tried by the team)
 3. Channels and threads (deployed, being tried by the team)
 4. Decisions (deployed, being tried by the team)
-5. Known issues, linked to GitHub (being built)
+5. Known issues, linked to GitHub (deployed, being tried by the team)
 6. Live updates
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
@@ -77,7 +77,13 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
 6. `@decision:12` and `@issue:7` in messages: the rules, `/v1` and the MCP tools (done)
 7. The same in the browser: the picker, the links and the cards (done)
 8. Known issues in Ctrl+K (done)
-9. Deployment
+9. Deployment (done)
+
+`@handoff:12` is built in steps, with a review after each. Its screens were designed and approved before the first one:
+
+1. The rules, `/v1` and the MCP tools (done)
+2. The picker, the links, the cards and the numbers in the browser (done)
+3. Deployment
 
 ## Architecture
 
@@ -120,6 +126,8 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
   publishing never has to touch an older row, and the database can refuse every change to a published one.
 - **Repos are written `owner/name` and commits as full hashes**, so one repo has one history and any clone can find the
   commit.
+- **A published handoff has a number**, which counts up in the order of publishing across all repos, so that people can name it.
+  A draft has none, because a number would tell others that it exists.
 - **Every handoff needs a next step.** The other text fields may be empty.
 - **Unpushed work is marked**, because nobody else can resume from a commit they cannot fetch.
 - **Only a signed-in person can publish.** Neither MCP nor `/v1` offers it, because either one would be a way around
@@ -183,10 +191,10 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
   The server decides who was mentioned and saves it with the message. An agent is not mentioned, because nothing wakes one.
   A table with one row per mentioned member, which the database keeps in step, lets an open page find its own mentions
   without reading anyone else's.
-- **`@decision:12` or `@issue:7` points to a decision or a known issue**, from a person or an agent. A message can point to one
-  of them in total, so that it stays about one thing and shows one card. A second one, or a number that does not exist, is
-  refused, because a link that does nothing would mislead. It does not make the thread part of that
-  decision or known issue. The card shows the state from when the message was loaded, because updating every message that
+- **`@decision:12`, `@issue:7` or `@handoff:12` points to a decision, a known issue or a published handoff**, from a person or
+  an agent. A message can point to one of them in total, so that it stays about one thing and shows one card. A second one, or a number that does not exist, is
+  refused, because a link that does nothing would mislead. It does not make the thread part of
+  what it points to. The card shows the state from when the message was loaded, because updating every message that
   points to something would cost a write for each.
 - **Notifications are off until someone turns them on**, and need Shed open in a tab. They name the channel and not the text,
   because they can show on a locked or shared screen. Reaching someone without an open tab would need a push service.
@@ -269,6 +277,8 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
 - **The app is a muted green unless someone picks another colour.** Every shade comes from one hue, so the palettes differ in
   hue and not in contrast. None is orange or red, because those mean a warning or a discard. The strongest colour marks the
   draft waiting for approval. Headings are set in Gabarito, code in Commit Mono and everything else in Albert Sans.
+- **Icons are Phosphor's**, in its regular weight, and bold where they are drawn small. We copy the shapes we use instead of
+  adding its package. The sign for Claude stays our own.
 - **The app calls itself Shed.** The navigation shows only that word. The project, its repository and the MCP
   server stay `turf-shed`.
 - **Emoji are drawn by Twemoji**, as a font served by the app itself. They look the same on every device and while typing,

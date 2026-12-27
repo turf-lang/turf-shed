@@ -155,7 +155,20 @@ test("an agent points to one known issue in a message, and is told why two are r
   expect(message.mentionedKnownIssue).toMatchObject({ id: knownIssue.id, problem: "Release builds stop" });
   const refused = await call(bob, "post_message", { channel: "general", body: `${reference} or @decision:1` });
   expect(refused.failed).toBe(true);
-  expect(refused.text).toContain("only one decision or known issue");
+  expect(refused.text).toContain("only one decision, known issue or handoff");
+});
+
+test("an agent sees a published handoff's number, points to it and reads it by that number", async () => {
+  const { handoff: draft } = await callOk(alice, "save_draft", content);
+  expect(draft.number).toBeNull();
+  expect((await call(bob, "post_message", { channel: "general", body: "See @handoff:1" })).text).toContain("no handoff 1");
+  await publishDraft(db, "alice", draft.id, null, draft.revision);
+
+  const { handoffs } = await callOk(bob, "list_handoffs", {});
+  expect(handoffs).toMatchObject([{ id: draft.id, number: 1 }]);
+  const { message } = await callOk(bob, "post_message", { channel: "general", body: "See @handoff:1" });
+  expect(message.mentionedHandoff).toMatchObject({ id: draft.id, number: 1, next: content.next });
+  expect((await callOk(bob, "get_handoff", { id: "1" })).handoff).toMatchObject({ id: draft.id, done: content.done });
 });
 
 test("an agent proposes, a person decides, and a teammate's agent finds it from the thread or by a word", async () => {

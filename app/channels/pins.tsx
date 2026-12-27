@@ -4,6 +4,7 @@ import { getJson } from "../_lib/api.ts";
 import { formatMoment } from "../_lib/time.ts";
 import { useApi } from "../_lib/use-api.ts";
 import { Avatar } from "../_ui/avatar.tsx";
+import { Icon } from "../_ui/icon.tsx";
 import Link from "../_ui/link.tsx";
 import { Author, Profile } from "../_ui/people.tsx";
 import { Loading } from "../_ui/loading.tsx";
@@ -31,9 +32,7 @@ export function Pins({ channel, viewer }: { channel: string; viewer: string }) {
         title="Pinned messages"
         popoverTarget={panelId}
       >
-        <svg viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M7 3h6M8 3v5l-3 3.5h10L12 8V3M10 11.5V17" />
-        </svg>
+        <Icon name="pin" />
       </button>
       <div
         ref={panel}

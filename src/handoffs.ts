@@ -1,6 +1,6 @@
 import { type Handoff, type HandoffContent, type HandoffState, LIST_LIMIT } from "./handoff.ts";
 import { parseHandoff, parseHandoffChanges } from "./handoff-input.ts";
-import { announceHandoff, skipOwnMessage } from "./messages.ts";
+import { announceHandoff, HANDOFF_STATE, skipOwnMessage } from "./messages.ts";
 import { hasEveryWord, SEARCH_LIMIT } from "./search.ts";
 
 /** A signed-in person has no agent and no token. */
@@ -16,26 +16,20 @@ type HandoffRow = Omit<Handoff, "pushed"> & { pushed: number };
 
 const SELECT_VISIBLE = `
   SELECT
-    h.id, m.name AS author, h.agent, h.repo, h.branch, h.commit_sha AS "commit", h.pushed,
+    h.id, h.publish_order AS number, m.name AS author, h.agent, h.repo, h.branch, h.commit_sha AS "commit", h.pushed,
     h.done, h.in_progress AS inProgress, h.next, h.blockers, h.gotchas,
     h.created_at AS createdAt, h.updated_at AS updatedAt, h.published_at AS publishedAt,
     h.revision,
-    CASE
-      WHEN h.publish_order IS NULL THEN 'draft'
-      WHEN EXISTS (
-        SELECT 1 FROM handoffs newer
-        WHERE newer.repo = h.repo AND newer.branch = h.branch AND newer.publish_order > h.publish_order
-      ) THEN 'replaced'
-      ELSE 'current'
-    END AS state
+    ${HANDOFF_STATE} AS state
   FROM handoffs h
   JOIN members m ON m.id = h.author_id
   WHERE (h.publish_order IS NOT NULL OR h.author_id = ?1)`;
 
 const toHandoff = (row: HandoffRow): Handoff => ({ ...row, pushed: row.pushed === 1 });
 
+/** `id` can also be the number of a published handoff. */
 export async function getHandoff(db: D1Database, viewerId: string, id: string): Promise<Handoff | null> {
-  const row = await db.prepare(`${SELECT_VISIBLE} AND h.id = ?2`).bind(viewerId, id).first<HandoffRow>();
+  const row = await db.prepare(`${SELECT_VISIBLE} AND (h.id = ?2 OR h.publish_order = ?2)`).bind(viewerId, id).first<HandoffRow>();
   return row && toHandoff(row);
 }
 

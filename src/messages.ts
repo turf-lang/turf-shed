@@ -1,8 +1,8 @@
 import type { Actor } from "./handoffs.ts";
 import { listMembers } from "./members.ts";
 import { assertValid } from "./input.ts";
-import { findMentions, findReferences } from "./mentions.ts";
-import { type AnnouncedHandoff, type Channel, type Message, MESSAGE_PAGE, PIN_LIMIT } from "./message.ts";
+import { findMentions, findReferences, type Reference } from "./mentions.ts";
+import { type Channel, type Message, MESSAGE_PAGE, PIN_LIMIT } from "./message.ts";
 import { parseChannelName, parseEdit, parseMessage, parseRange } from "./message-input.ts";
 import { hasEveryWord, SEARCH_LIMIT } from "./search.ts";
 
@@ -32,9 +32,22 @@ export const DECISION_STATE = `
   CASE WHEN EXISTS (SELECT 1 FROM decisions newer WHERE newer.replaces = d.id AND newer.state = 'decided')
     THEN 'replaced' ELSE d.state END`;
 
+/** The state of the handoff `h`, in SQL. */
+export const HANDOFF_STATE = `
+  CASE
+    WHEN h.publish_order IS NULL THEN 'draft'
+    WHEN EXISTS (
+      SELECT 1 FROM handoffs newer
+      WHERE newer.repo = h.repo AND newer.branch = h.branch AND newer.publish_order > h.publish_order
+    ) THEN 'replaced'
+    ELSE 'current'
+  END`;
+
 const DECISION_JSON = `json_object('id', d.id, 'outcome', d.outcome, 'state', ${DECISION_STATE})`;
 const KNOWN_ISSUE_JSON = `json_object(
   'id', k.id, 'problem', k.problem, 'state', k.state, 'hasWorkaround', json(iif(k.workaround = '', 'false', 'true')))`;
+const HANDOFF_JSON = `json_object(
+  'id', h.id, 'number', h.publish_order, 'repo', h.repo, 'branch', h.branch, 'next', h.next, 'state', ${HANDOFF_STATE})`;
 
 const SELECT_MESSAGES = `
   SELECT
@@ -46,7 +59,9 @@ const SELECT_MESSAGES = `
       ORDER BY r.id DESC LIMIT 1) AS lastReplyAt,
     m.created_at AS createdAt, m.edited_at AS editedAt, m.pinned_at AS pinnedAt, p.name AS pinnedBy,
     m.deleted_at AS deletedAt, m.change_order AS changeOrder,
-    h.id AS handoffId, h.repo, h.branch, h.next, m.decision_id AS decisionId,
+    (SELECT ${HANDOFF_JSON} FROM handoffs h
+      WHERE h.id = m.handoff_id AND h.publish_order IS NOT NULL AND m.deleted_at IS NULL) AS handoff,
+    m.decision_id AS decisionId,
     (SELECT json_group_array(${DECISION_JSON} ORDER BY d.id)
       FROM decisions d WHERE d.thread_id = m.id) AS decisions,
     m.known_issue_id AS knownIssueId,
@@ -54,13 +69,13 @@ const SELECT_MESSAGES = `
       FROM known_issues k WHERE k.thread_id = m.id) AS knownIssues,
     (SELECT ${DECISION_JSON} FROM decisions d WHERE d.id = m.mentioned_decision_id) AS mentionedDecision,
     (SELECT ${KNOWN_ISSUE_JSON} FROM known_issues k WHERE k.id = m.mentioned_known_issue_id) AS mentionedKnownIssue,
+    (SELECT ${HANDOFF_JSON} FROM handoffs h WHERE h.publish_order = m.mentioned_handoff) AS mentionedHandoff,
     (SELECT json_group_array(n.name) FROM members n
       WHERE n.id IN (SELECT value FROM json_each(m.mentions))) AS mentions
   FROM messages m
   JOIN channels c ON c.id = m.channel_id
   JOIN members a ON a.id = m.author_id
-  LEFT JOIN members p ON p.id = m.pinned_by
-  LEFT JOIN handoffs h ON h.id = m.handoff_id AND h.publish_order IS NOT NULL AND m.deleted_at IS NULL`;
+  LEFT JOIN members p ON p.id = m.pinned_by`;
 
 /** For a query with a channel `c`, the member `?1` and their channel_reads row `r`. */
 const IS_UNREAD = `
@@ -69,29 +84,24 @@ const IS_UNREAD = `
 
 const NEXT_CHANGE = "(SELECT COALESCE(MAX(change_order), 0) + 1 FROM messages)";
 
-type JsonField = "mentions" | "decisions" | "knownIssues" | "mentionedDecision" | "mentionedKnownIssue";
+type JsonList = "mentions" | "decisions" | "knownIssues";
+type JsonObject = "handoff" | "mentionedDecision" | "mentionedKnownIssue" | "mentionedHandoff";
 
-type MessageRow = Omit<Message, "handoff" | JsonField> &
-  Omit<AnnouncedHandoff, "id"> & {
-    handoffId: string | null;
-    mentions: string;
-    decisions: string;
-    knownIssues: string;
-    mentionedDecision: string | null;
-    mentionedKnownIssue: string | null;
-    changeOrder: number;
-  };
+type MessageRow = Omit<Message, JsonList | JsonObject> &
+  Record<JsonList, string> &
+  Record<JsonObject, string | null> & { changeOrder: number };
 
-const toMessage = ({
-  changeOrder, handoffId, repo, branch, next, mentions, decisions, knownIssues, mentionedDecision, mentionedKnownIssue, ...message
-}: MessageRow): Message => ({
-  ...message,
-  mentions: JSON.parse(mentions),
-  decisions: JSON.parse(decisions),
-  knownIssues: JSON.parse(knownIssues),
-  mentionedDecision: mentionedDecision === null ? null : JSON.parse(mentionedDecision),
-  mentionedKnownIssue: mentionedKnownIssue === null ? null : JSON.parse(mentionedKnownIssue),
-  handoff: handoffId === null ? null : { id: handoffId, repo, branch, next },
+const parseOrNull = (json: string | null) => (json === null ? null : JSON.parse(json));
+
+const toMessage = ({ changeOrder, ...row }: MessageRow): Message => ({
+  ...row,
+  mentions: JSON.parse(row.mentions),
+  decisions: JSON.parse(row.decisions),
+  knownIssues: JSON.parse(row.knownIssues),
+  handoff: parseOrNull(row.handoff),
+  mentionedDecision: parseOrNull(row.mentionedDecision),
+  mentionedKnownIssue: parseOrNull(row.mentionedKnownIssue),
+  mentionedHandoff: parseOrNull(row.mentionedHandoff),
 });
 
 /** Returns null when the name is taken. */
@@ -239,10 +249,16 @@ export async function postMessage(
   return { outcome: "posted", message: (await getMessage(db, id))! };
 }
 
-/** At most one of the two has an id. */
-type StoredReference = { decisionId: number | null; knownIssueId: number | null };
+/** At most one of them has a number. */
+type StoredReference = Record<Reference["kind"], number | null>;
 
-const NO_REFERENCE: StoredReference = { decisionId: null, knownIssueId: null };
+const NO_REFERENCE: StoredReference = { decision: null, issue: null, handoff: null };
+
+const REFERENCED: Record<Reference["kind"], { name: string; find: string }> = {
+  decision: { name: "decision", find: "SELECT 1 FROM decisions WHERE id = ?1" },
+  issue: { name: "known issue", find: "SELECT 1 FROM known_issues WHERE id = ?1" },
+  handoff: { name: "handoff", find: "SELECT 1 FROM handoffs WHERE publish_order = ?1" },
+};
 
 type NewMessage = {
   channelId: number;
@@ -275,8 +291,8 @@ export function insertMessage(
     .prepare(
       `INSERT INTO messages
         (channel_id, thread_id, author_id, agent, token_id, body, created_at, mentions, ${column},
-          mentioned_decision_id, mentioned_known_issue_id, change_order)
-      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${id}, ?11, ?12, ${NEXT_CHANGE}
+          mentioned_decision_id, mentioned_known_issue_id, mentioned_handoff, change_order)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${id}, ?11, ?12, ?13, ${NEXT_CHANGE}
       WHERE (${condition}) AND (
         ?5 IS NULL OR (SELECT COUNT(*) FROM messages WHERE token_id = ?5 AND created_at > ?8) < ${AGENT_HOURLY_LIMIT}
       )
@@ -293,8 +309,9 @@ export function insertMessage(
       new Date(at.getTime() - HOUR_MS).toISOString(),
       mentions,
       parameter,
-      reference.decisionId,
-      reference.knownIssueId,
+      reference.decision,
+      reference.issue,
+      reference.handoff,
     );
 }
 
@@ -354,15 +371,15 @@ export function skipOwnMessage(db: D1Database, memberId: string): D1PreparedStat
 /** Replaces the text and keeps no copy of the old one. Returns null unless the member typed the message themselves. */
 export async function editMessage(db: D1Database, memberId: string, id: number, input: unknown): Promise<Message | null> {
   const body = parseEdit(input);
-  const { decisionId, knownIssueId } = await referenceIn(db, body);
+  const { decision, issue, handoff } = await referenceIn(db, body);
   const { meta } = await db
     .prepare(
       `UPDATE messages SET body = ?3, edited_at = ?4, mentions = ?5, mentioned_decision_id = ?6,
-        mentioned_known_issue_id = ?7, change_order = ${NEXT_CHANGE}
+        mentioned_known_issue_id = ?7, mentioned_handoff = ?8, change_order = ${NEXT_CHANGE}
       WHERE id = ?1 AND author_id = ?2 AND agent IS NULL AND handoff_id IS NULL
         AND decision_id IS NULL AND known_issue_id IS NULL AND deleted_at IS NULL`,
     )
-    .bind(id, memberId, body, new Date().toISOString(), await mentionedIn(db, body), decisionId, knownIssueId)
+    .bind(id, memberId, body, new Date().toISOString(), await mentionedIn(db, body), decision, issue, handoff)
     .run();
   if (meta.changes === 0) return null;
   return getMessage(db, id);
@@ -414,7 +431,8 @@ export async function deleteMessage(db: D1Database, memberId: string, id: number
   const { meta } = await db
     .prepare(
       `UPDATE messages SET body = '', deleted_at = ?3, pinned_at = NULL, pinned_by = NULL, mentions = NULL,
-        mentioned_decision_id = NULL, mentioned_known_issue_id = NULL, change_order = ${NEXT_CHANGE}
+        mentioned_decision_id = NULL, mentioned_known_issue_id = NULL, mentioned_handoff = NULL,
+        change_order = ${NEXT_CHANGE}
       WHERE id = ?1 AND author_id = ?2 AND deleted_at IS NULL`,
     )
     .bind(id, memberId, new Date().toISOString())
@@ -449,15 +467,15 @@ async function mentionedIn(db: D1Database, body: string): Promise<string | null>
 /** Refuses a second reference and one that leads nowhere, because a link that does nothing would mislead. */
 async function referenceIn(db: D1Database, body: string): Promise<StoredReference> {
   const found = new Map(findReferences(body).map((reference) => [`${reference.kind} ${reference.id}`, reference]));
-  assertValid(found.size > 1 ? ["a message can mention only one decision or known issue; take the others out"] : []);
+  assertValid(found.size > 1 ? ["a message can mention only one decision, known issue or handoff; take the others out"] : []);
   const [reference] = found.values();
   if (!reference) return NO_REFERENCE;
 
   const { kind, id } = reference;
-  const isDecision = kind === "decision";
-  const exists = await db.prepare(`SELECT 1 FROM ${isDecision ? "decisions" : "known_issues"} WHERE id = ?1`).bind(id).first();
-  assertValid(exists ? [] : [`there is no ${isDecision ? "decision" : "known issue"} ${id}`]);
-  return isDecision ? { decisionId: id, knownIssueId: null } : { decisionId: null, knownIssueId: id };
+  const { name, find } = REFERENCED[kind];
+  const exists = await db.prepare(find).bind(id).first();
+  assertValid(exists ? [] : [`there is no ${name} ${id}`]);
+  return { ...NO_REFERENCE, [kind]: id };
 }
 
 export async function findChannelId(db: D1Database, name: string): Promise<number | null> {

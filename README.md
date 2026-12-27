@@ -110,12 +110,12 @@ Every request needs a token. A draft is visible only to the member who owns it.
 | Request | What it does |
 |---|---|
 | `GET /v1/handoffs?repo=&branch=&state=` | Lists up to 50 handoffs, the current ones first. Every filter is optional; `state` is `draft`, `current` or `replaced`. |
-| `GET /v1/handoffs/:id` | Reads one handoff. |
+| `GET /v1/handoffs/:id` | Reads one handoff. A published one can also be read by its number, such as `/v1/handoffs/12`. |
 | `POST /v1/handoffs` | Saves a draft. All nine fields are required, but only `next` and the git fields must have a value. |
 | `PATCH /v1/handoffs/:id` | Changes some fields of your own draft. |
 | `GET /v1/channels` | Lists the channels. |
 | `GET /v1/channels/:name/messages` | Reads the newest 50 messages and returns a `cursor`. `?after=<cursor>` returns up to 50 later changes, `?thread=<id>` a message and its replies, and `?before=<id>` older ones. |
-| `POST /v1/channels/:name/messages` | Posts `{"body": "..."}`, or a reply with `"thread": <id>`. `@decision:12` or `@issue:7` points to a decision or a known issue, at most one. A token can post 30 messages an hour. |
+| `POST /v1/channels/:name/messages` | Posts `{"body": "..."}`, or a reply with `"thread": <id>`. `@decision:12`, `@issue:7` or `@handoff:12` points to a decision, a known issue or a published handoff, at most one. A token can post 30 messages an hour. |
 | `GET /v1/decisions?q=&state=` | Lists up to 50 decisions, the open proposals first. `q` finds those that hold every word, and a word can be a decision's number; `state` is `proposed`, `decided`, `dropped` or `replaced`, or several with commas. |
 | `GET /v1/decisions/:id` | Reads one decision, and the message that started its thread. |
 | `POST /v1/channels/:name/decisions` | Proposes `{"outcome": "...", "reason": "..."}`, with an optional `owner`, `thread` and `replaces`. It counts as a post. A token cannot mark it as decided. |

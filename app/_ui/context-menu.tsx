@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Icon, type IconName } from "./icon.tsx";
 
 const EDGE_PX = 8;
 const DONE_MS = 700;
@@ -20,7 +21,7 @@ export type MenuItem = {
   label: string;
   /** The letter that chooses the item while the menu is open. */
   shortcut: string;
-  icon: keyof typeof ICONS;
+  icon: IconName;
   run: () => void | Promise<void>;
   /** Shown for a moment before the menu closes, when nothing else on the page shows that it worked. */
   done?: string;
@@ -275,7 +276,7 @@ function Menu({ label, header, items, x, y, isFromPointer, target, close }: Open
               isBusy={phase === "busy"}
               choose={() => choose(chosen)}
             />
-            <Item item={{ label: "Keep", shortcut: "k", icon: "back", run: close }} hasFocus choose={close} />
+            <Item item={{ label: "Keep", shortcut: "k", icon: "close", run: close }} hasFocus choose={close} />
           </>
         ) : (
           items.map((item) => {
@@ -319,36 +320,13 @@ function Item({ item, choose, isDanger = false, isBusy = false, hasFocus = false
       onClick={choose}
       onPointerMove={(event) => event.currentTarget.focus({ preventScroll: true })}
     >
-      <svg viewBox="0 0 20 20" aria-hidden="true">
-        <path d={ICONS[item.icon]} />
-      </svg>
+      <Icon name={item.icon} />
       {item.label}
       <kbd aria-hidden="true">{item.shortcut.toUpperCase()}</kbd>
     </button>
   );
 }
 
-export const ICONS = {
-  reply: "M8 5 3.5 9.5 8 14M3.5 9.5H12a4.5 4.5 0 0 1 4.5 4.5v1.5",
-  thread: "M3.5 4.5h13v9H9l-3.5 3v-3h-2zM7 8h6M7 10.5h3.5",
-  handoff: "M5 3h7l3 3v11H5zM8 9h4M8 12.5h4",
-  decision: "M4 4h12v12H4zM7 10.2l2.2 2.2L13.2 8",
-  "known-issue": "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M10 6.5v4.3M10 13.4v.1",
-  copy: "M7.5 7.5h9v9h-9zM12.5 7.5v-4h-9v9h4",
-  link: "M8.5 11.5a3 3 0 0 0 4.2 0l2.9-2.9a3 3 0 0 0-4.2-4.2l-1 1M11.5 8.5a3 3 0 0 0-4.2 0l-2.9 2.9a3 3 0 0 0 4.2 4.2l1-1",
-  open: "M11.5 3.5h5v5M16.5 3.5 9 11M8 4.5H3.5v12h12V12",
-  branch: "M6 3.5v8.5M6 12a2.25 2.25 0 1 0 0 4.5A2.25 2.25 0 0 0 6 12M14 3.5A2.25 2.25 0 1 0 14 8a2.25 2.25 0 0 0 0-4.5M14 8c0 3-2.5 4-6 5",
-  commit: "M10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6M2.5 10H7M13 10h4.5",
-  check: "m4 10.5 4 4 8-9",
-  pin: "M7 3h6M8 3v5l-3 3.5h10L12 8V3M10 11.5V17",
-  edit: "M4 16l.8-3.6L13 4.2a1.4 1.4 0 0 1 2 0l.8.8a1.4 1.4 0 0 1 0 2L7.6 15.2zM11.5 5.7l2.8 2.8",
-  trash: "M3.5 5.5h13M8 5.5v-2h4v2M5 5.5l.7 11h8.6l.7-11M8.5 9v4.5M11.5 9v4.5",
-  search: "M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M13 13l4 4",
-  plus: "M10 4v12M4 10h12",
-  sidebar: "M3.5 4h13v12h-13zM8 4v12",
-  settings: "M3 6h7M14 6h3M3 14h3M10 14h7M12 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4",
-  back: "M5 5l10 10M15 5 5 15",
-};
 
 export function openInNewTab(path: string) {
   window.open(path, "_blank", "noopener");

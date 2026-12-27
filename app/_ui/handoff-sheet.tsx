@@ -19,7 +19,7 @@ type Props = {
 };
 
 export function HandoffSheet({ handoff, before = handoff, headingLevel: Heading = "h1" }: Props) {
-  const { author, agent, repo, branch, next, publishedAt, updatedAt } = handoff;
+  const { number, author, agent, repo, branch, next, publishedAt, updatedAt } = handoff;
   const changed = new Set(changedFields(before, handoff));
   const [first, ...others] = parseNotes(next);
   const isHeadline =
@@ -48,18 +48,25 @@ export function HandoffSheet({ handoff, before = handoff, headingLevel: Heading 
         {(changed.has("repo") || changed.has("branch")) && (
           <Change before={`${before.repo} on ${before.branch}`}>This draft moved to another branch.</Change>
         )}
-        <div>
-          {isHeadline ? (
-            <Heading className="next">
-              Next: <Parts parts={first.parts} />
-            </Heading>
-          ) : (
-            <>
-              <Heading className="next">Next</Heading>
-              <Notes text={next} />
-            </>
+        <div className="decision-headline">
+          {number !== null && (
+            <p>
+              <span className="quiet">Handoff {number}</span>
+            </p>
           )}
-          {changed.has("next") && <Change before={before.next} />}
+          <div>
+            {isHeadline ? (
+              <Heading className="next">
+                Next: <Parts parts={first.parts} />
+              </Heading>
+            ) : (
+              <>
+                <Heading className="next">Next</Heading>
+                <Notes text={next} />
+              </>
+            )}
+            {changed.has("next") && <Change before={before.next} />}
+          </div>
         </div>
       </div>
       <Part title="Blocked" text={handoff.blockers} before={previous("blockers")} isWarning />

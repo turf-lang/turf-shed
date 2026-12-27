@@ -2,7 +2,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { ThreadDecision } from "../../src/decision.ts";
 import type { ThreadKnownIssue } from "../../src/known-issue.ts";
-import type { AnnouncedHandoff, Message } from "../../src/message.ts";
+import type { Message, MessageHandoff } from "../../src/message.ts";
 import { ApiError } from "../_lib/api.ts";
 import { canEdit, type Entry } from "../_lib/chat.ts";
 import { plainText } from "../_lib/notes.ts";
@@ -11,6 +11,7 @@ import { Avatar } from "../_ui/avatar.tsx";
 import { Author, Profile } from "../_ui/people.tsx";
 import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
 import { DecisionState } from "../_ui/decision-state.tsx";
+import { Icon } from "../_ui/icon.tsx";
 import { ThreadKnownIssueState } from "../_ui/known-issue-state.tsx";
 import Link from "../_ui/link.tsx";
 import { MessageBody } from "./message-body.tsx";
@@ -59,7 +60,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
 
   function menuItems(): MenuItem[] {
     if (deletedAt) return [];
-    const { handoff } = message;
+    const handoff = message.handoff ?? message.mentionedHandoff;
     const decisionId = message.decisionId ?? message.decisions.at(-1)?.id ?? message.mentionedDecision?.id;
     const knownIssueId = message.knownIssueId ?? message.knownIssues.at(-1)?.id ?? message.mentionedKnownIssue?.id;
     const link = `/channels/${message.channel}/${message.threadId ?? id}`;
@@ -177,6 +178,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
             </p>
           )}
           {message.handoff && <HandoffCard handoff={message.handoff} />}
+          {message.mentionedHandoff && <HandoffCard handoff={message.mentionedHandoff} />}
           {decision && <DecisionCard decision={decision} />}
           {knownIssue && <KnownIssueCard knownIssue={knownIssue} />}
           {!isInThread && message.decisions.map((decision) => <DecisionCard key={decision.id} decision={decision} />)}
@@ -210,9 +212,14 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
   );
 }
 
-function HandoffCard({ handoff }: { handoff: AnnouncedHandoff }) {
+function HandoffCard({ handoff }: { handoff: MessageHandoff }) {
   return (
     <Link className="handoff-card" data-menu-area href={`/handoffs/${handoff.id}`}>
+      <span className="decision-state" data-state={handoff.state}>
+        <Icon name="state-handoff" />
+        Handoff {handoff.number}
+        {handoff.state === "replaced" && ", replaced"}
+      </span>
       <span className="handoff-next">{plainText(handoff.next)}</span>
       <span className="quiet">
         {handoff.repo} on {handoff.branch}

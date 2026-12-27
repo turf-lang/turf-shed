@@ -17,8 +17,8 @@ export type Channel = {
   mentionId: number;
 };
 
-/** What a message shows of the handoff it announces. */
-export type AnnouncedHandoff = Pick<Handoff, "id" | "repo" | "branch" | "next">;
+/** What a message shows of a published handoff. */
+export type MessageHandoff = Pick<Handoff, "id" | "repo" | "branch" | "next" | "state"> & { number: number };
 
 export type Message = {
   id: number;
@@ -28,7 +28,8 @@ export type Message = {
   agent: string | null;
   /** Empty once the message is deleted. */
   body: string;
-  handoff: AnnouncedHandoff | null;
+  /** The handoff it announces. */
+  handoff: MessageHandoff | null;
   /** The decision this post is about, when it only says what happened to one. */
   decisionId: number | null;
   /** For the message that started a thread, the decisions that came out of it, oldest first. */
@@ -39,10 +40,13 @@ export type Message = {
   knownIssues: ThreadKnownIssue[];
   /** The names of the members it mentions. */
   mentions: string[];
-  /** The decision it points to with `@decision:12`. A message points to one decision or one known issue, or to neither. */
+  /** The decision it points to with `@decision:12`. A message points to one decision, known issue or handoff at
+   * most. */
   mentionedDecision: ThreadDecision | null;
   /** The known issue it points to with `@issue:7`. */
   mentionedKnownIssue: ThreadKnownIssue | null;
+  /** The handoff it points to with `@handoff:12`. */
+  mentionedHandoff: MessageHandoff | null;
   /** For a reply, the count and time are those of the thread it belongs to. */
   replyCount: number;
   lastReplyAt: string | null;

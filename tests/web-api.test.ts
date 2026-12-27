@@ -381,7 +381,7 @@ test("a person is told why a message with two references is not sent", async () 
   const post = (body: string) => call("bob", "POST", "/channels/general/messages", { body });
   const sent = await post(`Is it @issue:${id}?`);
   expect(sent).toMatchObject({ status: 201, body: { message: { mentionedKnownIssue: { id } } } });
-  const refused = { status: 400, body: { problems: [expect.stringContaining("only one decision or known issue")] } };
+  const refused = { status: 400, body: { problems: [expect.stringContaining("only one decision, known issue or handoff")] } };
   expect(await post(`@issue:${id} or @decision:1`)).toMatchObject(refused);
   const edit = { body: `@issue:${id} or @decision:1` };
   expect(await call("bob", "PATCH", `/messages/${sent.body.message.id}`, edit)).toMatchObject(refused);
