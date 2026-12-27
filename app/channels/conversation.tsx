@@ -5,15 +5,15 @@ import Link from "../_ui/link.tsx";
 import { LoadingMessages } from "../_ui/loading.tsx";
 import { PageTitle } from "../_ui/page-title.tsx";
 import { Composer } from "./composer.tsx";
-import { MessageItem } from "./message-item.tsx";
+import { MessageItem, type Target } from "./message-item.tsx";
 import { MessageLog } from "./message-log.tsx";
 import { MissingPane } from "./missing-pane.tsx";
 import { Pins } from "./pins.tsx";
 import type { Chat, Conversation as Loaded } from "./use-chat.ts";
 
-type Props = { channel: string; conversation: Loaded | null; chat: Chat; viewer: string };
+type Props = { channel: string; conversation: Loaded | null; chat: Chat; viewer: string; target: Target | null; openFinder: () => void };
 
-export function Conversation({ channel, conversation, chat, viewer }: Props) {
+export function Conversation({ channel, conversation, chat, viewer, target, openFinder }: Props) {
   const entries = useMemo(
     () =>
       conversation
@@ -34,6 +34,20 @@ export function Conversation({ channel, conversation, chat, viewer }: Props) {
           <span aria-hidden="true"># </span>
           {channel}
         </h1>
+        {conversation && (
+          <button
+            className="icon-button pane-end"
+            aria-label={`Find in ${channel}`}
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+F Meta+F"
+            title="Find in this channel (Ctrl+F, or ⌘F on a Mac)"
+            onClick={openFinder}
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M13 13l4 4" />
+            </svg>
+          </button>
+        )}
         {conversation && <Pins channel={channel} viewer={viewer} />}
       </header>
       {!conversation && chat.problem === "not-found" && (
@@ -55,7 +69,14 @@ export function Conversation({ channel, conversation, chat, viewer }: Props) {
           >
             {entries.length === 0 && <EmptyChannel channel={channel} />}
             {entries.map((entry) => (
-              <MessageItem key={entry.message.id} entry={entry} viewer={viewer} chat={chat} editing={editing} />
+              <MessageItem
+                key={entry.message.id}
+                entry={entry}
+                viewer={viewer}
+                chat={chat}
+                editing={editing}
+                target={target}
+              />
             ))}
           </MessageLog>
           <ConnectionNotice problem={chat.problem} />

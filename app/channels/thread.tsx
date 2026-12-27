@@ -8,14 +8,14 @@ import Link from "../_ui/link.tsx";
 import { AgentHint } from "./agent-hint.tsx";
 import { LoadingMessages } from "../_ui/loading.tsx";
 import { Composer } from "./composer.tsx";
-import { MessageItem } from "./message-item.tsx";
+import { MessageItem, type Target } from "./message-item.tsx";
 import { MessageLog } from "./message-log.tsx";
 import { MissingPane } from "./missing-pane.tsx";
 import { type Chat, type Conversation, useThread } from "./use-chat.ts";
 
-type Props = { id: number; conversation: Conversation; chat: Chat; viewer: string };
+type Props = { id: number; conversation: Conversation; chat: Chat; viewer: string; target: Target | null };
 
-export function Thread({ id, conversation, chat, viewer }: Props) {
+export function Thread({ id, conversation, chat, viewer, target }: Props) {
   const { channel, messages, readThrough } = conversation;
   const thread = useThread(channel, id, chat.receive);
   const router = useRouter();
@@ -32,6 +32,13 @@ export function Thread({ id, conversation, chat, viewer }: Props) {
   const editing = { id: editingId, set: setEditingId };
 
   useEffect(() => heading.current?.focus(), []);
+
+  // The chosen reply can be further back than the part that has loaded.
+  const { oldestId, loadEarlier } = thread;
+  const isFurtherBack = target !== null && target.id !== id && oldestId !== null && target.id < oldestId;
+  useEffect(() => {
+    if (isFurtherBack) loadEarlier(oldestId!).catch(target!.reached);
+  }, [isFurtherBack, oldestId, loadEarlier, target]);
 
   return (
     <aside
@@ -87,6 +94,7 @@ export function Thread({ id, conversation, chat, viewer }: Props) {
                   viewer={viewer}
                   chat={chat}
                   editing={editing}
+                  target={target}
                   isInThread
                 />
                 <p className="rule">{countReplies(start.replyCount)}</p>
@@ -100,6 +108,7 @@ export function Thread({ id, conversation, chat, viewer }: Props) {
                 viewer={viewer}
                 chat={chat}
                 editing={editing}
+                target={target}
                 isInThread
               />
             ))}

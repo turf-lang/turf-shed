@@ -251,7 +251,10 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
   itself, so there is no library to trust, and HTML is never run. A `*` or `_` counts only where it touches a word from
   outside, because both are common in file patterns and names. Lists of handoffs show the words alone.
 - **Ctrl+K finds a channel, a handoff or a decision by name, and searches what was written.** Names come from what the app already
-  loads. A search reads every message, so it runs when someone asks for it and not while they type.
+  loads. The search runs once the typing pauses for 0.3 seconds. When a longer word only narrows down an answer that was
+  complete, the browser does that itself and asks for nothing.
+- **Ctrl+F searches the open channel**, threads included, because the browser's own search sees only the messages that are
+  loaded. Loaded messages match at once. Pressing it again opens the browser's search.
 - **Search has no index.** D1 cannot import an export that holds full-text tables, so an index would cost us backups we
   can restore. A search reads each message once, or once per word when the words are common. The free plan allows 5 million
-  rows a day, so 10,000 messages can be searched hundreds of times. Plain search also finds part of a name in code.
+  rows a day, so 10,000 messages can be searched hundreds of times, and a search in one channel reads only that channel. Plain search also finds part of a name in code.

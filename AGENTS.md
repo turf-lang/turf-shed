@@ -33,6 +33,8 @@ maintainer has approved that exact command.
 - `app/_ui/app-shell.tsx`: the sidebar and chat, which stay in place between all pages.
 - `app/_ui/link.tsx`: the link every page uses, which loads nothing before it is chosen.
 - `app/_ui/viewer.tsx`: who is signed in and the channel names, so that pages do not ask for them again.
+- `app/_lib/use-search.ts`: how every search waits for a pause in the typing and avoids asking twice.
+- `app/_ui/finder.tsx`: the box that Ctrl+K and Ctrl+F open, with its keys and results.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
 - `app/channels/`: chat. `use-chat.ts` loads and polls the channel list and the messages.
 - `app/handoffs/`: the handoff list, and a handoff's page or review.

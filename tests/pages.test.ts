@@ -8,9 +8,11 @@ import { type NoteBlock, parseNotes, plainText } from "../app/_lib/notes.ts";
 import { hueOf } from "../app/_lib/people.ts";
 import { findPlaces, listPlaces, type Place } from "../app/_lib/places.ts";
 import { parsePreferences } from "../app/_lib/preferences.ts";
+import { type Answer, isAnswered, isSearchable, narrow, searchLoaded, wordsIn } from "../app/_lib/search.ts";
 import { formatAge, formatDay } from "../app/_lib/time.ts";
 import type { Decision } from "../src/decision.ts";
 import type { Handoff, HandoffState } from "../src/handoff.ts";
+import { SEARCH_LIMIT } from "../src/search.ts";
 import { findMentions } from "../src/mentions.ts";
 import type { Channel, Message } from "../src/message.ts";
 
@@ -449,4 +451,44 @@ test("a decision is found by its outcome, and its whole number puts it first", (
   expect(found("12")).toEqual(["Decision 12, Bob, proposed", "Decision 121, Bob"]);
   expect(found("decision 121")).toEqual(["Decision 121, Bob"]);
   expect(found("#12")).toEqual([]);
+});
+
+test("a search is asked again only when the last answer cannot cover it", () => {
+  const answer = (count: number): Answer => ({
+    path: "/search",
+    words: ["pars"],
+    found: { messages: Array.from({ length: count }, (_, id) => message(id + 1, { body: "Parser" })) },
+  });
+  const covers = (count: number, typed: string, path = "/search") => isAnswered(answer(count), path, wordsIn(typed));
+  expect(covers(1, "Parser")).toBe(true);
+  expect(covers(1, "parser spans")).toBe(true);
+  expect(covers(1, "par")).toBe(false);
+  expect(covers(1, "lexer")).toBe(false);
+  expect(covers(1, "parser", "/channels/general/search")).toBe(false);
+  expect(covers(SEARCH_LIMIT, "parser")).toBe(false);
+  expect(covers(SEARCH_LIMIT, "pars")).toBe(true);
+  expect(isAnswered(null, "/search", ["pars"])).toBe(false);
+  expect([isSearchable(["a"]), isSearchable(["ab"]), isSearchable(wordsIn("a b c d e f g h i j k"))]).toEqual([false, true, false]);
+});
+
+test("an answer is narrowed down to what holds every word typed since", () => {
+  const found = {
+    messages: [message(1, { body: "The Parser drops spans" }), message(2, { body: "parser" })],
+    handoffs: [{ ...handoff("a", "current"), blockers: "parser spans" }, handoff("b", "current")],
+    decisions: [{ id: 12, outcome: "Parser spans", reason: "" }, { id: 3, outcome: "Parser", reason: "" }] as Decision[],
+  };
+  const { messages, handoffs, decisions } = narrow(found, ["parser", "SPANS"]);
+  expect([messages, handoffs, decisions].map((results) => results.map(({ id }) => id))).toEqual([[1], ["a"], [12]]);
+  expect(narrow(found, ["decision", "12"]).decisions).toHaveLength(1);
+});
+
+test("loaded messages are found newest first, as the server would find them", () => {
+  const messages = [
+    message(1, { body: "Parser" }),
+    message(2, { body: "the parser", threadId: 1 }),
+    message(3, { body: "parser", deletedAt: "now" }),
+    message(4, { body: "parser", decisionId: 1 }),
+    message(5, { body: "lexer" }),
+  ];
+  expect(searchLoaded(messages, ["parser"]).map(({ id }) => id)).toEqual([2, 1]);
 });

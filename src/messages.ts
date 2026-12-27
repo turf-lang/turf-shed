@@ -176,16 +176,17 @@ export async function getMessage(db: D1Database, id: number): Promise<Message | 
 }
 
 /** The newest messages and replies that hold every word. Posts that only announce a handoff or a
- * decision are left out, because their words are not anyone's. */
-export async function searchMessages(db: D1Database, words: string[]): Promise<Message[]> {
+ * decision are left out, because their words are not anyone's. A `channelId` leaves the other channels unread. */
+export async function searchMessages(db: D1Database, words: string[], channelId?: number): Promise<Message[]> {
   const { results } = await db
     .prepare(
       `${SELECT_MESSAGES}
       WHERE m.deleted_at IS NULL AND m.handoff_id IS NULL AND m.decision_id IS NULL
+        ${channelId === undefined ? "" : "AND m.channel_id = ?2"}
         AND ${hasEveryWord("m.body", "?1")}
       ORDER BY m.id DESC LIMIT ${SEARCH_LIMIT}`,
     )
-    .bind(JSON.stringify(words))
+    .bind(JSON.stringify(words), ...(channelId === undefined ? [] : [channelId]))
     .all<MessageRow>();
   return results.map(toMessage);
 }

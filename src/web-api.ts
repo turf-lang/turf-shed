@@ -21,6 +21,7 @@ import {
   createChannel,
   deleteMessage,
   editMessage,
+  findChannelId,
   listChanges,
   listChannels,
   listPins,
@@ -140,6 +141,13 @@ webApi.get("/channels/:name/updates", async (c) => {
     listChanges(c.env.DB, c.req.param("name"), after),
   ]);
   return changes ? c.json({ ...sidebar, ...changes }) : c.json({ error: "There is no such channel" }, 404);
+});
+
+webApi.get("/channels/:name/search", async (c) => {
+  const words = parseSearch(c.req.query("q"));
+  const channelId = await findChannelId(c.env.DB, c.req.param("name"));
+  if (!channelId) return c.json({ error: "There is no such channel" }, 404);
+  return c.json({ messages: await searchMessages(c.env.DB, words, channelId) });
 });
 
 webApi.get("/channels/:name/pins", async (c) => {

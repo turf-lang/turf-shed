@@ -314,3 +314,15 @@ test("a search returns only so many decisions", async () => {
   for (let i = 0; i <= SEARCH_LIMIT; i++) await call("alice", "POST", "/channels/decisions/decisions", proposal);
   expect((await call("bob", "GET", "/search?q=reused")).body.decisions).toHaveLength(SEARCH_LIMIT);
 });
+
+test("a search in a channel finds its messages and replies, and nothing from another channel", async () => {
+  const start = (await call("alice", "POST", "/channels/general/messages", { body: "Codegen is next" })).body.message;
+  const reply = (await call("bob", "POST", "/channels/general/messages", { body: "codegen, yes", thread: start.id })).body.message;
+  await call("alice", "POST", "/channels/decisions/messages", { body: "Codegen elsewhere" });
+
+  const { body } = await call("bob", "GET", "/channels/general/search?q=CODEGEN");
+  expect(body.messages.map(({ id }: { id: number }) => id)).toEqual([reply.id, start.id]);
+  expect((await call("bob", "GET", "/channels/general/search?q=a")).status).toBe(400);
+  expect((await call("bob", "GET", "/channels/nowhere/search?q=codegen")).status).toBe(404);
+  expect((await call("stranger", "GET", "/channels/general/search?q=codegen")).status).toBe(403);
+});

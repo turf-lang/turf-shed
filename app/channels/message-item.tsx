@@ -19,15 +19,19 @@ import type { Chat } from "./use-chat.ts";
 /** Which message is being edited in this pane, if any. */
 export type Editing = { id: number | null; set: (id: number | null) => void };
 
+/** The message someone chose from the search. `reached` is called once it is in view. */
+export type Target = { id: number; reached: () => void };
+
 type Props = {
   entry: Entry;
   viewer: string;
   chat: Pick<Chat, "edit" | "pin" | "remove">;
   editing: Editing;
+  target: Target | null;
   isInThread?: boolean;
 };
 
-export function MessageItem({ entry, viewer, chat, editing, isInThread = false }: Props) {
+export function MessageItem({ entry, viewer, chat, editing, target, isInThread = false }: Props) {
   const { message, startsDay, startsNew, isGrouped } = entry;
   const { id, author, agent, body, createdAt, editedAt, pinnedAt, deletedAt } = message;
   const threadHref = `/channels/${message.channel}/${id}`;
@@ -37,6 +41,15 @@ export function MessageItem({ entry, viewer, chat, editing, isInThread = false }
   const isEditing = isEditable && editing.id === id;
   const router = useRouter();
   const openMenu = useContextMenu();
+  const post = useRef<HTMLElement>(null);
+  const chosen = target?.id === id ? target : null;
+
+  useEffect(() => {
+    if (!chosen) return;
+    post.current!.scrollIntoView({ block: "center" });
+    post.current!.dataset.found = "";
+    chosen.reached();
+  }, [chosen]);
 
   function menuItems(): MenuItem[] {
     if (deletedAt) return [];
@@ -105,7 +118,9 @@ export function MessageItem({ entry, viewer, chat, editing, isInThread = false }
         </p>
       )}
       <article
+        ref={post}
         className="post"
+        onAnimationEnd={(event) => event.target === event.currentTarget && delete event.currentTarget.dataset.found}
         data-grouped={isGrouped || undefined}
         onContextMenu={(event) =>
           openMenu(event, {

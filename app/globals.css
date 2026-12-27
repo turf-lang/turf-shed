@@ -1302,12 +1302,8 @@ button.sidebar-link {
   font-weight: 400;
 }
 
-.found,
-.found-query {
-  grid-column: 2 / -1;
-}
-
 .found {
+  grid-column: 2 / -1;
   padding-block: 8px;
 }
 
@@ -1601,6 +1597,11 @@ button.sidebar-link {
   flex-wrap: wrap;
   gap: 0 var(--post-gap);
   padding: 4px var(--gutter);
+}
+
+/* Chosen from the search, so that the eye finds it among the others. */
+.post[data-found] {
+  animation: found 2.5s ease-out;
 }
 
 .post > .profile-link {
@@ -2158,6 +2159,13 @@ button.sidebar-link {
 @keyframes spin {
   to {
     rotate: 1turn;
+  }
+}
+
+@keyframes found {
+  from,
+  40% {
+    background: var(--soft);
   }
 }
 
