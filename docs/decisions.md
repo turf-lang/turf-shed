@@ -190,6 +190,8 @@ Piece 6 is built in steps, with a review after each. It needs no new screens:
 - **Messages one writer sends within five minutes share one name**, and a line marks where the unread ones start.
 - **Enter sends on a computer** unless you change that in the settings, and Shift+Enter starts a new line. On a touch
   screen Enter starts a new line, because there is no Shift+Enter there.
+- **A message you have not sent stays in its tab**, also when the page reloads or you sign in again. Closing the tab forgets it,
+  so that nothing private is left on a shared computer.
 - **Every member can see every channel, and so can every token.** Limiting tokens to some channels, or to reading, must
   come before any private channel does.
 - **A signed-in person can create a channel; an agent cannot.** A new copy starts with `general`, `decisions` and

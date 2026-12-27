@@ -1,16 +1,14 @@
 import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from "react";
 import { ApiError } from "../_lib/api.ts";
+import { keepUnsent, readUnsent } from "../_lib/unsent.ts";
 import { useMentionPicker } from "./mention-picker.tsx";
 import { isSendKey } from "./send-key.ts";
 import { Icon } from "../_ui/icon.tsx";
 
-const unsent = new Map<string, string>();
-
 type Props = { draftKey: string; label: string; send: (body: string) => Promise<void>; editLast: () => void };
 
-/** Text that was not sent survives a visit to another channel, but not a reload. */
 export function Composer({ draftKey, label, send, editLast }: Props) {
-  const [text, setText] = useState(() => unsent.get(draftKey) ?? "");
+  const [text, setText] = useState(() => readUnsent(draftKey));
   const [isSending, setIsSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -21,8 +19,7 @@ export function Composer({ draftKey, label, send, editLast }: Props) {
   function change(next: string) {
     setText(next);
     setProblem(null);
-    if (next) unsent.set(draftKey, next);
-    else unsent.delete(draftKey);
+    keepUnsent(draftKey, next);
   }
 
   async function submit(event: FormEvent) {
@@ -90,6 +87,6 @@ export function Composer({ draftKey, label, send, editLast }: Props) {
 function explain(error: unknown): string {
   if (!(error instanceof ApiError)) return "The connection was lost. Check whether it was sent before you try again.";
   if (error.problems.length > 0) return `Not sent: ${error.problems.join("; ").replace(/^body/, "it")}.`;
-  if (error.status === 401) return "Not sent: you’re signed out. Copy your message, then reload to sign in again.";
+  if (error.status === 401) return "Not sent: you’re signed out. Reload to sign in again; your message will still be here.";
   return "Not sent. Try again.";
 }
