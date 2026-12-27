@@ -1,6 +1,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { ThreadDecision } from "../../src/decision.ts";
+import type { ThreadKnownIssue } from "../../src/known-issue.ts";
 import type { AnnouncedHandoff, Message } from "../../src/message.ts";
 import { ApiError } from "../_lib/api.ts";
 import { canEdit, type Entry } from "../_lib/chat.ts";
@@ -10,6 +11,7 @@ import { Avatar } from "../_ui/avatar.tsx";
 import { Author, Profile } from "../_ui/people.tsx";
 import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
 import { DecisionState } from "../_ui/decision-state.tsx";
+import { ThreadKnownIssueState } from "../_ui/known-issue-state.tsx";
 import Link from "../_ui/link.tsx";
 import { MessageBody } from "./message-body.tsx";
 import { MessageEditor } from "./message-editor.tsx";
@@ -42,6 +44,10 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
   const router = useRouter();
   const openMenu = useContextMenu();
   const post = useRef<HTMLElement>(null);
+  const { mentionedDecision, mentionedKnownIssue } = message;
+  // The thread already shows what came of it.
+  const decision = message.decisions.some((one) => one.id === mentionedDecision?.id) ? null : mentionedDecision;
+  const knownIssue = message.knownIssues.some((one) => one.id === mentionedKnownIssue?.id) ? null : mentionedKnownIssue;
   const chosen = target?.id === id ? target : null;
 
   useEffect(() => {
@@ -54,7 +60,8 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
   function menuItems(): MenuItem[] {
     if (deletedAt) return [];
     const { handoff } = message;
-    const decisionId = message.decisionId ?? message.decisions.at(-1)?.id;
+    const decisionId = message.decisionId ?? message.decisions.at(-1)?.id ?? message.mentionedDecision?.id;
+    const knownIssueId = message.knownIssueId ?? message.knownIssues.at(-1)?.id ?? message.mentionedKnownIssue?.id;
     const link = `/channels/${message.channel}/${message.threadId ?? id}`;
     const items: (MenuItem | false)[] = [
       !isInThread && {
@@ -74,6 +81,12 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
         shortcut: "o",
         icon: "decision",
         run: () => router.push(`/decisions/${decisionId}`),
+      },
+      knownIssueId !== undefined && {
+        label: "Read the known issue",
+        shortcut: "i",
+        icon: "known-issue",
+        run: () => router.push(`/known-issues/${knownIssueId}`),
       },
       {
         label: "Copy text",
@@ -127,7 +140,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
             label: `Message from ${agent ?? author}`,
             header: (
               <>
-                <Avatar name={agent ?? author} isAgent={agent !== null} />
+                <Avatar name={author} agent={agent} />
                 <p>
                   <strong>{agent ?? author}</strong>
                   {agent !== null && <span className="quiet"> via {author}</span>}
@@ -142,7 +155,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
       >
         {!isGrouped && (
           <Profile who={{ name: author, agent }} isRepeated>
-            <Avatar name={agent ?? author} isAgent={agent !== null} />
+            <Avatar name={author} agent={agent} />
           </Profile>
         )}
         <div className="post-content">
@@ -164,7 +177,11 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
             </p>
           )}
           {message.handoff && <HandoffCard handoff={message.handoff} />}
+          {decision && <DecisionCard decision={decision} />}
+          {knownIssue && <KnownIssueCard knownIssue={knownIssue} />}
           {!isInThread && message.decisions.map((decision) => <DecisionCard key={decision.id} decision={decision} />)}
+          {!isInThread &&
+            message.knownIssues.map((knownIssue) => <KnownIssueCard key={knownIssue.id} knownIssue={knownIssue} />)}
           {!isInThread && message.replyCount > 0 && (
             <Link className="post-thread" href={threadHref}>
               {countReplies(message.replyCount)}
@@ -211,6 +228,16 @@ function DecisionCard({ decision: { id, outcome, state } }: { decision: ThreadDe
       <DecisionState state={state} />
       <span className="handoff-next">{outcome}</span>
       <span className="handoff-read">Read the decision</span>
+    </Link>
+  );
+}
+
+function KnownIssueCard({ knownIssue }: { knownIssue: ThreadKnownIssue }) {
+  return (
+    <Link className="handoff-card" data-menu-area href={`/known-issues/${knownIssue.id}`}>
+      <ThreadKnownIssueState knownIssue={knownIssue} />
+      <span className="handoff-next">{knownIssue.problem}</span>
+      <span className="handoff-read">Read the known issue</span>
     </Link>
   );
 }

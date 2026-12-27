@@ -12,13 +12,13 @@ const CONTENT_FIELDS = [
   "gotchas",
 ] as const satisfies (keyof HandoffContent)[];
 
-export function groupByRepo(handoffs: Handoff[]): { repo: string; handoffs: Handoff[] }[] {
-  const groups = new Map<string, { repo: string; handoffs: Handoff[] }>();
-  for (const handoff of handoffs) {
-    const key = handoff.repo.toLowerCase();
+export function groupByRepo<T extends { repo: string }>(items: T[]): { repo: string; items: T[] }[] {
+  const groups = new Map<string, { repo: string; items: T[] }>();
+  for (const item of items) {
+    const key = item.repo.toLowerCase();
     const group = groups.get(key);
-    if (group) group.handoffs.push(handoff);
-    else groups.set(key, { repo: handoff.repo, handoffs: [handoff] });
+    if (group) group.items.push(item);
+    else groups.set(key, { repo: item.repo, items: [item] });
   }
   return [...groups.values()];
 }

@@ -175,7 +175,7 @@ async function create(
     at,
   };
   const results = await db.batch<{ id: number }>([
-    insertMessage(db, actor, post, { decisionId: NEXT_ID, condition: canReplace("?10"), parameter: replaces }),
+    insertMessage(db, actor, post, { column: "decision_id", id: NEXT_ID, condition: canReplace("?10"), parameter: replaces }),
     // Saves nothing when the post above was refused, because then no message is waiting for this id.
     db
       .prepare(
@@ -262,7 +262,8 @@ export async function settleProposal(
       )
       .bind(id, memberId, state, at.toISOString(), revision),
     insertMessage(db, actor, post, {
-      decisionId: "?10",
+      column: "decision_id",
+      id: "?10",
       condition: `EXISTS (SELECT 1 FROM decisions WHERE id = ?10 AND settled_at = ?7 AND settled_by = ?3)
         AND NOT EXISTS (SELECT 1 FROM messages WHERE decision_id = ?10 AND created_at = ?7)`,
       parameter: id,

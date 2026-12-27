@@ -55,6 +55,10 @@ describe("tokens", () => {
     ["GET", "/decisions/1"],
     ["POST", "/channels/decisions/decisions"],
     ["PATCH", "/decisions/1"],
+    ["GET", "/known-issues"],
+    ["GET", "/known-issues/1"],
+    ["POST", "/channels/known-issues/known-issues"],
+    ["PATCH", "/known-issues/1"],
   ])("are required for %s %s", async (method, path) => {
     expect((await call(null, method, path)).status).toBe(401);
   });
@@ -238,6 +242,75 @@ describe("decisions", () => {
     ] as const) {
       const answer = await call(token, method, path, body);
       expect(answer).toMatchObject({ status, body: { error: expect.any(String) } });
+    }
+  });
+});
+
+describe("known issues", () => {
+  const content = { repo: "acme/compiler", problem: "Release builds cannot find a type", github: "acme/compiler#12" };
+  const path = "/channels/known-issues/known-issues";
+  const add = async (input: object = {}) => (await call(alice, "POST", path, { ...content, ...input })).body.knownIssue;
+
+  test("are added, read, found and changed", async () => {
+    const created = await call(alice, "POST", path, content);
+    const { id, revision } = created.body.knownIssue;
+    expect(created).toMatchObject({ status: 201, body: { knownIssue: { ...content, agent: "Claude", state: "open" } } });
+    expect(created.body.url).toMatch(new RegExp(`/known-issues/${id}$`));
+
+    expect(await call(bob, "GET", `/known-issues/${id}`)).toMatchObject({ status: 200, body: { knownIssue: { id } } });
+    for (const [query, count] of [
+      ["", 1],
+      ["?q=release", 1],
+      ["?q=nothing", 0],
+      ["?repo=acme/compiler", 1],
+      ["?repo=acme/editor", 0],
+      ["?state=closed", 0],
+    ] as const) {
+      expect((await call(bob, "GET", `/known-issues${query}`)).body.knownIssues, query).toHaveLength(count);
+    }
+    expect(await call(alice, "PATCH", `/known-issues/${id}`, { revision, workaround: "Use a debug build" })).toMatchObject({
+      status: 200,
+      body: { knownIssue: { workaround: "Use a debug build", revision: revision + 1 } },
+    });
+  });
+
+  test("cannot be closed or reopened with a token, by any route or field", async () => {
+    const { id, revision } = await add();
+    for (const [method, action] of [
+      ["POST", "/close"],
+      ["POST", "/reopen"],
+      ["PUT", ""],
+      ["DELETE", ""],
+    ] as const) {
+      const headers = { Authorization: `Bearer ${alice}` };
+      expect((await app.request(`/v1/known-issues/${id}${action}`, { method, headers }, env)).status).toBe(404);
+    }
+    const closing = { state: "closed", ending: "Fixed" };
+    expect((await call(alice, "PATCH", `/known-issues/${id}`, { revision, ...closing })).status).toBe(400);
+    expect((await call(alice, "POST", path, { ...content, ...closing })).status).toBe(400);
+    expect((await call(bob, "GET", `/known-issues/${id}`)).body.knownIssue.state).toBe("open");
+  });
+
+  test("the same GitHub issue is refused with the one that exists, unless it is a separate problem", async () => {
+    const { id } = await add();
+    expect(await call(bob, "POST", path, content)).toMatchObject({ status: 409, body: { knownIssue: { id } } });
+    expect((await call(bob, "POST", path, { ...content, separate: true })).status).toBe(201);
+  });
+
+  test("refusals say why", async () => {
+    const { id, revision } = await add();
+    for (const [token, method, path, body, status] of [
+      [alice, "POST", "/channels/nowhere/known-issues", content, 404],
+      [alice, "POST", "/channels/known-issues/known-issues", { ...content, thread: 999_999 }, 404],
+      [alice, "POST", "/channels/known-issues/known-issues", { problem: "No repo" }, 400],
+      [bob, "PATCH", `/known-issues/${id}`, { revision, workaround: "Wait" }, 404],
+      [alice, "PATCH", `/known-issues/${id}`, { revision: revision + 1, workaround: "Wait" }, 409],
+      [alice, "GET", "/known-issues/999", undefined, 404],
+      [alice, "GET", "/known-issues/abc", undefined, 404],
+      [alice, "GET", "/known-issues?state=fixed", undefined, 400],
+      [alice, "GET", "/known-issues?repo=compiler", undefined, 400],
+    ] as const) {
+      expect(await call(token, method, path, body)).toMatchObject({ status, body: { error: expect.any(String) } });
     }
   });
 });

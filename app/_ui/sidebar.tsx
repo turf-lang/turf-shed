@@ -16,7 +16,7 @@ type Props = {
   open: string | null;
   viewer: string | null;
   /** The page that is open, when it is not a channel. */
-  section: "handoffs" | "decisions" | null;
+  section: "handoffs" | "decisions" | "known-issues" | null;
   markRead: (channel: Channel) => Promise<void>;
   isAdding: boolean;
   setIsAdding: (isAdding: boolean) => void;
@@ -72,6 +72,16 @@ export function Sidebar(props: Props) {
             </svg>
             Decisions
             {toDecide > 0 && <span className="count">{toDecide} to decide</span>}
+          </Link>
+          <Link
+            className="sidebar-link"
+            href="/known-issues"
+            aria-current={section === "known-issues" ? "page" : undefined}
+          >
+            <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M10 6.5v4.3M10 13.4v.1" />
+            </svg>
+            Known issues
           </Link>
         </div>
         {channels && (

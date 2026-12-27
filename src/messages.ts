@@ -1,6 +1,7 @@
 import type { Actor } from "./handoffs.ts";
 import { listMembers } from "./members.ts";
-import { findMentions } from "./mentions.ts";
+import { assertValid } from "./input.ts";
+import { findMentions, findReferences } from "./mentions.ts";
 import { type AnnouncedHandoff, type Channel, type Message, MESSAGE_PAGE, PIN_LIMIT } from "./message.ts";
 import { parseChannelName, parseEdit, parseMessage, parseRange } from "./message-input.ts";
 import { hasEveryWord, SEARCH_LIMIT } from "./search.ts";
@@ -31,6 +32,10 @@ export const DECISION_STATE = `
   CASE WHEN EXISTS (SELECT 1 FROM decisions newer WHERE newer.replaces = d.id AND newer.state = 'decided')
     THEN 'replaced' ELSE d.state END`;
 
+const DECISION_JSON = `json_object('id', d.id, 'outcome', d.outcome, 'state', ${DECISION_STATE})`;
+const KNOWN_ISSUE_JSON = `json_object(
+  'id', k.id, 'problem', k.problem, 'state', k.state, 'hasWorkaround', json(iif(k.workaround = '', 'false', 'true')))`;
+
 const SELECT_MESSAGES = `
   SELECT
     m.id, c.name AS channel, m.thread_id AS threadId, a.name AS author, m.agent, m.body,
@@ -42,8 +47,13 @@ const SELECT_MESSAGES = `
     m.created_at AS createdAt, m.edited_at AS editedAt, m.pinned_at AS pinnedAt, p.name AS pinnedBy,
     m.deleted_at AS deletedAt, m.change_order AS changeOrder,
     h.id AS handoffId, h.repo, h.branch, h.next, m.decision_id AS decisionId,
-    (SELECT json_group_array(json_object('id', d.id, 'outcome', d.outcome, 'state', ${DECISION_STATE}) ORDER BY d.id)
+    (SELECT json_group_array(${DECISION_JSON} ORDER BY d.id)
       FROM decisions d WHERE d.thread_id = m.id) AS decisions,
+    m.known_issue_id AS knownIssueId,
+    (SELECT json_group_array(${KNOWN_ISSUE_JSON} ORDER BY k.id)
+      FROM known_issues k WHERE k.thread_id = m.id) AS knownIssues,
+    (SELECT ${DECISION_JSON} FROM decisions d WHERE d.id = m.mentioned_decision_id) AS mentionedDecision,
+    (SELECT ${KNOWN_ISSUE_JSON} FROM known_issues k WHERE k.id = m.mentioned_known_issue_id) AS mentionedKnownIssue,
     (SELECT json_group_array(n.name) FROM members n
       WHERE n.id IN (SELECT value FROM json_each(m.mentions))) AS mentions
   FROM messages m
@@ -59,13 +69,28 @@ const IS_UNREAD = `
 
 const NEXT_CHANGE = "(SELECT COALESCE(MAX(change_order), 0) + 1 FROM messages)";
 
-type MessageRow = Omit<Message, "handoff" | "mentions" | "decisions"> &
-  Omit<AnnouncedHandoff, "id"> & { handoffId: string | null; mentions: string; decisions: string; changeOrder: number };
+type JsonField = "mentions" | "decisions" | "knownIssues" | "mentionedDecision" | "mentionedKnownIssue";
 
-const toMessage = ({ changeOrder, handoffId, repo, branch, next, mentions, decisions, ...message }: MessageRow): Message => ({
+type MessageRow = Omit<Message, "handoff" | JsonField> &
+  Omit<AnnouncedHandoff, "id"> & {
+    handoffId: string | null;
+    mentions: string;
+    decisions: string;
+    knownIssues: string;
+    mentionedDecision: string | null;
+    mentionedKnownIssue: string | null;
+    changeOrder: number;
+  };
+
+const toMessage = ({
+  changeOrder, handoffId, repo, branch, next, mentions, decisions, knownIssues, mentionedDecision, mentionedKnownIssue, ...message
+}: MessageRow): Message => ({
   ...message,
   mentions: JSON.parse(mentions),
   decisions: JSON.parse(decisions),
+  knownIssues: JSON.parse(knownIssues),
+  mentionedDecision: mentionedDecision === null ? null : JSON.parse(mentionedDecision),
+  mentionedKnownIssue: mentionedKnownIssue === null ? null : JSON.parse(mentionedKnownIssue),
   handoff: handoffId === null ? null : { id: handoffId, repo, branch, next },
 });
 
@@ -175,13 +200,13 @@ export async function getMessage(db: D1Database, id: number): Promise<Message | 
   return row && toMessage(row);
 }
 
-/** The newest messages and replies that hold every word. Posts that only announce a handoff or a
- * decision are left out, because their words are not anyone's. A `channelId` leaves the other channels unread. */
+/** The newest messages and replies that hold every word. Posts that only announce a handoff, a decision or a known issue
+ * are left out, because their words are not anyone's. A `channelId` leaves the other channels unread. */
 export async function searchMessages(db: D1Database, words: string[], channelId?: number): Promise<Message[]> {
   const { results } = await db
     .prepare(
       `${SELECT_MESSAGES}
-      WHERE m.deleted_at IS NULL AND m.handoff_id IS NULL AND m.decision_id IS NULL
+      WHERE m.deleted_at IS NULL AND m.handoff_id IS NULL AND m.decision_id IS NULL AND m.known_issue_id IS NULL
         ${channelId === undefined ? "" : "AND m.channel_id = ?2"}
         AND ${hasEveryWord("m.body", "?1")}
       ORDER BY m.id DESC LIMIT ${SEARCH_LIMIT}`,
@@ -202,7 +227,8 @@ export async function postMessage(
   if (!channelId) return { outcome: "channel_not_found" };
   if (thread !== undefined && !(await startsThread(db, channelId, thread))) return { outcome: "thread_not_found" };
 
-  const post = { channelId, threadId: thread ?? null, body, mentions: await mentionedIn(db, body), at: new Date() };
+  const reference = await referenceIn(db, body);
+  const post = { channelId, threadId: thread ?? null, body, mentions: await mentionedIn(db, body), reference, at: new Date() };
   const insert = insertMessage(db, actor, post);
   const [inserted] = await db.batch<{ id: number }>(
     actor.agent === null ? [insert, skipOwnMessage(db, actor.memberId)] : [insert],
@@ -213,24 +239,44 @@ export async function postMessage(
   return { outcome: "posted", message: (await getMessage(db, id))! };
 }
 
-type NewMessage = { channelId: number; threadId: number | null; body: string; mentions: string | null; at: Date };
+/** At most one of the two has an id. */
+type StoredReference = { decisionId: number | null; knownIssueId: number | null };
 
-/** What a post says about a decision, in SQL. Both parts can use `?10`, which is the parameter. */
-type AboutDecision = { decisionId: string; condition: string; parameter: number | null };
+const NO_REFERENCE: StoredReference = { decisionId: null, knownIssueId: null };
+
+type NewMessage = {
+  channelId: number;
+  threadId: number | null;
+  body: string;
+  mentions: string | null;
+  reference?: StoredReference;
+  at: Date;
+};
+
+/** What a post is about. `id` and `condition` are SQL, and both can use `?10`, which is the parameter. */
+type Subject = {
+  column: "decision_id" | "known_issue_id";
+  id: string;
+  condition: string;
+  parameter: number | string | null;
+};
+
+const NO_SUBJECT: Subject = { column: "decision_id", id: "?10", condition: "TRUE", parameter: null };
 
 /** Saves nothing when the condition is false, or when an agent has reached its limit. */
 export function insertMessage(
   db: D1Database,
   actor: Actor,
-  { channelId, threadId, body, mentions, at }: NewMessage,
-  { decisionId, condition, parameter }: AboutDecision = { decisionId: "?10", condition: "TRUE", parameter: null },
+  { channelId, threadId, body, mentions, reference = NO_REFERENCE, at }: NewMessage,
+  { column, id, condition, parameter }: Subject = NO_SUBJECT,
 ): D1PreparedStatement {
   // The limit is part of the insert, so messages sent at the same moment cannot all pass it.
   return db
     .prepare(
       `INSERT INTO messages
-        (channel_id, thread_id, author_id, agent, token_id, body, created_at, mentions, decision_id, change_order)
-      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${decisionId}, ${NEXT_CHANGE}
+        (channel_id, thread_id, author_id, agent, token_id, body, created_at, mentions, ${column},
+          mentioned_decision_id, mentioned_known_issue_id, change_order)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${id}, ?11, ?12, ${NEXT_CHANGE}
       WHERE (${condition}) AND (
         ?5 IS NULL OR (SELECT COUNT(*) FROM messages WHERE token_id = ?5 AND created_at > ?8) < ${AGENT_HOURLY_LIMIT}
       )
@@ -247,20 +293,24 @@ export function insertMessage(
       new Date(at.getTime() - HOUR_MS).toISOString(),
       mentions,
       parameter,
+      reference.decisionId,
+      reference.knownIssueId,
     );
 }
 
-/** Belongs in the batch that changes a decision at `at`. It gives the message that started the thread the next number, so
- * that open pages read it again. It does nothing when that batch changed no decision of the thread, or none that replaces one. */
+/** Belongs in the batch that changes a decision or a known issue at `at`. It gives the message that started the thread the
+ * next number, so that open pages read it again. It does nothing when that batch changed none that the thread shows. */
 export function showThreadChanged(db: D1Database, threadId: number, at: Date): D1PreparedStatement {
   return db
     .prepare(
       `UPDATE messages SET change_order = ${NEXT_CHANGE}
-      WHERE id = ?1 AND deleted_at IS NULL AND EXISTS (
+      WHERE id = ?1 AND deleted_at IS NULL AND (EXISTS (
         SELECT 1 FROM decisions d
         WHERE ?2 IN (d.created_at, d.edited_at, d.settled_at)
           AND (d.thread_id = ?1 OR d.replaces IN (SELECT id FROM decisions WHERE thread_id = ?1))
-      )`,
+      ) OR EXISTS (
+        SELECT 1 FROM known_issues k WHERE k.thread_id = ?1 AND ?2 IN (k.created_at, k.edited_at, k.state_at)
+      ))`,
     )
     .bind(threadId, at.toISOString());
 }
@@ -304,13 +354,15 @@ export function skipOwnMessage(db: D1Database, memberId: string): D1PreparedStat
 /** Replaces the text and keeps no copy of the old one. Returns null unless the member typed the message themselves. */
 export async function editMessage(db: D1Database, memberId: string, id: number, input: unknown): Promise<Message | null> {
   const body = parseEdit(input);
+  const { decisionId, knownIssueId } = await referenceIn(db, body);
   const { meta } = await db
     .prepare(
-      `UPDATE messages SET body = ?3, edited_at = ?4, mentions = ?5, change_order = ${NEXT_CHANGE}
+      `UPDATE messages SET body = ?3, edited_at = ?4, mentions = ?5, mentioned_decision_id = ?6,
+        mentioned_known_issue_id = ?7, change_order = ${NEXT_CHANGE}
       WHERE id = ?1 AND author_id = ?2 AND agent IS NULL AND handoff_id IS NULL
-        AND decision_id IS NULL AND deleted_at IS NULL`,
+        AND decision_id IS NULL AND known_issue_id IS NULL AND deleted_at IS NULL`,
     )
-    .bind(id, memberId, body, new Date().toISOString(), await mentionedIn(db, body))
+    .bind(id, memberId, body, new Date().toISOString(), await mentionedIn(db, body), decisionId, knownIssueId)
     .run();
   if (meta.changes === 0) return null;
   return getMessage(db, id);
@@ -362,7 +414,7 @@ export async function deleteMessage(db: D1Database, memberId: string, id: number
   const { meta } = await db
     .prepare(
       `UPDATE messages SET body = '', deleted_at = ?3, pinned_at = NULL, pinned_by = NULL, mentions = NULL,
-        change_order = ${NEXT_CHANGE}
+        mentioned_decision_id = NULL, mentioned_known_issue_id = NULL, change_order = ${NEXT_CHANGE}
       WHERE id = ?1 AND author_id = ?2 AND deleted_at IS NULL`,
     )
     .bind(id, memberId, new Date().toISOString())
@@ -392,6 +444,20 @@ async function mentionedIn(db: D1Database, body: string): Promise<string | null>
   const members = await listMembers(db);
   const names = new Set(findMentions(body, members.map(({ name }) => name)).map(({ name }) => name));
   return names.size > 0 ? JSON.stringify(members.filter(({ name }) => names.has(name)).map(({ id }) => id)) : null;
+}
+
+/** Refuses a second reference and one that leads nowhere, because a link that does nothing would mislead. */
+async function referenceIn(db: D1Database, body: string): Promise<StoredReference> {
+  const found = new Map(findReferences(body).map((reference) => [`${reference.kind} ${reference.id}`, reference]));
+  assertValid(found.size > 1 ? ["a message can mention only one decision or known issue; take the others out"] : []);
+  const [reference] = found.values();
+  if (!reference) return NO_REFERENCE;
+
+  const { kind, id } = reference;
+  const isDecision = kind === "decision";
+  const exists = await db.prepare(`SELECT 1 FROM ${isDecision ? "decisions" : "known_issues"} WHERE id = ?1`).bind(id).first();
+  assertValid(exists ? [] : [`there is no ${isDecision ? "decision" : "known issue"} ${id}`]);
+  return isDecision ? { decisionId: id, knownIssueId: null } : { decisionId: null, knownIssueId: id };
 }
 
 export async function findChannelId(db: D1Database, name: string): Promise<number | null> {

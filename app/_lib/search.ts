@@ -1,9 +1,10 @@
 import type { Decision } from "../../src/decision.ts";
 import type { Handoff } from "../../src/handoff.ts";
+import type { KnownIssue } from "../../src/known-issue.ts";
 import type { Message } from "../../src/message.ts";
 import { SEARCH_LIMIT } from "../../src/search.ts";
 
-export type Found = { messages: Message[]; handoffs: Handoff[]; decisions: Decision[] };
+export type Found = { messages: Message[]; handoffs: Handoff[]; decisions: Decision[]; knownIssues: KnownIssue[] };
 
 /** `words` are those that were searched for, and `path` is where. */
 export type Answer = { path: string; words: string[]; found: Partial<Found> };
@@ -30,20 +31,25 @@ export function isAnswered(answer: Answer | null, path: string, words: string[])
   return !isCut && answer.words.every((old) => words.some((word) => word.toLowerCase().includes(old.toLowerCase())));
 }
 
-export function narrow({ messages = [], handoffs = [], decisions = [] }: Partial<Found>, words: string[]): Found {
+export function narrow(found: Partial<Found>, words: string[]): Found {
+  const { messages = [], handoffs = [], decisions = [], knownIssues = [] } = found;
   return {
     messages: messages.filter(({ body }) => holdsEvery(body, words)),
     handoffs: handoffs.filter(({ repo, branch, next, inProgress, blockers, gotchas, done }) =>
       holdsEvery([repo, branch, next, inProgress, blockers, gotchas, done].join(" "), words),
     ),
     decisions: decisions.filter(({ id, outcome, reason }) => holdsEvery(`decision ${id} ${outcome} ${reason}`, words)),
+    knownIssues: knownIssues.filter(({ id, repo, github, problem, symptoms, workaround, ending }) =>
+      holdsEvery(["known issue", id, repo, github, problem, symptoms, workaround, ending].join(" "), words),
+    ),
   };
 }
 
 /** The messages a person wrote among those already loaded, newest first, as the server would find them. */
 export function searchLoaded(messages: Iterable<Message>, words: string[]): Message[] {
   return [...messages]
-    .filter(({ body, handoff, decisionId, deletedAt }) => !handoff && decisionId === null && !deletedAt && holdsEvery(body, words))
+    .filter(({ handoff, decisionId, knownIssueId }) => !handoff && decisionId === null && knownIssueId === null)
+    .filter(({ body, deletedAt }) => !deletedAt && holdsEvery(body, words))
     .sort((a, b) => b.id - a.id)
     .slice(0, SEARCH_LIMIT);
 }

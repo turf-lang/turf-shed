@@ -33,10 +33,10 @@ function Content({ drafts, current }: Handoffs) {
       <section className="stack">
         {drafts.length > 0 ? <h2>Where work stands</h2> : <h1>Where work stands</h1>}
         {current.length === 0 && <p className="quiet">Nothing has been published yet.</p>}
-        {groupByRepo(current).map(({ repo, handoffs }) => (
+        {groupByRepo(current).map(({ repo, items }) => (
           <div className="sheet" key={repo}>
             <h3 className="sheet-title">{repo}</h3>
-            <HandoffList handoffs={handoffs} />
+            <HandoffList handoffs={items} />
           </div>
         ))}
         {current.length === LIST_LIMIT && <p className="quiet">Showing the {LIST_LIMIT} most recent.</p>}

@@ -1,5 +1,6 @@
 import type { ThreadDecision } from "./decision.ts";
 import type { Handoff } from "./handoff.ts";
+import type { ThreadKnownIssue } from "./known-issue.ts";
 
 export const MESSAGE_PAGE = 50;
 /** Per channel, so the list stays short enough to read. */
@@ -32,8 +33,16 @@ export type Message = {
   decisionId: number | null;
   /** For the message that started a thread, the decisions that came out of it, oldest first. */
   decisions: ThreadDecision[];
+  /** The known issue this post is about, when it only says what happened to one. */
+  knownIssueId: number | null;
+  /** For the message that started a thread, the known issues that came out of it, oldest first. */
+  knownIssues: ThreadKnownIssue[];
   /** The names of the members it mentions. */
   mentions: string[];
+  /** The decision it points to with `@decision:12`. A message points to one decision or one known issue, or to neither. */
+  mentionedDecision: ThreadDecision | null;
+  /** The known issue it points to with `@issue:7`. */
+  mentionedKnownIssue: ThreadKnownIssue | null;
   /** For a reply, the count and time are those of the thread it belongs to. */
   replyCount: number;
   lastReplyAt: string | null;

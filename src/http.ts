@@ -8,6 +8,16 @@ import { parseDecisionFilter } from "./decision-input.ts";
 import { CHANGE_ERRORS, changeProposal, getDecision, listDecisions, type ProposeResult, proposeDecision } from "./decisions.ts";
 import { getHandoff, listHandoffs } from "./handoffs.ts";
 import { InputError } from "./input.ts";
+import type { KnownIssue } from "./known-issue.ts";
+import { parseKnownIssueFilter } from "./known-issue-input.ts";
+import {
+  ADD_ERRORS,
+  addKnownIssue,
+  CHANGE_KNOWN_ISSUE_ERRORS,
+  changeKnownIssue,
+  getKnownIssue,
+  listKnownIssues,
+} from "./known-issues.ts";
 import { getMessage, listChannels, NO_SUCH_MESSAGES, POST_ERRORS, postMessage, readMessages } from "./messages.ts";
 
 export const limitBody = bodyLimit({
@@ -73,6 +83,33 @@ decisionRoutes.patch("/decisions/:id", async (c) => {
   return result.outcome === "not_found" ? c.json({ error }, 404) : c.json({ error, decision: result.decision }, 409);
 });
 
+export const knownIssueRoutes = new Hono<AuthenticatedEnv>();
+
+knownIssueRoutes.get("/known-issues", async (c) =>
+  c.json({ knownIssues: await listKnownIssues(c.env.DB, parseKnownIssueFilter(c.req.query())) }),
+);
+
+knownIssueRoutes.get("/known-issues/:id", async (c) => {
+  const knownIssue = await getKnownIssue(c.env.DB, Number(c.req.param("id")));
+  if (!knownIssue) return c.json({ error: "There is no known issue with this id" }, 404);
+  return c.json({ knownIssue, thread: await getMessage(c.env.DB, knownIssue.threadId) });
+});
+
+knownIssueRoutes.post("/channels/:name/known-issues", async (c) => {
+  const result = await addKnownIssue(c.env.DB, c.var.actor, c.req.param("name"), await readJson(c.req.raw));
+  if (result.outcome === "saved") return c.json(withKnownIssueUrl(result.knownIssue, c.req.url), 201);
+  const error = ADD_ERRORS[result.outcome];
+  if (result.outcome === "duplicate") return c.json({ error, knownIssue: result.knownIssue }, 409);
+  return c.json({ error }, result.outcome === "too_many" ? 429 : 404);
+});
+
+knownIssueRoutes.patch("/known-issues/:id", async (c) => {
+  const result = await changeKnownIssue(c.env.DB, c.var.actor, Number(c.req.param("id")), await readJson(c.req.raw));
+  if (result.outcome === "saved") return c.json(withKnownIssueUrl(result.knownIssue, c.req.url));
+  const error = CHANGE_KNOWN_ISSUE_ERRORS[result.outcome];
+  return result.outcome === "not_found" ? c.json({ error }, 404) : c.json({ error, knownIssue: result.knownIssue }, 409);
+});
+
 export async function readJson(request: Request): Promise<unknown> {
   try {
     return await request.json();
@@ -90,6 +127,11 @@ export function withReviewUrl(handoff: Handoff, requestUrl: string) {
 /** Only a signed-in person can settle a proposal, so whoever makes one needs to know where to send them. */
 export function withDecisionUrl(decision: Decision, requestUrl: string) {
   return { decision, url: new URL(`/decisions/${decision.id}`, requestUrl).href };
+}
+
+/** Only a signed-in person can close or reopen one, so whoever saves it needs to know where to send them. */
+export function withKnownIssueUrl(knownIssue: KnownIssue, requestUrl: string) {
+  return { knownIssue, url: new URL(`/known-issues/${knownIssue.id}`, requestUrl).href };
 }
 
 export function draftNotFound(c: Context) {

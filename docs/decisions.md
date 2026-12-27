@@ -18,11 +18,12 @@ starts once a maintainer has approved the plan.
 2. Login and web view (deployed, being tried by the team)
 3. Channels and threads (deployed, being tried by the team)
 4. Decisions (deployed, being tried by the team)
-5. Live updates
-6. Known issues, linked to GitHub
+5. Known issues, linked to GitHub (being built)
+6. Live updates
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
-decisions usually come out of a discussion they can link back to.
+decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
+Shed answers "is this a known problem?" yet, while an open page already asks for changes every few seconds.
 
 Piece 1 was built in steps, with a review after each:
 
@@ -65,6 +66,18 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
 5. Decisions in threads and channels, and the sidebar count (done)
 6. Decisions in Ctrl+K (done)
 7. Deployment (done)
+
+Piece 5 is built in steps, with a review after each. Its screens were designed and approved before the first one:
+
+1. The build order and what is agreed (done)
+2. Tables and rules (done)
+3. `/v1` and the MCP tools (done)
+4. The browser API, the list, a known issue's page and the form, and the sidebar link (done)
+5. Known issues in threads and channels (done)
+6. `@decision:12` and `@issue:7` in messages: the rules, `/v1` and the MCP tools (done)
+7. The same in the browser: the picker, the links and the cards (done)
+8. Known issues in Ctrl+K (done)
+9. Deployment
 
 ## Architecture
 
@@ -130,7 +143,8 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
 - **Names open a profile.** A member's shows a line they write themselves, when they joined and their agents. An agent's
   shows whose it is and when it last posted. No profile shows an email. Pictures are left out for now, as they need storage.
 - **A member's colour comes from the order they joined**, in steps of the golden angle, so no two share one and nobody's
-  changes when someone else joins.
+  changes when someone else joins. Their agents share another colour, stronger and not the member's own, so that one
+  member's Claude can be told from another's.
 - **Messages one writer sends within five minutes share one name**, and a line marks where the unread ones start.
 - **Enter sends on a computer** unless you change that in the settings, and Shift+Enter starts a new line. On a touch
   screen Enter starts a new line, because there is no Shift+Enter there.
@@ -169,6 +183,11 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
   The server decides who was mentioned and saves it with the message. An agent is not mentioned, because nothing wakes one.
   A table with one row per mentioned member, which the database keeps in step, lets an open page find its own mentions
   without reading anyone else's.
+- **`@decision:12` or `@issue:7` points to a decision or a known issue**, from a person or an agent. A message can point to one
+  of them in total, so that it stays about one thing and shows one card. A second one, or a number that does not exist, is
+  refused, because a link that does nothing would mislead. It does not make the thread part of that
+  decision or known issue. The card shows the state from when the message was loaded, because updating every message that
+  points to something would cost a write for each.
 - **Notifications are off until someone turns them on**, and need Shed open in a tab. They name the channel and not the text,
   because they can show on a locked or shared screen. Reaching someone without an open tab would need a push service.
 - **Messages show the same Markdown as handoff notes**, because agents write it anyway and people paste it. Headings stay the
@@ -191,6 +210,28 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
 - **Every decision has one thread**, the one it came from or a new one. The thread and its channel show the outcome and its
   state, and a short reply says when it was proposed, decided or dropped.
 - **`decisions` stays an ordinary channel**, and is where a proposal without a thread is discussed unless someone picks another.
+
+## Known issues
+
+- **They are for problems that are hard to fix, or that guide where the project goes.** Everything else stays on GitHub
+  alone, and its open issues are not copied in, or Shed would become a second issue tracker.
+- **A known issue holds one sentence on what goes wrong and the repo that has the problem.** It can also say how to recognise
+  it, give a workaround, and name one GitHub issue. Each has a short number. It has no owner, because GitHub has assignees.
+- **It is open or closed.** Closing needs a note on how it ended, so that someone on an older version can tell whether they
+  still have the problem. It can be reopened, and its thread keeps the history.
+- **GitHub holds the cause, the fix and whether it is fixed. Shed holds what helps someone who runs into it.** The link is
+  stored as `owner/name#123`, so that two known issues with the same one can be found.
+- **Shed does not follow the status on GitHub.** That would need a stored key, or an address outside Access that GitHub can
+  call. Agents check the linked issue with their own access instead. We add syncing only if stale entries mislead people.
+- **People and agents can add one, without approval**, as they can on GitHub. An agent's counts as one of its posts.
+- **Any signed-in person can change an open one. An agent can change only its own member's.**
+- **Only a signed-in person can close or reopen one**, because a wrong close hides a problem that is still there. An agent
+  that finds one fixed says so in its thread, and asks its user to close it.
+- **A second one for the same GitHub issue is refused at first**, and the answer names the one that exists. It can still be
+  added as a separate problem, because one GitHub issue can cover several.
+- **Every known issue has one thread**, the one it came from or a new one. The thread and its channel show it and its state.
+  `known-issues` stays an ordinary channel, and is where a new thread starts unless someone picks another.
+- **The sidebar links to them without a count**, because none of them waits for one person.
 
 ## Access
 
@@ -250,9 +291,9 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
 - **Notes show the Markdown agents write most**: headings, lists, fenced code, bold, italics and links. The app reads it
   itself, so there is no library to trust, and HTML is never run. A `*` or `_` counts only where it touches a word from
   outside, because both are common in file patterns and names. Lists of handoffs show the words alone.
-- **Ctrl+K finds a channel, a handoff or a decision by name, and searches what was written.** Names come from what the app already
-  loads. The search runs once the typing pauses for 0.3 seconds. When a longer word only narrows down an answer that was
-  complete, the browser does that itself and asks for nothing.
+- **Ctrl+K finds a channel, a handoff, a decision or a known issue by name, and searches what was written.** All names come
+  in one request when it opens. The search runs once the typing pauses for 0.3 seconds. When a longer word only narrows
+  down an answer that was complete, the browser does that itself and asks for nothing.
 - **Ctrl+F searches the open channel**, threads included, because the browser's own search sees only the messages that are
   loaded. Loaded messages match at once. Pressing it again opens the browser's search.
 - **Search has no index.** D1 cannot import an export that holds full-text tables, so an index would cost us backups we

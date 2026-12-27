@@ -1,20 +1,20 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useId, useState } from "react";
+import { useCallback, useState } from "react";
 import type { Message as ChatMessage } from "../../../src/message.ts";
 import { ApiError, createDecision, getJson } from "../../_lib/api.ts";
-import { threadSubject } from "../../_lib/decisions.ts";
 import { loadDecision } from "../../_lib/load-decisions.ts";
-import { plainText } from "../../_lib/notes.ts";
 import { type ApiState, useApi } from "../../_lib/use-api.ts";
 import { BackLink } from "../../_ui/back-link.tsx";
+import { ChannelField } from "../../_ui/channel-field.tsx";
 import Link from "../../_ui/link.tsx";
 import { LoadResult } from "../../_ui/load-result.tsx";
 import { Message } from "../../_ui/message.tsx";
 import { PageTitle } from "../../_ui/page-title.tsx";
+import { ThreadPreview } from "../../_ui/thread-summary.tsx";
 import { useViewer } from "../../_ui/viewer.tsx";
-import { DecisionForm, Select } from "../decision-form.tsx";
+import { DecisionForm } from "../decision-form.tsx";
 
 const DEFAULT_CHANNEL = "decisions";
 
@@ -60,7 +60,6 @@ type ProposeProps = Source & { startChannel: string | null; viewer: string; chan
 function Propose({ thread, replaced, startChannel, viewer, channels }: ProposeProps) {
   const router = useRouter();
   const { refresh } = useViewer();
-  const channelId = useId();
   const [channel, setChannel] = useState(
     () => [startChannel, DEFAULT_CHANNEL].find((name) => name !== null && channels.includes(name)) ?? channels[0]!,
   );
@@ -95,32 +94,9 @@ function Propose({ thread, replaced, startChannel, viewer, channels }: ProposePr
         {thread ? (
           <ThreadPreview thread={thread} />
         ) : (
-          <div className="field">
-            <label htmlFor={channelId}>Where should it be discussed?</label>
-            <Select
-              id={channelId}
-              value={channel}
-              onChange={setChannel}
-              options={channels.map((name) => [name, `#${name}`])}
-              describedBy={`${channelId}-hint`}
-            />
-            <p id={`${channelId}-hint`} className="quiet">
-              This starts a thread there.
-            </p>
-          </div>
+          <ChannelField channel={channel} setChannel={setChannel} channels={channels} />
         )}
       </DecisionForm>
-    </div>
-  );
-}
-
-function ThreadPreview({ thread }: { thread: ChatMessage }) {
-  return (
-    <div className="decision-source">
-      <span className="quiet">
-        From a thread in #{thread.channel}, started by {thread.agent ?? thread.author}
-      </span>
-      {threadSubject(thread) && <p>{plainText(thread.body)}</p>}
     </div>
   );
 }

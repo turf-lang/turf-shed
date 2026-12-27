@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { type LoggedInEnv, requireLogin } from "./auth.ts";
 import { DECISION_STATES, parseSettlement } from "./decision-input.ts";
 import { CHANGE_ERRORS, countProposals, listDecisions, recordDecision, settleProposal } from "./decisions.ts";
@@ -9,11 +9,14 @@ import {
   decisionRoutes,
   draftNotFound,
   handleError,
+  knownIssueRoutes,
   limitBody,
   readJson,
   readRoutes,
 } from "./http.ts";
 import { asObject, InputError } from "./input.ts";
+import { KNOWN_ISSUE_STATES } from "./known-issue-input.ts";
+import { closeKnownIssue, listKnownIssues, reopenKnownIssue, type TurnResult } from "./known-issues.ts";
 import { listMembers, listPeople, setAbout } from "./members.ts";
 import { PIN_LIMIT } from "./message.ts";
 import { parseRange } from "./message-input.ts";
@@ -65,6 +68,7 @@ webApi.get("/channels", async (c) => c.json(await readSidebar(c.env.DB, c.var.ac
 webApi.route("/", readRoutes);
 webApi.route("/", channelRoutes);
 webApi.route("/", decisionRoutes);
+webApi.route("/", knownIssueRoutes);
 
 webApi.post("/decisions/:id/settle", async (c) => {
   const { state, revision } = parseSettlement(await readJson(c.req.raw));
@@ -88,24 +92,42 @@ webApi.post("/channels/:name/decisions/decided", async (c) =>
   ),
 );
 
+webApi.post("/known-issues/:id/close", async (c) => {
+  const ending = await readJson(c.req.raw);
+  return answerTurn(c, await closeKnownIssue(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")), ending));
+});
+
+webApi.post("/known-issues/:id/reopen", async (c) =>
+  answerTurn(c, await reopenKnownIssue(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")))),
+);
+
+function answerTurn(c: Context, result: TurnResult) {
+  if (result.outcome === "not_found") return c.json({ error: "There is no known issue with this id" }, 404);
+  const { knownIssue } = result;
+  if (result.outcome === "saved") return c.json({ knownIssue });
+  return c.json({ error: `This known issue is already ${knownIssue.state}`, knownIssue }, 409);
+}
+
 webApi.get("/search", async (c) => {
   const words = parseSearch(c.req.query("q"));
-  const [messages, handoffs, decisions] = await Promise.all([
+  const [messages, handoffs, decisions, knownIssues] = await Promise.all([
     searchMessages(c.env.DB, words),
     searchHandoffs(c.env.DB, c.var.actor.memberId, words),
     listDecisions(c.env.DB, DECISION_STATES, words, SEARCH_LIMIT),
+    listKnownIssues(c.env.DB, { states: KNOWN_ISSUE_STATES, words }, SEARCH_LIMIT),
   ]);
-  return c.json({ messages, handoffs, decisions });
+  return c.json({ messages, handoffs, decisions, knownIssues });
 });
 
 // What someone can go to by name. It is one request because it is asked for each time the switcher opens.
 webApi.get("/places", async (c) => {
-  const [drafts, current, decisions] = await Promise.all([
+  const [drafts, current, decisions, knownIssues] = await Promise.all([
     listHandoffs(c.env.DB, c.var.actor.memberId, { state: "draft" }),
     listHandoffs(c.env.DB, c.var.actor.memberId, { state: "current" }),
     listDecisions(c.env.DB, ["proposed", "decided"]),
+    listKnownIssues(c.env.DB, { states: ["open"] }),
   ]);
-  return c.json({ handoffs: [...drafts, ...current], decisions });
+  return c.json({ handoffs: [...drafts, ...current], decisions, knownIssues });
 });
 
 webApi.post("/handoffs/:id/publish", async (c) => {

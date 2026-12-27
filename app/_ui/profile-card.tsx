@@ -72,7 +72,7 @@ export function ProfileCard({ anchor, who, people, isPinned, stay, leave, close 
         onPointerLeave={leave}
       >
         <div className="profile-banner" />
-        <Avatar name={who.agent ?? who.name} isAgent={who.agent !== null} />
+        <Avatar name={who.name} agent={who.agent} />
         {who.agent === null ? <PersonFacts name={who.name} person={person} /> : <AgentFacts who={who} person={person} />}
       </div>
     </Floating>
@@ -90,7 +90,7 @@ function PersonFacts({ name, person }: { name: string; person: Person | undefine
         <ul className="profile-agents" aria-label="Agents">
           {agents.map((agent) => (
             <li key={agent.name}>
-              <Avatar name={agent.name} isAgent />
+              <Avatar name={name} agent={agent.name} />
               {agent.name}
             </li>
           ))}

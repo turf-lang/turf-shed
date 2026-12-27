@@ -91,7 +91,7 @@ function Pin({ message, viewer, close }: { message: Message; viewer: string; clo
   return (
     <article className="pin">
       <Profile who={{ name: author, agent }} isRepeated>
-        <Avatar name={agent ?? author} isAgent={agent !== null} />
+        <Avatar name={author} agent={agent} />
       </Profile>
       <div>
         <p className="post-by">

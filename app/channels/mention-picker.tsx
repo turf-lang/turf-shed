@@ -1,10 +1,21 @@
-import { type KeyboardEvent, type RefObject, useEffect, useId, useState } from "react";
+import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useState } from "react";
 import { flushSync } from "react-dom";
 import { getJson } from "../_lib/api.ts";
+import { loadChoices } from "../_lib/load-choices.ts";
 import { mentionBefore, suggestNames } from "../_lib/mentions.ts";
+import { type Choice, narrowChoices, referenceTyped } from "../_lib/references.ts";
 import { Avatar } from "../_ui/avatar.tsx";
+import { ICONS } from "../_ui/context-menu.tsx";
 
 const MOST_SHOWN = 6;
+
+const KINDS = [
+  { word: "decision:", icon: ICONS.decision, about: "Mention a decision" },
+  { word: "issue:", icon: ICONS["known-issue"], about: "Mention a known issue" },
+];
+
+/** `text` goes after the @. An unfinished one leads to a second list. */
+type Option = { text: string; isFinished: boolean; row: ReactNode };
 
 let members: Promise<string[]> | null = null;
 
@@ -16,13 +27,14 @@ function loadMembers(): Promise<string[]> {
   return members;
 }
 
-/** Suggests teammates while an @ is being typed. Spread `field` on the text field, and offer it each key first. */
+/** Suggests teammates, decisions and known issues while an @ is being typed. Spread `field` on the text field, and offer it each key first. */
 export function useMentionPicker(
   textarea: RefObject<HTMLTextAreaElement | null>,
   text: string,
   change: (text: string) => void,
 ) {
   const [names, setNames] = useState<string[]>([]);
+  const [choices, setChoices] = useState<Choice[]>([]);
   const [caret, setCaret] = useState<number | null>(null);
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
   const [at, setAt] = useState(0);
@@ -30,23 +42,36 @@ export function useMentionPicker(
 
   const mention = caret === null ? null : mentionBefore(text, caret);
   const isWanted = mention !== null && mention.start !== dismissedAt;
-  const found = isWanted ? suggestNames(names, mention.typed).slice(0, MOST_SHOWN) : [];
+  const reference = isWanted ? referenceTyped(mention.typed) : null;
+  const kind = reference?.kind ?? null;
+  const found = !isWanted ? [] : reference ? offerChoices(choices, kind!, reference.rest) : offerNames(names, mention.typed);
   const chosen = Math.min(at, found.length - 1);
 
   useEffect(() => {
     if (isWanted) loadMembers().then(setNames, () => {});
   }, [isWanted]);
 
+  useEffect(() => {
+    if (kind === null) return;
+    let isCurrent = true;
+    loadChoices(kind).then((loaded) => isCurrent && setChoices(loaded), () => {});
+    return () => {
+      isCurrent = false;
+    };
+  }, [kind]);
+
   function track(field: HTMLTextAreaElement) {
     setCaret(field.selectionStart === field.selectionEnd ? field.selectionStart : null);
     if (!mentionBefore(field.value, field.selectionStart)) setDismissedAt(null);
   }
 
-  function choose(name: string) {
-    const end = mention!.start + name.length + 2;
-    const rest = text.slice(caret!).replace(/^ /, "");
+  function choose({ text: chosenText, isFinished }: Option) {
+    const written = `@${chosenText}${isFinished ? " " : ""}`;
+    const end = mention!.start + written.length;
+    const after = text.slice(caret!);
+    const rest = isFinished ? after.replace(/^ /, "") : after;
     flushSync(() => {
-      change(`${text.slice(0, mention!.start)}@${name} ${rest}`);
+      change(`${text.slice(0, mention!.start)}${written}${rest}`);
       setCaret(end);
       setAt(0);
     });
@@ -74,10 +99,10 @@ export function useMentionPicker(
     "aria-activedescendant": isOpen ? `${listId}-${chosen}` : undefined,
   };
   const list = isOpen && (
-    <ul id={listId} className="mention-list" role="listbox" aria-label="Teammates">
-      {found.map((name, index) => (
+    <ul id={listId} className="mention-list" role="listbox" aria-label="Suggestions">
+      {found.map((option, index) => (
         <li
-          key={name}
+          key={option.text}
           id={`${listId}-${index}`}
           role="option"
           aria-selected={index === chosen}
@@ -85,13 +110,61 @@ export function useMentionPicker(
           // The text field has to keep the focus.
           onPointerDown={(event) => event.preventDefault()}
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => choose(name)}
+          onClick={() => choose(option)}
         >
-          <Avatar name={name} />
-          <span className="clipped">{name}</span>
+          {option.row}
         </li>
       ))}
     </ul>
   );
   return { field, list, takeKey, track };
+}
+
+function offerNames(names: string[], typed: string): Option[] {
+  const people = suggestNames(names, typed).slice(0, MOST_SHOWN);
+  const kinds = KINDS.filter(({ word }) => word.startsWith(typed.toLowerCase()));
+  return [
+    ...people.map((name) => ({
+      text: name,
+      isFinished: true,
+      row: (
+        <>
+          <Avatar name={name} />
+          <span className="clipped">{name}</span>
+        </>
+      ),
+    })),
+    ...kinds.map(({ word, icon, about }) => ({
+      text: word,
+      isFinished: false,
+      row: <ReferenceRow icon={icon} title={word} note={about} />,
+    })),
+  ];
+}
+
+function offerChoices(choices: Choice[], kind: Choice["kind"], typed: string): Option[] {
+  const ofKind = choices.filter((choice) => choice.kind === kind);
+  return narrowChoices(ofKind, typed).map(({ id, title, note }) => ({
+    text: `${kind}:${id}`,
+    isFinished: true,
+    row: (
+      <ReferenceRow
+        icon={note === "closed" ? ICONS.check : kind === "decision" ? ICONS.decision : ICONS["known-issue"]}
+        title={title}
+        note={note ? `${id}, ${note}` : `${id}`}
+      />
+    ),
+  }));
+}
+
+function ReferenceRow({ icon, title, note }: { icon: string; title: string; note: string }) {
+  return (
+    <>
+      <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
+        <path d={icon} />
+      </svg>
+      <span className="clipped">{title}</span>
+      <span className="quiet mention-note">{note}</span>
+    </>
+  );
 }

@@ -296,8 +296,8 @@ test("one request lists what a person can go to by name, without other people's 
   const dropped = (await call("alice", "POST", "/channels/general/decisions", proposal)).body.decision;
   await call("alice", "POST", `/decisions/${dropped.id}/settle`, { state: "dropped", revision: dropped.revision });
 
-  expect((await call("alice", "GET", "/places")).body).toEqual({ handoffs: [draft], decisions: [decision] });
-  expect((await call("bob", "GET", "/places")).body).toEqual({ handoffs: [], decisions: [decision] });
+  expect((await call("alice", "GET", "/places")).body).toEqual({ handoffs: [draft], decisions: [decision], knownIssues: [] });
+  expect((await call("bob", "GET", "/places")).body).toEqual({ handoffs: [], decisions: [decision], knownIssues: [] });
   expect((await call("stranger", "GET", "/places")).status).toBe(403);
 });
 
@@ -325,4 +325,79 @@ test("a search in a channel finds its messages and replies, and nothing from ano
   expect((await call("bob", "GET", "/channels/general/search?q=a")).status).toBe(400);
   expect((await call("bob", "GET", "/channels/nowhere/search?q=codegen")).status).toBe(404);
   expect((await call("stranger", "GET", "/channels/general/search?q=codegen")).status).toBe(403);
+});
+
+const knownIssue = { repo: "acme/compiler", problem: "Release builds cannot find a type" };
+
+test("a person adds a known issue from a thread, and a teammate closes and reopens it", async () => {
+  const { id: thread } = (await call("bob", "POST", "/channels/general/messages", { body: "Is it broken?" })).body.message;
+  const added = await call("alice", "POST", "/channels/general/known-issues", { ...knownIssue, thread });
+  expect(added).toMatchObject({ status: 201, body: { knownIssue: { author: "Alice", agent: null, threadId: thread } } });
+  const { id } = added.body.knownIssue;
+  expect(await call("bob", "GET", `/known-issues/${id}`)).toMatchObject({
+    status: 200,
+    body: { knownIssue: { id }, thread: { id: thread, body: "Is it broken?", replyCount: 1 } },
+  });
+
+  const close = (body: unknown) => call("bob", "POST", `/known-issues/${id}/close`, body);
+  const reopen = () => call("alice", "POST", `/known-issues/${id}/reopen`, {});
+  expect((await reopen()).status).toBe(409);
+  expect((await close({})).status).toBe(400);
+  expect(await close({ ending: "Fixed in 2.5.1" })).toMatchObject({
+    status: 200,
+    body: { knownIssue: { state: "closed", ending: "Fixed in 2.5.1", stateBy: "Bob" } },
+  });
+  expect(await close({ ending: "Not a bug" })).toMatchObject({ status: 409, body: { knownIssue: { ending: "Fixed in 2.5.1" } } });
+  expect((await call("bob", "GET", "/known-issues")).body.knownIssues).toEqual([]);
+  expect((await call("bob", "GET", "/known-issues?state=closed")).body.knownIssues).toMatchObject([{ id }]);
+  expect((await call("bob", "GET", "/known-issues?state=open,closed")).body.knownIssues).toMatchObject([{ id }]);
+  expect((await call("bob", "GET", "/known-issues?state=open,gone")).status).toBe(400);
+  expect(await reopen()).toMatchObject({ status: 200, body: { knownIssue: { state: "open", stateBy: "Alice" } } });
+  for (const action of ["close", "reopen"]) {
+    expect((await call("bob", "POST", `/known-issues/999/${action}`, { ending: "Fixed" })).status).toBe(404);
+  }
+});
+
+test("another site cannot add, change, close or reopen a known issue, and neither can a token here", async () => {
+  const added = (await call("alice", "POST", "/channels/known-issues/known-issues", knownIssue)).body.knownIssue;
+  const token = await addToken("alice");
+  for (const [method, path, body] of [
+    ["POST", "/channels/known-issues/known-issues", knownIssue],
+    ["PATCH", `/known-issues/${added.id}`, { revision: added.revision, workaround: "Forged" }],
+    ["POST", `/known-issues/${added.id}/close`, { ending: "Forged" }],
+    ["POST", `/known-issues/${added.id}/reopen`, {}],
+  ] as const) {
+    expect((await call("alice", method, path, body, "https://evil.example")).status).toBe(403);
+    const headers = { Authorization: `Bearer ${token}`, Origin: ORIGIN };
+    const signedOut = { ...env, LOCAL_LOGIN_EMAIL: "" };
+    const answer = await app.request(`${ORIGIN}/api${path}`, { method, headers, body: JSON.stringify(body) }, signedOut);
+    expect(answer.status).toBe(401);
+  }
+  expect((await call("alice", "GET", "/known-issues")).body.knownIssues).toEqual([added]);
+});
+
+test("a person is told why a message with two references is not sent", async () => {
+  const { id } = (await call("alice", "POST", "/channels/general/known-issues", knownIssue)).body.knownIssue;
+  const post = (body: string) => call("bob", "POST", "/channels/general/messages", { body });
+  const sent = await post(`Is it @issue:${id}?`);
+  expect(sent).toMatchObject({ status: 201, body: { message: { mentionedKnownIssue: { id } } } });
+  const refused = { status: 400, body: { problems: [expect.stringContaining("only one decision or known issue")] } };
+  expect(await post(`@issue:${id} or @decision:1`)).toMatchObject(refused);
+  const edit = { body: `@issue:${id} or @decision:1` };
+  expect(await call("bob", "PATCH", `/messages/${sent.body.message.id}`, edit)).toMatchObject(refused);
+});
+
+test("open known issues are listed by name, and a search finds closed ones too", async () => {
+  const add = async (problem: string, more = {}) =>
+    (await call("alice", "POST", "/channels/general/known-issues", { ...knownIssue, problem, ...more })).body.knownIssue;
+  const open = await add("Release builds stop", { symptoms: "error: cannot find type T0" });
+  const closed = await add("The lexer loops");
+  await call("alice", "POST", `/known-issues/${closed.id}/close`, { ending: "Fixed in 2.5.1" });
+  expect((await call("bob", "GET", "/places")).body.knownIssues).toEqual([open]);
+  const found = async (q: string) => (await call("bob", "GET", `/search?${new URLSearchParams({ q })}`)).body.knownIssues;
+  expect(await found("t0 cannot")).toEqual([open]);
+  expect(await found("2.5.1")).toMatchObject([{ id: closed.id, state: "closed" }]);
+  expect(await found("nothing")).toEqual([]);
+  for (let i = 0; i < SEARCH_LIMIT; i++) await add(`Release ${i}`);
+  expect(await found("release")).toHaveLength(SEARCH_LIMIT);
 });
