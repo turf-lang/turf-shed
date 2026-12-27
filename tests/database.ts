@@ -21,6 +21,7 @@ export async function resetDatabase() {
     db.prepare("DELETE FROM channels WHERE name NOT IN ('general', 'decisions', 'known-issues')"),
     db.prepare("DELETE FROM handoffs"),
     db.prepare("DELETE FROM agent_listeners"),
+    db.prepare("DELETE FROM devices"),
     db.prepare("DELETE FROM tokens"),
     db.prepare("DELETE FROM members"),
     ...guards.map(({ sql }) => db.prepare(sql)),

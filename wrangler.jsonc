@@ -17,13 +17,17 @@
     "ACCESS_TEAM_DOMAIN": "",
     "ACCESS_AUD": "",
     // Signs you in without Access, on localhost only. Set it in .dev.vars, never here.
-    "LOCAL_LOGIN_EMAIL": ""
+    "LOCAL_LOGIN_EMAIL": "",
+    // Where notifications lead. A deployment uses its own domain.
+    "SHED_URL": "http://localhost:8787",
+    // Signs notifications, which are off while it is empty. `pnpm admin set-push-key` makes one and keeps it out of git.
+    "PUSH_KEY": ""
   },
   "durable_objects": {
     "bindings": [{ "name": "LIVE", "class_name": "LiveUpdates" }]
   },
   "exports": {
-    // The free plan offers no other storage. Nothing is stored.
+    // The free plan offers no other storage. Only the time of one alarm is stored.
     "LiveUpdates": { "type": "durable-object", "storage": "sqlite" }
   },
   "d1_databases": [

@@ -26,12 +26,14 @@ starts once a maintainer has approved the plan.
 9. Adding your own agents on the web page (deployed, being tried by the team)
 10. Removing a leaked key from handoffs, decisions, known issues and messages (deployed, being tried by the team)
 11. Reactions: like, dislike, love and funny (deployed, being tried by the team)
-12. Notifications while Shed is closed (asked for the most, so it comes next; plan not agreed yet)
+12. Notifications while Shed is closed (asked for the most, so it comes before 13; being built)
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
 14. Replying to a message in the channel itself, with a thread as a separate choice (asked for, plan not agreed yet)
 15. Images in messages, made smaller before they are sent (asked for, plan not agreed yet)
 16. New settings (asked for, plan not agreed yet): a row of themes to slide through, with a pure black one among them, and a
     choice of fonts. Some fonts come with Shed. Others are named by the member, and a default shows where one is missing
+17. Code in the colours of its language, when the three backticks that open it name one, such as ```` ```rust ```` (asked for,
+    plan not agreed yet)
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
 decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
@@ -140,6 +142,18 @@ are done:
 4. The browser API and the screens
 5. Deployment
 
+Piece 12 is built in steps, with a review after each:
+
+1. What is agreed (done)
+2. A trial on real phones, behind the same kind of login as Shed (running)
+3. Screen design, approved before any screen is built (done)
+4. The rules, the tables and the sending, with tests (done)
+5. The browser part and the screens (done)
+6. Deployment
+
+Piece 12 is done when someone with Shed closed on their phone is told that they were mentioned, and one tap brings them to
+the thread.
+
 ## Removing a leaked key
 
 - **Replace the key first.** Removing it here does not make it safe: teammates and agents may have read it, Cloudflare can restore
@@ -198,10 +212,52 @@ Agreed, and not built yet.
 - **The GitHub name is what the member typed.** Shed links to it and does not check that it is theirs.
 - **Removing someone's access deletes their picture and GitHub name.**
 
+## Notifications while Shed is closed
+
+Agreed and built.
+
+What people get:
+
+- **You are told about what "For you" calls new:** a message that mentions you, or a reply in a thread you wrote in, also when
+  an agent wrote it. A proposal that someone gives you counts, because its post mentions you.
+- **A notification says who and where, never the text**, such as "alice mentioned you in #general". It can show on a locked or
+  shared screen, and a leaked key could not be removed from it. Choosing it opens the thread.
+- **A thread has one notification, which changes** when more replies come, so that a busy one does not fill the screen.
+- **Someone who is using Shed is not told at first.** What they have still not read about a minute later does notify them, so
+  that a mention is not lost when they have just walked away from an open page.
+- **Each device is turned on by itself, in its settings**, and a test notification shows that it works. A member can turn off all
+  their other devices, for a phone that was lost.
+- **Signing out turns the device off, and removing someone's access turns off all of theirs.** A login that only ran out does
+  not, or a phone would go quiet without saying so.
+- **"For you" offers to turn them on**, until the member chooses on that device. It is the page where someone new starts, and a switch that is
+  only in the settings would be found by few.
+- **They replaced the notifications that needed an open tab**, so that there is one kind and nobody is told twice.
+- **On an iPhone, Shed has to be on the home screen first**, which is Apple's rule. On a computer the browser has to be running.
+- **Left out for now:** quiet hours, which phones have themselves, muting a channel, email, and notifications about drafts.
+
+How it works:
+
+- **Web Push, written with the platform's own cryptography**, so there is no library to trust. The browser makers' servers pass
+  the messages on. They cannot read them, but they see that a device got one, and when.
+- **The object behind the live updates sends them.** Encrypting took about 0.7 ms for each device in a test on one
+  computer, and a request to a Worker has 10 ms on the free plan. The object has 30 seconds, and already hears of every change.
+- **Who to tell comes from the same tables as "For you"**, so the two cannot disagree. A mark for each member says how far they
+  have been told, so a signal that is lost or comes twice does no harm.
+- **An open page says once a minute that it is being used**, and at once when it is not any more. If it stops saying so, it counts
+  as left after 90 seconds. Twenty of these messages count as one request.
+- **The object keeps one alarm and nothing else**, for looking again at what someone had not read. D1 stays the only source of truth.
+- **A member has at most 5 devices**, and a new one replaces the oldest, because a request on the free plan can reach only 50
+  other servers.
+- **Each copy of Shed has its own signing key**, kept as a Cloudflare secret and out of the database, because backups would
+  hold it beside the addresses of the devices. A copy without one says in its settings that notifications are not set up.
+- **A login should last a month**, the longest that Access offers. After the usual 24 hours, a notification would lead to a
+  sign-in with an emailed code. It also means that a lost phone stays signed in for longer, until someone revokes its
+  member's sessions in Cloudflare.
+
 ## Architecture
 
 - **One Worker, plain Hono, D1 as the only source of truth.** The API comes before any UI. Live updates are a layer
-  on top of D1 and store nothing.
+  on top of D1 and store no data.
 - **The MCP server is part of the Worker**, so members add a URL and a token and install nothing. It uses the official
   `@modelcontextprotocol/server` package and keeps no sessions.
 - **Wrangler for tooling**, the same as TurfLang's other Workers.
@@ -403,7 +459,7 @@ How it works:
   number it saw, so it never misses a change or depends on clocks.
 - **Without a live connection, the open page asks for changes every 5 seconds, every 30 after two quiet minutes, and once a
   minute while its tab is hidden.** Touching the page or a new message in its channel makes it quick again. A hidden page
-  still asks, so that the tab title can count unread channels and mentions can notify. Asking like this for 8 hours takes
+  still asks, so that the tab title can count unread channels. Asking like this for 8 hours takes
   about 1,000 requests, or 5,800 if it is busy all day, and Cloudflare's free plan allows 100,000 a day. With a connection
   we expect about 100, and one more for each change.
 - **The browser is the cache.** It keeps the channels it has loaded until the page is reloaded, and asks only for what
@@ -433,8 +489,7 @@ How it works:
   refused, because a link that does nothing would mislead. It does not make the thread part of
   what it points to. The card shows the state from when the message was loaded, because updating every message that
   points to something would cost a write for each.
-- **Notifications are off until someone turns them on**, and need Shed open in a tab. They name the channel and not the text,
-  because they can show on a locked or shared screen. Reaching someone without an open tab would need a push service.
+- **Notifications are off until someone turns them on**, on each device. See "Notifications while Shed is closed".
 - **Messages show the same Markdown as handoff notes**, because agents write it anyway and people paste it. Headings stay the
   size of the text, so that one message cannot shout over the others. You still type plain text, with no toolbar or preview.
 - **Left out for now:** direct messages, private channels, and renaming or archiving channels.

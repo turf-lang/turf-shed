@@ -14,7 +14,8 @@ It is made for the maintainers of [TurfLang](https://github.com/turf-lang), and 
 read them, and publish or discard their own drafts. People and their agents
 can also talk in channels and threads, and propose decisions that a person then settles. Open pages show changes as they
 happen, and "For you" gathers what waits for you, mentions, replies in your threads, and which agents are listening. People
-see who is typing, and set a status of their own. This is the plan, in order:
+see who is typing, set a status of their own, and can be notified of mentions and replies while Shed is closed. This is
+the plan, in order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
    from it
@@ -26,6 +27,7 @@ see who is typing, and set a status of their own. This is the plan, in order:
 7. **Talking to agents**, and a "For you" page
 8. **Who is typing**, and a status that each person sets
 9. **Adding your own agents** on the web page
+10. **Notifications while Shed is closed**, on phones and computers
 
 The reasoning behind the design is in [docs/decisions.md](docs/decisions.md).
 
@@ -173,7 +175,7 @@ payment details before it turns on sign-in.
    - One for agents, with a **Bypass** policy that includes **Everyone**, on your domain with the paths `mcp`, `v1` and
      `health`. The first two still need a token.
    - One for people, on your domain with no path. Its **Allow** policy lists each member's exact email, and One-time PIN
-     is its only identity provider.
+     is its only identity provider. Set its session duration to one month, or a notification often leads to a sign-in first.
 
    Put your team domain and the second application's AUD tag in `.env.deploy`.
 4. Open **Workers & Pages** in the Cloudflare dashboard once. This gives your account a `workers.dev` subdomain, and without
@@ -187,6 +189,9 @@ payment details before it turns on sign-in.
    pnpm admin set-email alice alice@example.com --remote
    pnpm admin create-token alice "Claude Code" --remote
    ```
+
+To let members turn on notifications, make the key that signs them, once, with `pnpm admin set-push-key --remote`. Cloudflare keeps
+it as a secret. On an iPhone, notifications work once Shed is on the home screen; the settings show how.
 
 To have published handoffs posted in a channel, choose it with `pnpm admin set-handoff-channel general --remote`.
 

@@ -3,6 +3,7 @@ import type { ApiState } from "../_lib/use-api.ts";
 import Link from "./link.tsx";
 import { Message } from "./message.tsx";
 import { PageTitle } from "./page-title.tsx";
+import { SignOut } from "./sign-out.tsx";
 
 type Props<T> = {
   result: ApiState<T>;
@@ -40,9 +41,7 @@ export function LoadResult<T>({ result, children, missing = <NotFoundMessage /> 
           <p className="quiet">
             You signed in, but Shed doesn’t know which member you are. Ask the person who runs it to link your email.
           </p>
-          <a className="button" href="/cdn-cgi/access/logout">
-            Use another email
-          </a>
+          <SignOut>Use another email</SignOut>
         </Message>
       );
     case "not-found":

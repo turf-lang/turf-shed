@@ -3,22 +3,15 @@ import { ABOUT_LIMIT } from "../../src/person.ts";
 import { ApiError, saveAbout } from "../_lib/api.ts";
 import { findPerson } from "../_lib/people.ts";
 import { APPEARANCES, PALETTES } from "../_lib/preferences.ts";
-import { canNotify } from "../_lib/use-mention-alerts.ts";
+import { device, useDevice } from "../_lib/use-device.ts";
 import { savePreferences, usePreferences } from "../_lib/use-preferences.ts";
 import { Icon } from "./icon.tsx";
 import { usePeople } from "./people.tsx";
+import { SignOut } from "./sign-out.tsx";
 
 export function Settings({ dialog, viewer }: { dialog: RefObject<HTMLDialogElement | null>; viewer: string | null }) {
   const titleId = useId();
-  const { palette, appearance, enterSends, notifies } = usePreferences();
-  const [isBlocked, setIsBlocked] = useState(false);
-
-  async function chooseNotifies(wanted: boolean) {
-    if (wanted && "Notification" in window) await Notification.requestPermission();
-    const isAllowed = wanted && canNotify();
-    setIsBlocked(wanted && !isAllowed);
-    savePreferences({ notifies: isAllowed });
-  }
+  const { palette, appearance, enterSends } = usePreferences();
 
   // Phone browsers paint their own bars with this colour.
   useEffect(() => {
@@ -43,6 +36,7 @@ export function Settings({ dialog, viewer }: { dialog: RefObject<HTMLDialogEleme
           </button>
         </header>
         {viewer !== null && <About viewer={viewer} />}
+        <Notifications />
         <Group title="Colour">
           <div className="palettes">
             {PALETTES.map((name) => (
@@ -82,27 +76,9 @@ export function Settings({ dialog, viewer }: { dialog: RefObject<HTMLDialogEleme
             {enterSends ? "Shift+Enter starts a new line." : "Ctrl+Enter sends, or ⌘+Enter on a Mac."}
           </p>
         </Group>
-        <Group title="When someone mentions you" className="desktop-only">
-          <Choices
-            name="notifies"
-            options={[
-              { value: "off", label: "Only mark the channel" },
-              { value: "on", label: "Also notify me" },
-            ]}
-            chosen={notifies && canNotify() ? "on" : "off"}
-            choose={(value) => void chooseNotifies(value === "on")}
-          />
-          <p className="quiet" role="status">
-            {isBlocked
-              ? "Your browser blocks notifications from Shed. Allow them in its settings for this site, then try again."
-              : "Notifications need Shed open in a tab, and can take a minute."}
-          </p>
-        </Group>
         <footer className="settings-footer">
-          <p className="quiet">The rest is saved in this browser only.</p>
-          <a className="button" href="/cdn-cgi/access/logout">
-            Sign out
-          </a>
+          <p className="quiet">How Shed looks is saved in this browser only.</p>
+          <SignOut>Sign out</SignOut>
         </footer>
       </div>
     </dialog>
@@ -157,6 +133,114 @@ function About({ viewer }: { viewer: string }) {
   );
 }
 
+function Notifications() {
+  return (
+    <Group title="Notifications on this device">
+      <NotificationControls />
+    </Group>
+  );
+}
+
+function NotificationControls() {
+  const view = useDevice();
+  if (view.status === "not-set-up") {
+    return (
+      <p className="quiet">
+        Notifications aren’t set up on this copy of Shed yet. Whoever runs it can do that; the README says how.
+      </p>
+    );
+  }
+  if (view.status === "unsupported") {
+    return <p className="quiet">This browser can’t show notifications from Shed. Try another one.</p>;
+  }
+  if (view.status === "home-screen") return <HomeScreenSteps model={view.model} />;
+  if (view.status === "failed") {
+    return (
+      <div className="device-line">
+        <span className="problem">This didn’t load.</span>
+        <button className="button small" onClick={() => void device.load()}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  const { isOn, others, test, problem } = view.status === "ready" ? view : NOTHING_YET;
+
+  function choose(value: "on" | "off") {
+    if (view.status !== "ready" || view.isBusy) return;
+    // Someone who turned them off has chosen, and "For you" must not ask again.
+    savePreferences({ hidesOffer: value === "off" });
+    void (value === "on" ? device.turnOn() : device.turnOff());
+  }
+
+  return (
+    <>
+      <Choices
+        name="notifications"
+        options={[
+          { value: "off", label: "Off" },
+          { value: "on", label: "On" },
+        ]}
+        chosen={isOn === null ? null : isOn ? "on" : "off"}
+        choose={choose}
+      />
+      <p className={problem ? "problem" : "quiet"} role="status">
+        {problem ?? (
+          <>
+            When someone mentions you, or replies in a thread you wrote in. It shows who and where, never the text.
+            {isOn && <span className="desktop-only"> Your browser has to be running, but Shed can be closed.</span>}
+          </>
+        )}
+      </p>
+      {isOn && (
+        <div className="device-line">
+          <span className={test === "sent" ? "told" : test === "failed" ? "problem" : "quiet"} role="status">
+            {test === "sent" && <Icon name="check" />}
+            {test === "sent" ? "A test is on its way" : test === "failed" ? "The test didn’t go out" : "See if it works"}
+          </span>
+          <button className="button small" onClick={() => void device.sendTest()}>
+            {test === null ? "Send a test" : "Send another"}
+          </button>
+        </div>
+      )}
+      {others > 0 && (
+        <div className="device-line">
+          <span className="quiet">{`${isOn ? "Also on" : "On"} for ${others === 1 ? "1 other device" : `${others} other devices`}`}</span>
+          <button className="button small" onClick={() => void device.turnOthersOff()}>
+            {others === 1 ? "Turn it off" : "Turn those off"}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+const NOTHING_YET = { isOn: null, others: 0, test: null, problem: null };
+
+function HomeScreenSteps({ model }: { model: string }) {
+  return (
+    <>
+      <p className="quiet">On an {model}, they work once Shed is on your home screen.</p>
+      <ol className="steps">
+        <li>
+          <p>
+            In Safari, tap <strong>Share</strong>. It can be inside the ••• menu.
+          </p>
+        </li>
+        <li>
+          <p>
+            Choose <strong>Add to Home Screen</strong>.
+          </p>
+        </li>
+        <li>
+          <p>Open Shed from there, sign in, and come back to these settings.</p>
+        </li>
+      </ol>
+    </>
+  );
+}
+
 function Group({ title, className = "", children }: { title: string; className?: string; children: ReactNode }) {
   return (
     <fieldset className={`settings-group ${className}`}>
@@ -169,7 +253,8 @@ function Group({ title, className = "", children }: { title: string; className?:
 type ChoicesProps<T extends string> = {
   name: string;
   options: { value: T; label: string }[];
-  chosen: T;
+  /** Null until it is known. */
+  chosen: T | null;
   choose: (value: T) => void;
 };
 

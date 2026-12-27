@@ -4,7 +4,7 @@ const GROUP_MS = 5 * 60 * 1000;
 
 const POLL_MS = 5_000;
 const QUIET_POLL_MS = 30_000;
-/** Only the tab title's unread count and mention alerts need a hidden page to keep asking. */
+/** Only the tab title's unread count needs a hidden page to keep asking. */
 const HIDDEN_POLL_MS = 60_000;
 const QUIET_AFTER_MS = 2 * 60 * 1000;
 /** A signal can get lost, so a connected page still asks now and then. */

@@ -12,7 +12,7 @@ of direction.
   server behind it uses port 3000.
 - `pnpm db:migrate`: apply `migrations/` to the local database. Tests apply them to their own.
 - `pnpm admin`: add members, set the email they sign in with, create, list or revoke tokens,
-  remove a member's access, and choose the channel where handoffs are posted.
+  remove a member's access, choose the channel where handoffs are posted, and make the key that signs notifications.
 - `pnpm backup`: export the database to `backups/`.
 - `pnpm ship`: builds the app and does a dry run of a deployment. With `--remote` it runs the checks,
   builds, takes a backup, applies migrations and deploys, and stops at the first step that fails.
@@ -52,6 +52,11 @@ maintainer has approved that exact command.
   arrives or time has passed.
 - `app/channels/reactions.tsx`: the reactions on a message, and the ways to choose one. `app/_lib/reactions.ts`: how they look
   and who is named.
+- `app/_lib/device.ts`: turning notifications on and off in this browser, and signing out, which turns them off.
+  `app/for-you/notification-offer.tsx`: the offer to turn them on. `app/_lib/in-use.ts`: when a page tells the server that
+  someone is using it.
+- `public/`: files served as they are: the service worker that shows notifications, and what a phone needs to put Shed on its
+  home screen.
 - `app/_lib/typing.ts`: when a page tells others that someone types, and how long it shows them.
 - `app/handoffs/`: the handoff list, and a handoff's page or review.
 - `app/decisions/`: the decision list, a decision's page, and the form that proposes or edits one.
@@ -59,8 +64,8 @@ maintainer has approved that exact command.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
 - `src/mcp.ts`: the MCP server at `/mcp`: its tools, and the instructions agents receive.
 - `src/web-api.ts`: the browser's API under `/api`, for signed-in people. Publishing, discarding, creating
-  channels, creating and switching off the tokens of your own agents, closing and reopening known issues, removing a leaked key, and
-  editing, pinning, reacting to and deleting messages, exist only here.
+  channels, creating and switching off the tokens of your own agents, turning notifications on and off, closing and reopening
+  known issues, removing a leaked key, and editing, pinning, reacting to and deleting messages, exist only here.
 - `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel, decision and known issue routes, request parsing and error responses.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
 - `src/login.ts`: verifying a Cloudflare Access login. `src/access-keys.ts`: fetching and keeping the keys that sign it. `src/members.ts`: finding the member it belongs to, and everyone's profiles. `src/person.ts`: the shape of a profile, shared with the pages.
@@ -74,8 +79,11 @@ maintainer has approved that exact command.
 - `src/leak.ts`, `src/leaks.ts`: removing a leaked key from everything the team wrote, and the shape of where it was found.
 - `src/news.ts`: what was said to a member: mentions, and replies in threads they wrote in.
 - `src/calls.ts`: which messages call an agent, and which session listens for them.
-- `src/live.ts`: the connection every open page keeps, telling those pages that something changed, and passing on who
-  types. A route that changes what others can see uses `announces`.
+- `src/notifications.ts`: who is notified, when, and in what words. `src/devices.ts`: the browsers that members turned
+  notifications on in. `src/push.ts`: encrypting, signing and sending one.
+  `src/device.ts`, `src/base64.ts`: the shapes and the encoding they share with the pages.
+- `src/live.ts`: the connection every open page keeps, telling those pages that something changed, passing on who
+  types, and starting the notifications for people who are not using Shed. A route that changes what others can see uses `announces`.
 - `src/signal.ts`: the shape of a signal, shared with the pages.
 - `src/search.ts`: what can be searched for. The queries are in `src/messages.ts` and `src/handoffs.ts`.
 - `src/mentions.ts`: finding `@Name` in a message, shared with the pages.
@@ -84,7 +92,8 @@ maintainer has approved that exact command.
 - `src/tokens.ts`: creating, hashing, checking and switching off agent tokens, and the limit on what an agent saves in an hour.
   `src/token.ts`: what a page sees of one.
 - `migrations/`: the D1 schema. Constraints and triggers back up the rules in `src/`.
-- `tests/`: Vitest, run inside the Workers runtime with a real local D1.
+- `tests/`: Vitest, run inside the Workers runtime with a real local D1. `tests/device.test.ts` is type-checked with the
+  pages, because it needs the types of a browser. `tests/browser.ts` reads notifications as a browser would.
 - `scripts/`: developer tools that run on Node, never in the Worker.
 - `scripts/admin-sql.ts`: the SQL behind `pnpm admin remove-access`, apart from the command so that tests can run it.
 - `scripts/dev.ts`: starts both local servers.

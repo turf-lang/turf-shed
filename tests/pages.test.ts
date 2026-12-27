@@ -6,7 +6,7 @@ import { groupByMonth } from "../app/_lib/decisions.ts";
 import { closestMatch, excerpt } from "../app/_lib/excerpt.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
 import { findSimilar, githubUrl, withoutOwner } from "../app/_lib/known-issues.ts";
-import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.ts";
+import { mentionBefore, suggestNames } from "../app/_lib/mentions.ts";
 import { describeNews } from "../app/_lib/news.ts";
 import { type NoteBlock, parseNotes, plainText } from "../app/_lib/notes.ts";
 import { agentHueOf, hueOf, whoIs } from "../app/_lib/people.ts";
@@ -242,7 +242,7 @@ test("fenced code is kept exactly, apart from the text around it", () => {
 
 test("saved preferences are kept, and anything missing or unknown falls back to its default", () => {
   const defaults = parsePreferences(null);
-  const chosen = { palette: "plum", appearance: "dark", enterSends: false, notifies: true, sidebar: "hidden" };
+  const chosen = { palette: "plum", appearance: "dark", enterSends: false, hidesOffer: true, sidebar: "hidden" };
   expect(parsePreferences(JSON.stringify(chosen))).toEqual(chosen);
   expect(parsePreferences(JSON.stringify({ palette: "neon", appearance: "dark" }))).toEqual({
     ...defaults,
@@ -448,13 +448,6 @@ test("teammates are suggested for the @ just before the caret", () => {
   expect(mentionBefore("bob@al", 6)).toBeNull();
   expect(suggestNames(["Alice", "Ann Lee", "Bob"], "le")).toEqual(["Ann Lee"]);
   expect(suggestNames(["Alice", "Ann Lee", "Bob"], "")).toHaveLength(3);
-});
-
-test("only a mention that was not there before is announced", () => {
-  const channel = (name: string, mentionId: number): Channel => ({ name, mentionId, newsCount: 0, cursor: 0, unread: true, lastReadId: 0 });
-  const names = (list: Channel[]) => list.map(({ name }) => name);
-  expect(names(newMentions([channel("a", 3), channel("b", 0)], [channel("a", 3), channel("b", 5)]))).toEqual(["b"]);
-  expect(names(newMentions([channel("a", 3)], [channel("a", 0), channel("new", 9)]))).toEqual(["new"]);
 });
 
 test("a handoff result shows the field that holds the most words", () => {

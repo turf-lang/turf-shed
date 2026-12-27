@@ -1583,8 +1583,70 @@ button.sidebar-link {
   outline-offset: 2px;
 }
 
-.settings-footer .button {
+.settings-footer .button,
+.device-line .button {
   flex: none;
+}
+
+.device-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 0.875rem;
+}
+
+.settings-group .problem {
+  font-size: 0.875rem;
+}
+
+.settings-group .steps {
+  gap: 14px;
+  padding: 8px 0 0;
+}
+
+.settings-group .steps > li {
+  gap: 12px;
+}
+
+.settings-group .steps p {
+  line-height: 28px;
+}
+
+.told {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.told svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+.offer > div:first-child {
+  flex: 1 1 260px;
+}
+
+.offer strong {
+  font-weight: 600;
+}
+
+.offer-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .settings-footer {
@@ -1599,6 +1661,10 @@ button.sidebar-link {
 @media (pointer: coarse) {
   .desktop-only {
     display: none;
+  }
+
+  .device-line .button {
+    min-height: 44px;
   }
 }
 

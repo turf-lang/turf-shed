@@ -11,8 +11,15 @@ export type Viewer = {
   channels: string[];
   /** Updates the sidebar at once, after a change to what it counts. */
   refresh: () => void;
+  openSettings: () => void;
 };
 
-export const ViewerContext = createContext<Viewer>({ name: null, isLoading: true, channels: [], refresh: () => {} });
+export const ViewerContext = createContext<Viewer>({
+  name: null,
+  isLoading: true,
+  channels: [],
+  refresh: () => {},
+  openSettings: () => {},
+});
 
 export const useViewer = () => useContext(ViewerContext);

@@ -1,15 +1,16 @@
 import { DurableObject, waitUntil } from "cloudflare:workers";
 import { createMiddleware } from "hono/factory";
-import { type Notice, PING, PONG, type Signal, type Topic, type Typing } from "./signal.ts";
+import { notifyMembers } from "./notifications.ts";
+import { IN_USE_MS, type Notice, PING, PONG, type Signal, type Topic, type Typing } from "./signal.ts";
 
 const NAME_HEADER = "Shed-Member";
 /** A page connects again after this, which checks its login again. */
 const LONGEST_CONNECTION_MS = 24 * 60 * 60 * 1000;
 const LONGEST_NOTICE = 200;
 
-type Page = { name: string; since: number };
+type Page = { name: string; since: number; usedAt: number | null };
 
-/** Holds the connection of every open page. */
+/** Holds the connection of every open page, and notifies the devices of those who have none in use. */
 export class LiveUpdates extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -22,7 +23,7 @@ export class LiveUpdates extends DurableObject<Env> {
     // Unlike connection.accept(), this lets the object sleep while pages stay connected.
     this.ctx.acceptWebSocket(connection);
     const name = decodeURIComponent(request.headers.get(NAME_HEADER)!);
-    connection.serializeAttachment({ name, since: Date.now() } satisfies Page);
+    connection.serializeAttachment({ name, since: Date.now(), usedAt: null } satisfies Page);
     return new Response(null, { status: 101, webSocket: page });
   }
 
@@ -31,16 +32,41 @@ export class LiveUpdates extends DurableObject<Env> {
     connection.close();
   }
 
-  /** Passes on who is typing, to everyone else. Nothing is stored. */
+  /** Passes on who is typing, to everyone else, and remembers which pages are being used. */
   override webSocketMessage(connection: WebSocket, message: string | ArrayBuffer): void {
-    const typing = readTyping(message);
-    if (!typing || isOver(connection)) return;
-    const { name } = pageOf(connection);
-    this.tell({ typing: { ...typing, name } }, (page) => page.name !== name);
+    const notice = readNotice(message);
+    if (!notice || isOver(connection)) return;
+    const page = pageOf(connection);
+    if ("isInUse" in notice) {
+      connection.serializeAttachment({ ...page, usedAt: notice.isInUse ? Date.now() : null } satisfies Page);
+    } else {
+      this.tell({ typing: { ...notice.typing, name: page.name } }, ({ name }) => name !== page.name);
+    }
   }
 
-  announce(topic: Topic): void {
+  async announce(topic: Topic): Promise<void> {
     this.tell({ changed: topic });
+    // A status is nobody's news.
+    if (topic !== "people") await this.notify();
+  }
+
+  override async alarm(): Promise<void> {
+    await this.notify();
+  }
+
+  private async notify(): Promise<void> {
+    const lookAgainAt = await notifyMembers(this.env, (member) => this.isUsing(member));
+    if (lookAgainAt === null) return;
+    const planned = await this.ctx.storage.getAlarm();
+    if (planned === null || planned > lookAgainAt) await this.ctx.storage.setAlarm(lookAgainAt);
+  }
+
+  private isUsing(member: string): boolean {
+    return this.ctx.getWebSockets().some((connection) => {
+      if (connection.readyState !== WebSocket.OPEN || isOver(connection)) return false;
+      const { name, usedAt } = pageOf(connection);
+      return name === member && usedAt !== null && Date.now() - usedAt < IN_USE_MS;
+    });
   }
 
   private tell(signal: Signal, isFor: (page: Page) => boolean = () => true): void {
@@ -58,12 +84,14 @@ const pageOf = (connection: WebSocket) => connection.deserializeAttachment() as 
 const isOver = (connection: WebSocket) => Date.now() - pageOf(connection).since > LONGEST_CONNECTION_MS;
 
 /** Returns null for anything but a notice of the right shape. */
-function readTyping(message: string | ArrayBuffer): Typing | null {
+function readNotice(message: string | ArrayBuffer): Notice | null {
   if (typeof message !== "string" || message.length > LONGEST_NOTICE) return null;
   try {
-    const { channel, thread, isTyping } = (JSON.parse(message) as Notice).typing;
+    const { isInUse, typing } = JSON.parse(message) as { isInUse?: unknown; typing: Typing };
+    if (typeof isInUse === "boolean") return { isInUse };
+    const { channel, thread, isTyping } = typing;
     const isPlace = typeof channel === "string" && (thread === null || Number.isSafeInteger(thread));
-    return isPlace && typeof isTyping === "boolean" ? { channel, thread, isTyping } : null;
+    return isPlace && typeof isTyping === "boolean" ? { typing: { channel, thread, isTyping } } : null;
   } catch {
     return null;
   }

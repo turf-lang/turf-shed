@@ -1,12 +1,13 @@
 "use client";
 
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson } from "../_lib/api.ts";
 import { live } from "../_lib/live.ts";
 import { useDraftCount } from "../_lib/use-draft-count.ts";
 import { useApi } from "../_lib/use-api.ts";
-import { useMentionAlerts } from "../_lib/use-mention-alerts.ts";
+import { device } from "../_lib/use-device.ts";
+import { useInUse } from "../_lib/use-in-use.ts";
 import { readPreferences, savePreferences, usePreferences } from "../_lib/use-preferences.ts";
 import type { Message } from "../../src/message.ts";
 import { ChannelFinder } from "../channels/channel-finder.tsx";
@@ -60,6 +61,11 @@ function Shell({ children }: { children: ReactNode }) {
   const viewer = me.status === "ready" ? me.data.name : null;
   const section = SECTIONS.find((name) => pathname.startsWith(`/${name}`)) ?? null;
   const channelNames = channels?.map(({ name }) => name).join(" ") ?? "";
+  const settings = useRef<HTMLDialogElement>(null);
+  const openSettings = useCallback(() => {
+    settings.current?.showModal();
+    void device.load();
+  }, []);
   // The list is loaded again with every change, and the pages only need to know when a name is added.
   const viewerContext = useMemo(
     () => ({
@@ -70,8 +76,9 @@ function Shell({ children }: { children: ReactNode }) {
         refreshChat();
         reloadDrafts();
       },
+      openSettings,
     }),
-    [viewer, me.status, channelNames, refreshChat, reloadDrafts],
+    [viewer, me.status, channelNames, refreshChat, reloadDrafts, openSettings],
   );
 
   const channelsProblem = problem !== "not-found" && !channels ? problem : null;
@@ -88,11 +95,10 @@ function Shell({ children }: { children: ReactNode }) {
     return live.stop;
   }, [isRefused]);
 
-  useMentionAlerts(channels);
+  useInUse();
   const router = useRouter();
   const openMenu = usePageMenu();
   const openLeakBox = useLeakBox();
-  const settings = useRef<HTMLDialogElement>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [isFinding, setIsFinding] = useState(false);
   const [isFindingHere, setIsFindingHere] = useState(false);
@@ -218,7 +224,7 @@ function Shell({ children }: { children: ReactNode }) {
           markRead={chat.markChannelRead}
           isAdding={isAdding}
           setIsAdding={setIsAdding}
-          openSettings={() => settings.current?.showModal()}
+          openSettings={openSettings}
           openSwitcher={() => setIsFinding(true)}
         />
         {failure && (
