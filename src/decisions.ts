@@ -4,6 +4,7 @@ import type { Actor } from "./handoffs.ts";
 import { InputError } from "./input.ts";
 import { listMembers } from "./members.ts";
 import {
+  DECISION_STATE,
   findChannelId,
   insertMessage,
   type PostResult,
@@ -11,6 +12,7 @@ import {
   skipOwnMessage,
   startsThread,
 } from "./messages.ts";
+import { hasEveryWord } from "./search.ts";
 
 export type ProposeResult = { outcome: "saved"; decision: Decision } | Exclude<PostResult, { outcome: "posted" }>;
 
@@ -29,6 +31,12 @@ export type SettleResult =
   | { outcome: "conflict"; current: Decision }
   | Refusal;
 
+export const CHANGE_ERRORS: Record<Refusal["outcome"], string> = {
+  not_found: "There is no such proposal that you can change",
+  already_settled: "This was already decided or dropped, so it cannot change; propose a new decision instead",
+  changed: "The proposal has changed since you read it; read it again before you change it",
+};
+
 type DecisionRow = Omit<Decision, "replaces" | "replacedBy"> & {
   replacesId: number | null;
   replacesOutcome: string;
@@ -39,7 +47,7 @@ type DecisionRow = Omit<Decision, "replaces" | "replacedBy"> & {
 const SELECT_DECISIONS = `
   SELECT
     d.id, d.outcome, d.reason, o.name AS owner, a.name AS author, d.agent,
-    CASE WHEN newer.id IS NULL THEN d.state ELSE 'replaced' END AS state,
+    ${DECISION_STATE} AS state,
     older.id AS replacesId, older.outcome AS replacesOutcome,
     newer.id AS replacedById, newer.outcome AS replacedByOutcome,
     c.name AS channel, d.thread_id AS threadId, d.revision,
@@ -75,14 +83,15 @@ export async function getDecision(db: D1Database, id: number): Promise<Decision 
   return row && toDecision(row);
 }
 
-/** Proposals first, then the latest settled. */
-export async function listDecisions(db: D1Database, states: DecisionState[]): Promise<Decision[]> {
+/** Those that hold every word, in the outcome or the reason. Proposals come first, then the latest settled. */
+export async function listDecisions(db: D1Database, states: DecisionState[], words: string[] = []): Promise<Decision[]> {
   const { results } = await db
     .prepare(
       `SELECT * FROM (${SELECT_DECISIONS}) WHERE state IN (SELECT value FROM json_each(?1))
+        AND ${hasEveryWord("outcome || ' ' || reason", "?2")}
       ORDER BY state = 'proposed' DESC, settledAt DESC, id DESC LIMIT ${DECISION_LIST_LIMIT}`,
     )
-    .bind(JSON.stringify(states))
+    .bind(JSON.stringify(states), JSON.stringify(words))
     .all<DecisionRow>();
   return results.map(toDecision);
 }

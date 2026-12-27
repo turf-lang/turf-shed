@@ -60,7 +60,7 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
 
 1. Load a page only when someone opens it (done)
 2. Tables and rules (done)
-3. `/v1` and the MCP tools
+3. `/v1` and the MCP tools (done)
 4. The browser API, the list, a decision's page and the form
 5. Decisions in threads and channels, and the sidebar count
 6. Decisions in Ctrl+K

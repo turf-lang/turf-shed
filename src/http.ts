@@ -1,8 +1,11 @@
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { type AuthenticatedEnv, MAX_BODY_BYTES } from "./auth.ts";
+import type { Decision } from "./decision.ts";
 import type { Handoff } from "./handoff.ts";
 import { parseState } from "./handoff-input.ts";
+import { parseDecisionFilter } from "./decision-input.ts";
+import { CHANGE_ERRORS, changeProposal, getDecision, listDecisions, proposeDecision } from "./decisions.ts";
 import { getHandoff, listHandoffs } from "./handoffs.ts";
 import { InputError } from "./input.ts";
 import { listChannels, NO_SUCH_MESSAGES, POST_ERRORS, postMessage, readMessages } from "./messages.ts";
@@ -42,6 +45,30 @@ channelRoutes.post("/channels/:name/messages", async (c) => {
   return c.json({ error: POST_ERRORS[result.outcome] }, result.outcome === "too_many" ? 429 : 404);
 });
 
+export const decisionRoutes = new Hono<AuthenticatedEnv>();
+
+decisionRoutes.get("/decisions", async (c) =>
+  c.json({ decisions: await listDecisions(c.env.DB, ...parseDecisionFilter(c.req.query())) }),
+);
+
+decisionRoutes.get("/decisions/:id", async (c) => {
+  const decision = await getDecision(c.env.DB, Number(c.req.param("id")));
+  return decision ? c.json({ decision }) : c.json({ error: "There is no decision with this id" }, 404);
+});
+
+decisionRoutes.post("/channels/:name/decisions", async (c) => {
+  const result = await proposeDecision(c.env.DB, c.var.actor, c.req.param("name"), await readJson(c.req.raw));
+  if (result.outcome === "saved") return c.json(withDecisionUrl(result.decision, c.req.url), 201);
+  return c.json({ error: POST_ERRORS[result.outcome] }, result.outcome === "too_many" ? 429 : 404);
+});
+
+decisionRoutes.patch("/decisions/:id", async (c) => {
+  const result = await changeProposal(c.env.DB, c.var.actor, Number(c.req.param("id")), await readJson(c.req.raw));
+  if (result.outcome === "saved") return c.json(withDecisionUrl(result.decision, c.req.url));
+  const error = CHANGE_ERRORS[result.outcome];
+  return result.outcome === "not_found" ? c.json({ error }, 404) : c.json({ error, decision: result.decision }, 409);
+});
+
 export async function readJson(request: Request): Promise<unknown> {
   try {
     return await request.json();
@@ -54,6 +81,11 @@ export async function readJson(request: Request): Promise<unknown> {
 /** Only a signed-in person can publish, so whoever saves a draft needs to know where to send its author. */
 export function withReviewUrl(handoff: Handoff, requestUrl: string) {
   return { handoff, reviewUrl: new URL(`/handoffs/${handoff.id}`, requestUrl).href };
+}
+
+/** Only a signed-in person can settle a proposal, so whoever makes one needs to know where to send them. */
+export function withDecisionUrl(decision: Decision, requestUrl: string) {
+  return { decision, url: new URL(`/decisions/${decision.id}`, requestUrl).href };
 }
 
 export function draftNotFound(c: Context) {

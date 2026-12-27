@@ -39,7 +39,7 @@ maintainer has approved that exact command.
 - `src/mcp.ts`: the MCP server at `/mcp`: its tools, and the instructions agents receive.
 - `src/web-api.ts`: the browser's API under `/api`, for signed-in people. Publishing, discarding, creating
   channels, and editing, pinning and deleting messages, exist only here.
-- `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel routes, request parsing and error responses.
+- `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel and decision routes, request parsing and error responses.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
 - `src/login.ts`: verifying a Cloudflare Access login. `src/access-keys.ts`: fetching and keeping the keys that sign it. `src/members.ts`: finding the member it belongs to, and everyone's profiles. `src/person.ts`: the shape of a profile, shared with the pages.
 - `src/security.ts`: the security headers on every response, and the nonce that lets a page run its own scripts.

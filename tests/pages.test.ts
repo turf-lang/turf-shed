@@ -98,6 +98,8 @@ function message(id: number, changes: Partial<Message> = {}): Message {
     agent: null,
     body: `${id}`,
     handoff: null,
+    decisionId: null,
+    decisions: [],
     mentions: [],
     replyCount: 0,
     lastReplyAt: null,

@@ -26,6 +26,11 @@ export const POST_ERRORS: Record<Exclude<PostResult["outcome"], "posted">, strin
 /** Pass `cursor` to `listChanges` to read what changes later. */
 export type MessagePage = { messages: Message[]; cursor: number };
 
+/** The state of the decision `d`, in SQL. */
+export const DECISION_STATE = `
+  CASE WHEN EXISTS (SELECT 1 FROM decisions newer WHERE newer.replaces = d.id AND newer.state = 'decided')
+    THEN 'replaced' ELSE d.state END`;
+
 const SELECT_MESSAGES = `
   SELECT
     m.id, c.name AS channel, m.thread_id AS threadId, a.name AS author, m.agent, m.body,
@@ -36,7 +41,9 @@ const SELECT_MESSAGES = `
       ORDER BY r.id DESC LIMIT 1) AS lastReplyAt,
     m.created_at AS createdAt, m.edited_at AS editedAt, m.pinned_at AS pinnedAt, p.name AS pinnedBy,
     m.deleted_at AS deletedAt, m.change_order AS changeOrder,
-    h.id AS handoffId, h.repo, h.branch, h.next,
+    h.id AS handoffId, h.repo, h.branch, h.next, m.decision_id AS decisionId,
+    (SELECT json_group_array(json_object('id', d.id, 'outcome', d.outcome, 'state', ${DECISION_STATE}) ORDER BY d.id)
+      FROM decisions d WHERE d.thread_id = m.id) AS decisions,
     (SELECT json_group_array(n.name) FROM members n
       WHERE n.id IN (SELECT value FROM json_each(m.mentions))) AS mentions
   FROM messages m
@@ -52,12 +59,13 @@ const IS_UNREAD = `
 
 const NEXT_CHANGE = "(SELECT COALESCE(MAX(change_order), 0) + 1 FROM messages)";
 
-type MessageRow = Omit<Message, "handoff" | "mentions"> &
-  Omit<AnnouncedHandoff, "id"> & { handoffId: string | null; mentions: string; changeOrder: number };
+type MessageRow = Omit<Message, "handoff" | "mentions" | "decisions"> &
+  Omit<AnnouncedHandoff, "id"> & { handoffId: string | null; mentions: string; decisions: string; changeOrder: number };
 
-const toMessage = ({ changeOrder, handoffId, repo, branch, next, mentions, ...message }: MessageRow): Message => ({
+const toMessage = ({ changeOrder, handoffId, repo, branch, next, mentions, decisions, ...message }: MessageRow): Message => ({
   ...message,
   mentions: JSON.parse(mentions),
+  decisions: JSON.parse(decisions),
   handoff: handoffId === null ? null : { id: handoffId, repo, branch, next },
 });
 

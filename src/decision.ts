@@ -2,7 +2,10 @@ export const DECISION_LIST_LIMIT = 50;
 
 export type DecisionState = "proposed" | "decided" | "dropped" | "replaced";
 
-export type DecisionLink = { id: number; outcome: string };
+export type DecisionLink = Pick<Decision, "id" | "outcome">;
+
+/** What a thread shows of the decisions it led to. */
+export type ThreadDecision = Pick<Decision, "id" | "outcome" | "state">;
 
 export type Decision = {
   id: number;

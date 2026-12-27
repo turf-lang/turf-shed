@@ -51,6 +51,10 @@ describe("tokens", () => {
     ["GET", "/channels"],
     ["GET", "/channels/general/messages"],
     ["POST", "/channels/general/messages"],
+    ["GET", "/decisions"],
+    ["GET", "/decisions/1"],
+    ["POST", "/channels/decisions/decisions"],
+    ["PATCH", "/decisions/1"],
   ])("are required for %s %s", async (method, path) => {
     expect((await call(null, method, path)).status).toBe(401);
   });
@@ -181,5 +185,59 @@ describe("channels", () => {
     expect((await app.request("/v1/channels", create, env)).status).toBe(404);
     expect((await app.request(`/v1${GENERAL}/${id}`, { method: "DELETE", headers }, env)).status).toBe(404);
     expect((await call(alice, "GET", GENERAL)).body.messages).toMatchObject([{ id, deletedAt: null }]);
+  });
+});
+
+describe("decisions", () => {
+  const proposal = { outcome: "Error codes are never reused", reason: "People search for them." };
+  const propose = async (input: object = {}) =>
+    (await call(alice, "POST", "/channels/decisions/decisions", { ...proposal, ...input })).body.decision;
+
+  test("are proposed, read, found and changed", async () => {
+    const created = await call(alice, "POST", "/channels/decisions/decisions", proposal);
+    const { id, revision } = created.body.decision;
+    expect(created).toMatchObject({ status: 201, body: { decision: { ...proposal, agent: "Claude", state: "proposed" } } });
+    expect(created.body.url).toMatch(new RegExp(`/decisions/${id}$`));
+
+    expect(await call(bob, "GET", `/decisions/${id}`)).toMatchObject({ status: 200, body: { decision: { id } } });
+    expect((await call(bob, "GET", "/decisions?q=search")).body.decisions).toMatchObject([{ id }]);
+    expect((await call(bob, "GET", "/decisions?q=nothing")).body.decisions).toEqual([]);
+    expect((await call(bob, "GET", "/decisions?state=decided")).body.decisions).toEqual([]);
+    expect(await call(alice, "PATCH", `/decisions/${id}`, { revision, reason: "Because" })).toMatchObject({
+      status: 200,
+      body: { decision: { reason: "Because", revision: revision + 1 } },
+    });
+  });
+
+  test("cannot be settled with a token, by any route or field", async () => {
+    const { id, revision } = await propose();
+    for (const [method, path] of [
+      ["POST", `/decisions/${id}/decide`],
+      ["POST", `/decisions/${id}/drop`],
+      ["PUT", `/decisions/${id}`],
+      ["DELETE", `/decisions/${id}`],
+    ] as const) {
+      expect((await app.request(`/v1${path}`, { method, headers: { Authorization: `Bearer ${alice}` } }, env)).status).toBe(404);
+    }
+    expect((await call(alice, "PATCH", `/decisions/${id}`, { revision, state: "decided" })).status).toBe(400);
+    expect((await call(alice, "POST", "/channels/decisions/decisions", { ...proposal, state: "decided" })).status).toBe(400);
+    expect((await call(bob, "GET", `/decisions/${id}`)).body.decision.state).toBe("proposed");
+  });
+
+  test("refusals say why", async () => {
+    const { id, revision } = await propose();
+    for (const [token, method, path, body, status] of [
+      [alice, "POST", "/channels/nowhere/decisions", proposal, 404],
+      [alice, "POST", "/channels/decisions/decisions", { ...proposal, thread: 999_999 }, 404],
+      [alice, "POST", "/channels/decisions/decisions", { outcome: "No reason" }, 400],
+      [bob, "PATCH", `/decisions/${id}`, { revision, reason: "Because" }, 404],
+      [alice, "PATCH", `/decisions/${id}`, { revision: revision + 1, reason: "Because" }, 409],
+      [alice, "GET", "/decisions/999", undefined, 404],
+      [alice, "GET", "/decisions/abc", undefined, 404],
+      [alice, "GET", "/decisions?state=open", undefined, 400],
+    ] as const) {
+      const answer = await call(token, method, path, body);
+      expect(answer).toMatchObject({ status, body: { error: expect.any(String) } });
+    }
   });
 });

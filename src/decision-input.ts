@@ -1,4 +1,6 @@
+import type { DecisionState } from "./decision.ts";
 import { asObject, assertValid, findTextProblems, InputError, isText } from "./input.ts";
+import { parseSearch } from "./search.ts";
 
 const MAX_OUTCOME_LENGTH = 200;
 const MAX_REASON_LENGTH = 10_000;
@@ -24,6 +26,18 @@ export function parseProposalChanges(input: unknown): Partial<DecisionContent> &
   const changes = parse(input, ["revision"], ["outcome", "reason", "owner", "replaces"]);
   if (Object.keys(changes).length === 1) throw new InputError(["send at least one field to change"]);
   return changes as Partial<DecisionContent> & { revision: number };
+}
+
+export const DECISION_STATES: readonly DecisionState[] = ["proposed", "decided", "dropped", "replaced"];
+
+/** Without a state, a search covers every decision, and a plain list only the proposed and decided ones. */
+export function parseDecisionFilter({ state, q }: { state?: unknown; q?: unknown }): [DecisionState[], string[]] {
+  if (state !== undefined && !DECISION_STATES.includes(state as DecisionState)) {
+    throw new InputError([`state must be one of: ${DECISION_STATES.join(", ")}`]);
+  }
+  const words = q === undefined ? [] : parseSearch(q);
+  if (state !== undefined) return [[state as DecisionState], words];
+  return [words.length > 0 ? [...DECISION_STATES] : ["proposed", "decided"], words];
 }
 
 function parse(input: unknown, required: string[], optional: string[]): Record<string, unknown> {
