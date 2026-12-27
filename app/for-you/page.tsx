@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { Decision } from "../../src/decision.ts";
 import type { Handoff } from "../../src/handoff.ts";
 import type { News } from "../../src/message.ts";
@@ -11,7 +11,9 @@ import { plainText } from "../_lib/notes.ts";
 import { findPerson } from "../_lib/people.ts";
 import { writerOf } from "../_lib/threads.ts";
 import { formatAge } from "../_lib/time.ts";
+import { device, useDevice } from "../_lib/use-device.ts";
 import { useLiveApi } from "../_lib/use-news.ts";
+import { readPreferences, usePreferences } from "../_lib/use-preferences.ts";
 import { Avatar } from "../_ui/avatar.tsx";
 import { Chevron } from "../_ui/chevron.tsx";
 import Link from "../_ui/link.tsx";
@@ -22,6 +24,7 @@ import { useFreshPeople } from "../_ui/people.tsx";
 import { useViewer } from "../_ui/viewer.tsx";
 import { AgentBox, type AgentTask } from "./agent-box.tsx";
 import { ListeningHelp } from "./listening-help.tsx";
+import { NotificationOffer } from "./notification-offer.tsx";
 
 type ForYou = { drafts: Handoff[]; proposals: Decision[]; news: News[] };
 
@@ -29,17 +32,35 @@ const loadForYou = (signal: AbortSignal) => getJson<ForYou>("/for-you", signal);
 
 export default function ForYouPage() {
   const found = useLiveApi("any", loadForYou);
-  const { name, isLoading } = useViewer();
+  const { name, isLoading, openSettings } = useViewer();
   const { people, isLoaded } = useFreshPeople();
   const [task, setTask] = useState<AgentTask | null>(null);
-  const isWaiting = found.status === "ready" && (isLoading || !isLoaded);
+  const { hidesOffer } = usePreferences();
+  const view = useDevice();
+  const isLooking = !hidesOffer && view.status === "loading";
+  useEffect(() => {
+    // The first render does not know the preferences yet.
+    if (isLooking && !readPreferences().hidesOffer) void device.load();
+  }, [isLooking]);
+  const offer = hidesOffer ? null : <NotificationOffer view={view} openSettings={openSettings} />;
+  // The offer sits between the lists, so it would push one of them down if it came later.
+  const isWaiting = found.status === "ready" && (isLoading || !isLoaded || isLooking);
   return (
     <>
       <LoadResult result={isWaiting ? { status: "loading" } : found}>
         {(data) => {
           // Without a profile, for example when none loaded, nobody is told to set up what they may have.
           const hasAgent = findPerson(people, name ?? "")?.agents.some(({ isActive }) => isActive) ?? true;
-          return <Content {...data} viewer={name} agents={listAgents(people, name)} hasAgent={hasAgent} start={setTask} />;
+          return (
+            <Content
+              {...data}
+              viewer={name}
+              agents={listAgents(people, name)}
+              hasAgent={hasAgent}
+              offer={offer}
+              start={setTask}
+            />
+          );
         }}
       </LoadResult>
       {task && name !== null && <AgentBox task={task} viewer={name} close={() => setTask(null)} />}
@@ -47,9 +68,15 @@ export default function ForYouPage() {
   );
 }
 
-type Props = ForYou & { viewer: string | null; agents: TeamAgent[]; hasAgent: boolean; start: (task: AgentTask) => void };
+type Props = ForYou & {
+  viewer: string | null;
+  agents: TeamAgent[];
+  hasAgent: boolean;
+  offer: ReactNode;
+  start: (task: AgentTask) => void;
+};
 
-function Content({ drafts, proposals, news, viewer, agents, hasAgent, start }: Props) {
+function Content({ drafts, proposals, news, viewer, agents, hasAgent, offer, start }: Props) {
   const isWaiting = drafts.length + proposals.length > 0;
   const fresh = news.filter(({ newCount }) => newCount > 0);
   const earlier = news.filter(({ newCount }) => newCount === 0);
@@ -92,6 +119,7 @@ function Content({ drafts, proposals, news, viewer, agents, hasAgent, start }: P
           <p className="quiet">{WHAT_COMES_HERE}</p>
         </section>
       )}
+      {offer}
       {earlier.length > 0 && <NewsSection title="Earlier" news={earlier} viewer={viewer} />}
       {agents.length > 0 && <Agents agents={agents} viewer={viewer} hasAgent={hasAgent} start={start} />}
     </>

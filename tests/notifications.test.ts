@@ -265,6 +265,14 @@ describe("devices", () => {
     expect(await find("bob", laptop.endpoint)).toMatchObject({ isOn: true, others: 0 });
   });
 
+  test("a lost phone can be turned off from a browser that has them off", async () => {
+    await turnOn("bob");
+    const { endpoint } = await turnOn("carol");
+    expect((await send("bob", "POST", "/me/devices/remove-others", { endpoint: null })).status).toBe(204);
+    expect(await find("bob", null)).toMatchObject({ others: 0 });
+    expect(await find("carol", endpoint)).toMatchObject({ isOn: true });
+  });
+
   test("nobody can see, test or turn off someone else's", async () => {
     const { endpoint } = await turnOn("bob");
     expect(await find("alice", endpoint)).toMatchObject({ isOn: false, others: 0 });

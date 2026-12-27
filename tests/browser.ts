@@ -1,4 +1,6 @@
-import { decode64, type Device, encode64, type Notification } from "../src/push.ts";
+import { decode64, encode64 } from "../src/base64.ts";
+import type { Device } from "../src/device.ts";
+import type { Notification } from "../src/push.ts";
 
 const CURVE = { name: "ECDH", namedCurve: "P-256" };
 const encoder = new TextEncoder();

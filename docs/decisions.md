@@ -148,7 +148,7 @@ Piece 12 is built in steps, with a review after each:
 2. A trial on real phones, behind the same kind of login as Shed (running)
 3. Screen design, approved before any screen is built (done)
 4. The rules, the tables and the sending, with tests (done)
-5. The browser part and the screens
+5. The browser part and the screens (done)
 6. Deployment
 
 Piece 12 is done when someone with Shed closed on their phone is told that they were mentioned, and one tap brings them to
@@ -214,7 +214,7 @@ Agreed, and not built yet.
 
 ## Notifications while Shed is closed
 
-Agreed, and not built yet. Until then, notifications work as described under Channels.
+Agreed and built.
 
 What people get:
 
@@ -229,9 +229,9 @@ What people get:
   their other devices, for a phone that was lost.
 - **Signing out turns the device off, and removing someone's access turns off all of theirs.** A login that only ran out does
   not, or a phone would go quiet without saying so.
-- **"For you" offers to turn them on**, until the member chooses. It is the page where someone new starts, and a switch that is
+- **"For you" offers to turn them on**, until the member chooses on that device. It is the page where someone new starts, and a switch that is
   only in the settings would be found by few.
-- **They replace the notifications that need an open tab**, so that there is one kind and nobody is told twice.
+- **They replaced the notifications that needed an open tab**, so that there is one kind and nobody is told twice.
 - **On an iPhone, Shed has to be on the home screen first**, which is Apple's rule. On a computer the browser has to be running.
 - **Left out for now:** quiet hours, which phones have themselves, muting a channel, email, and notifications about drafts.
 
@@ -459,7 +459,7 @@ How it works:
   number it saw, so it never misses a change or depends on clocks.
 - **Without a live connection, the open page asks for changes every 5 seconds, every 30 after two quiet minutes, and once a
   minute while its tab is hidden.** Touching the page or a new message in its channel makes it quick again. A hidden page
-  still asks, so that the tab title can count unread channels and mentions can notify. Asking like this for 8 hours takes
+  still asks, so that the tab title can count unread channels. Asking like this for 8 hours takes
   about 1,000 requests, or 5,800 if it is busy all day, and Cloudflare's free plan allows 100,000 a day. With a connection
   we expect about 100, and one more for each change.
 - **The browser is the cache.** It keeps the channels it has loaded until the page is reloaded, and asks only for what
@@ -489,8 +489,7 @@ How it works:
   refused, because a link that does nothing would mislead. It does not make the thread part of
   what it points to. The card shows the state from when the message was loaded, because updating every message that
   points to something would cost a write for each.
-- **Notifications are off until someone turns them on**, and need Shed open in a tab. They name the channel and not the text,
-  because they can show on a locked or shared screen. Reaching someone without an open tab would need a push service.
+- **Notifications are off until someone turns them on**, on each device. See "Notifications while Shed is closed".
 - **Messages show the same Markdown as handoff notes**, because agents write it anyway and people paste it. Headings stay the
   size of the text, so that one message cannot shout over the others. You still type plain text, with no toolbar or preview.
 - **Left out for now:** direct messages, private channels, and renaming or archiving channels.

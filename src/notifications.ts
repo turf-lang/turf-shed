@@ -1,5 +1,6 @@
+import type { Device } from "./device.ts";
 import { agentLabel } from "./person.ts";
-import { type Device, type Notification, push, readSigningKey } from "./push.ts";
+import { type Notification, push, readSigningKey } from "./push.ts";
 
 /** Someone who is using Shed has this long to read a message before their devices tell them. */
 export const TIME_TO_READ_MS = 60_000;

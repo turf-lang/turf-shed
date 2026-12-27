@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { authorize, decode64, encode64, encrypt, generateSigningKey, publicKeyOf, push } from "../src/push.ts";
+import { decode64, encode64 } from "../src/base64.ts";
+import { authorize, encrypt, generateSigningKey, publicKeyOf, push } from "../src/push.ts";
 import { makeBrowser } from "./browser.ts";
 
 const SHOWN = { title: "Alice mentioned you", body: "#general", navigate: "https://shed.example.com/channels/general/1", tag: "thread-1" };

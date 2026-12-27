@@ -6,7 +6,8 @@ export type Preferences = {
   palette: (typeof PALETTES)[number];
   appearance: (typeof APPEARANCES)[number];
   enterSends: boolean;
-  notifies: boolean;
+  /** Whether the member chose, so that "For you" does not offer notifications again. */
+  hidesOffer: boolean;
   sidebar: (typeof SIDEBARS)[number];
 };
 
@@ -15,7 +16,7 @@ export const DEFAULTS: Preferences = {
   palette: "turf",
   appearance: "system",
   enterSends: true,
-  notifies: false,
+  hidesOffer: false,
   sidebar: "shown",
 };
 
@@ -29,7 +30,7 @@ export function parsePreferences(saved: string | null): Preferences {
     palette: PALETTES.find((name) => name === value?.palette) ?? DEFAULTS.palette,
     appearance: APPEARANCES.find((name) => name === value?.appearance) ?? DEFAULTS.appearance,
     enterSends: typeof value?.enterSends === "boolean" ? value.enterSends : DEFAULTS.enterSends,
-    notifies: value?.notifies === true,
+    hidesOffer: value?.hidesOffer === true,
     sidebar: SIDEBARS.find((name) => name === value?.sidebar) ?? DEFAULTS.sidebar,
   };
 }

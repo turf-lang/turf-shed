@@ -1,19 +1,13 @@
+import { decode64 } from "./base64.ts";
+import type { Device, DeviceState } from "./device.ts";
 import { asObject, assertValid, InputError, isText } from "./input.ts";
-import { decode64, type Device, importReceiver } from "./push.ts";
+import { importReceiver } from "./push.ts";
 
 /** One request on the free plan can reach 50 other servers, and a message can mention the whole team. */
 export const DEVICE_LIMIT = 5;
 const ENDPOINT_LIMIT = 1000;
 const AUTH_BYTES = 16;
 
-export type DeviceState = {
-  /** Whether the member turned notifications on in the browser that asks. */
-  isOn: boolean;
-  /** How many of the member's other browsers have them on. */
-  others: number;
-};
-
-/** What a browser returns when someone subscribes. */
 async function parseDevice(input: unknown): Promise<Device> {
   const { p256dh, auth } = asObject(input);
   const endpoint = parseEndpoint(input);
@@ -23,6 +17,11 @@ async function parseDevice(input: unknown): Promise<Device> {
   if (!hasLength(auth, AUTH_BYTES)) problems.push("auth must be the secret of a push subscription");
   assertValid(problems);
   return { endpoint, p256dh, auth };
+}
+
+/** Null for a browser that has no subscription. */
+export function parseEndpointOrNull(input: unknown): string | null {
+  return asObject(input).endpoint === null ? null : parseEndpoint(input);
 }
 
 export function parseEndpoint(input: unknown): string {
@@ -79,7 +78,6 @@ export async function saveDevice(db: D1Database, memberId: string, input: unknow
   return readDeviceState(db, memberId, endpoint);
 }
 
-/** `endpoint` is null for a browser that has no subscription. */
 export async function readDeviceState(db: D1Database, memberId: string, endpoint: string | null): Promise<DeviceState> {
   const { results } = await db
     .prepare("SELECT endpoint FROM devices WHERE member_id = ?1")
@@ -101,6 +99,7 @@ export async function removeDevice(db: D1Database, memberId: string, endpoint: s
   await db.prepare("DELETE FROM devices WHERE endpoint = ?1 AND member_id = ?2").bind(endpoint, memberId).run();
 }
 
-export async function removeOtherDevices(db: D1Database, memberId: string, endpoint: string): Promise<void> {
-  await db.prepare("DELETE FROM devices WHERE member_id = ?1 AND endpoint <> ?2").bind(memberId, endpoint).run();
+/** Without an endpoint, all of the member's devices are others. */
+export async function removeOtherDevices(db: D1Database, memberId: string, endpoint: string | null): Promise<void> {
+  await db.prepare("DELETE FROM devices WHERE member_id = ?1 AND endpoint IS NOT ?2").bind(memberId, endpoint).run();
 }

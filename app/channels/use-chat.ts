@@ -2,12 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type Channel, type Message, MESSAGE_PAGE, type ReactionKind } from "../../src/message.ts";
 import type { Topic } from "../../src/signal.ts";
 import { deleteMessage, editMessage, getJson, markRead, postMessage, setPinned, setReaction } from "../_lib/api.ts";
+import { listenForActivity } from "../_lib/activity.ts";
 import { isQuiet, type Messages, mergeMessages, newestId, newsDelay, pollDelay } from "../_lib/chat.ts";
 import { rememberChannel } from "../_lib/last-channel.ts";
 import { live } from "../_lib/live.ts";
 import { type FailureReason, failureReason } from "../_lib/use-api.ts";
-
-const ACTIVITY = ["pointerdown", "pointermove", "keydown", "wheel"] as const;
 
 type Page = { messages: Message[]; cursor: number };
 type SidebarData = { channels: Channel[]; toDecide: number };
@@ -192,14 +191,14 @@ export function useChat(channel: string | null) {
     refreshNow.current = () => void run();
     void run();
     const stopListening = live.listen(onLive);
-    for (const type of ACTIVITY) document.addEventListener(type, onActivity, { capture: true, passive: true });
+    const stopActivity = listenForActivity(onActivity);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       controller.abort();
       clearTimeout(timer);
       stopListening();
       forgetNew();
-      for (const type of ACTIVITY) document.removeEventListener(type, onActivity, { capture: true });
+      stopActivity();
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [channel, change]);

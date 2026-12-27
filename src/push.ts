@@ -1,4 +1,5 @@
-export type Device = { endpoint: string; p256dh: string; auth: string };
+import { decode64, encode64 } from "./base64.ts";
+import type { Device, PushResult } from "./device.ts";
 
 /** Both parts of the key that proves a message comes from this copy of Shed, as a JSON Web Key writes them. */
 export type SigningKey = { x: string; y: string; d: string };
@@ -17,14 +18,6 @@ const KEPT_SECONDS = 24 * 60 * 60;
 const SIGNED_SECONDS = 12 * 60 * 60;
 
 const encoder = new TextEncoder();
-
-export function encode64(bytes: Bytes): string {
-  return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-}
-
-export function decode64(text: string): Bytes {
-  return Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (letter) => letter.charCodeAt(0));
-}
 
 function join(...parts: Bytes[]): Bytes {
   const all = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));
@@ -93,8 +86,6 @@ export async function authorize(endpoint: string, signingKey: SigningKey, contac
 export function readSigningKey({ PUSH_KEY }: Pick<Env, "PUSH_KEY">): SigningKey | null {
   return PUSH_KEY ? (JSON.parse(PUSH_KEY) as SigningKey) : null;
 }
-
-export type PushResult = "sent" | "gone" | "failed";
 
 /** Sends one notification to one device. Never throws, so that one device cannot keep the others from being told. */
 export async function push(device: Device, shown: Notification, signingKey: SigningKey, contact: string): Promise<PushResult> {

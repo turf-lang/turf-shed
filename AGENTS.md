@@ -52,6 +52,11 @@ maintainer has approved that exact command.
   arrives or time has passed.
 - `app/channels/reactions.tsx`: the reactions on a message, and the ways to choose one. `app/_lib/reactions.ts`: how they look
   and who is named.
+- `app/_lib/device.ts`: turning notifications on and off in this browser, and signing out, which turns them off.
+  `app/for-you/notification-offer.tsx`: the offer to turn them on. `app/_lib/in-use.ts`: when a page tells the server that
+  someone is using it.
+- `public/`: files served as they are: the service worker that shows notifications, and what a phone needs to put Shed on its
+  home screen.
 - `app/_lib/typing.ts`: when a page tells others that someone types, and how long it shows them.
 - `app/handoffs/`: the handoff list, and a handoff's page or review.
 - `app/decisions/`: the decision list, a decision's page, and the form that proposes or edits one.
@@ -76,6 +81,7 @@ maintainer has approved that exact command.
 - `src/calls.ts`: which messages call an agent, and which session listens for them.
 - `src/notifications.ts`: who is notified, when, and in what words. `src/devices.ts`: the browsers that members turned
   notifications on in. `src/push.ts`: encrypting, signing and sending one.
+  `src/device.ts`, `src/base64.ts`: the shapes and the encoding they share with the pages.
 - `src/live.ts`: the connection every open page keeps, telling those pages that something changed, passing on who
   types, and starting the notifications for people who are not using Shed. A route that changes what others can see uses `announces`.
 - `src/signal.ts`: the shape of a signal, shared with the pages.
@@ -86,7 +92,8 @@ maintainer has approved that exact command.
 - `src/tokens.ts`: creating, hashing, checking and switching off agent tokens, and the limit on what an agent saves in an hour.
   `src/token.ts`: what a page sees of one.
 - `migrations/`: the D1 schema. Constraints and triggers back up the rules in `src/`.
-- `tests/`: Vitest, run inside the Workers runtime with a real local D1. `tests/browser.ts` reads notifications as a browser would.
+- `tests/`: Vitest, run inside the Workers runtime with a real local D1. `tests/device.test.ts` is type-checked with the
+  pages, because it needs the types of a browser. `tests/browser.ts` reads notifications as a browser would.
 - `scripts/`: developer tools that run on Node, never in the Worker.
 - `scripts/admin-sql.ts`: the SQL behind `pnpm admin remove-access`, apart from the command so that tests can run it.
 - `scripts/dev.ts`: starts both local servers.

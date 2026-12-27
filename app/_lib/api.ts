@@ -1,4 +1,5 @@
 import type { Decision } from "../../src/decision.ts";
+import type { Device, DeviceState, PushResult } from "../../src/device.ts";
 import type { KnownIssue } from "../../src/known-issue.ts";
 import type { LeakPlace } from "../../src/leak.ts";
 import type { Message, ReactionKind } from "../../src/message.ts";
@@ -84,6 +85,28 @@ export async function createToken(name: string): Promise<NewToken> {
 
 export async function revokeToken(id: string): Promise<void> {
   await request(`/me/tokens/${id}`, { method: "DELETE" });
+}
+
+/** `endpoint` is null in a browser that has no subscription. The key is null when nobody has set notifications up. */
+export async function findDevice(endpoint: string | null): Promise<DeviceState & { key: string | null }> {
+  return (await request("/me/devices/find", { method: "POST", body: JSON.stringify({ endpoint }) })).json();
+}
+
+export async function saveDevice(device: Device): Promise<DeviceState> {
+  return (await request("/me/devices", { method: "PUT", body: JSON.stringify(device) })).json();
+}
+
+export async function testDevice(endpoint: string): Promise<PushResult> {
+  const response = await request("/me/devices/test", { method: "POST", body: JSON.stringify({ endpoint }) });
+  return (await response.json()).result;
+}
+
+export async function removeDevice(endpoint: string): Promise<void> {
+  await request("/me/devices/remove", { method: "POST", body: JSON.stringify({ endpoint }) });
+}
+
+export async function removeOtherDevices(endpoint: string | null): Promise<void> {
+  await request("/me/devices/remove-others", { method: "POST", body: JSON.stringify({ endpoint }) });
 }
 
 export async function markRead(channel: string, cursor: number): Promise<void> {

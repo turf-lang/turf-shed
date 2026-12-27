@@ -2,7 +2,7 @@ import { type Context, Hono } from "hono";
 import { type LoggedInEnv, requireLogin } from "./auth.ts";
 import { DECISION_STATES, parseSettlement } from "./decision-input.ts";
 import { CHANGE_ERRORS, countProposals, listDecisions, recordDecision, settleProposal } from "./decisions.ts";
-import { findDevice, parseEndpoint, readDeviceState, removeDevice, removeOtherDevices, saveDevice } from "./devices.ts";
+import { findDevice, parseEndpoint, parseEndpointOrNull, readDeviceState, removeDevice, removeOtherDevices, saveDevice } from "./devices.ts";
 import { discardDraft, listHandoffs, publishDraft, searchHandoffs } from "./handoffs.ts";
 import {
   answerProposal,
@@ -87,8 +87,7 @@ webApi.delete("/me/tokens/:id", announces("people"), async (c) =>
 
 // The address of a device comes in the body, because whoever has it can reach the device, and addresses are written to logs.
 webApi.post("/me/devices/find", async (c) => {
-  const input = asObject(await readJson(c.req.raw));
-  const endpoint = input.endpoint === null ? null : parseEndpoint(input);
+  const endpoint = parseEndpointOrNull(await readJson(c.req.raw));
   const signingKey = readSigningKey(c.env);
   const state = await readDeviceState(c.env.DB, c.var.actor.memberId, endpoint);
   return c.json({ key: signingKey && publicKeyOf(signingKey), ...state });
@@ -116,7 +115,7 @@ webApi.post("/me/devices/remove", async (c) => {
 });
 
 webApi.post("/me/devices/remove-others", async (c) => {
-  await removeOtherDevices(c.env.DB, c.var.actor.memberId, parseEndpoint(await readJson(c.req.raw)));
+  await removeOtherDevices(c.env.DB, c.var.actor.memberId, parseEndpointOrNull(await readJson(c.req.raw)));
   return c.body(null, 204);
 });
 
