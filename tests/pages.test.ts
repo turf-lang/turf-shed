@@ -245,7 +245,33 @@ test("notes show bold and named links, but only to web addresses", () => {
   ]);
 });
 
+test("notes show italics, alone or with bold", () => {
+  const text = (value: string) => ({ kind: "text", text: value });
+  const em = (...parts: unknown[]) => ({ kind: "em", parts });
+  const strong = (...parts: unknown[]) => ({ kind: "strong", parts });
+  const partsOf = (note: string) => (parseNotes(note)[0] as { parts: unknown[] }).parts;
+  expect(partsOf("*hi*")).toEqual([em(text("hi"))]);
+  expect(partsOf("so _very_ (*really*) good")).toEqual([
+    text("so "), em(text("very")), text(" ("), em(text("really")), text(") good"),
+  ]);
+  expect(partsOf("***both***")).toEqual([strong(em(text("both")))]);
+  expect(partsOf("*a **b** c*")).toEqual([em(text("a "), strong(text("b")), text(" c"))]);
+  expect(partsOf("**a *b* `c*`**")).toEqual([strong(text("a "), em(text("b")), text(" "), { kind: "code", text: "c*" })]);
+  expect(partsOf("https://a.example/?q=_x_")).toEqual([{ kind: "link", text: "https://a.example/?q=_x_" }]);
+  expect(plainText("***both*** and _one_")).toBe("both and one");
+});
+
+test("many marks are read quickly", () => {
+  const before = performance.now();
+  for (const piece of ["*a ", "_a ", "**a ", "`*a", "*(", "[a](", "*_"]) parseNotes(piece.repeat(4_000 / piece.length));
+  expect(performance.now() - before).toBeLessThan(2_000);
+});
+
 test.each([
+  "*.rs and *.ts",
+  "src/*.rs or tests/*.rs*",
+  "snake_case_name and __init__",
+  "_start and _end",
   "[x](javascript:alert(1))",
   "src/**/*.ts and app/**/*.tsx",
   "**/*.ts and **/*.js",

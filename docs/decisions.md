@@ -210,9 +210,9 @@ another app.
   and touch screens keep the browser's menu, for spelling, pasting and selecting, and Shift with a right click always opens
   it. The menu is a shortcut: replying and deleting stay reachable without it.
 - **Every screen works on a phone**, including review and publish.
-- **Notes show the Markdown agents write most**: headings, lists, fenced code, bold and links. The app reads it itself, so
-  there is no library to trust, and HTML is never run. Italics stay as typed, because `*` is common in file patterns. Lists
-  of handoffs show the words alone.
+- **Notes show the Markdown agents write most**: headings, lists, fenced code, bold, italics and links. The app reads it
+  itself, so there is no library to trust, and HTML is never run. A `*` or `_` counts only where it touches a word from
+  outside, because both are common in file patterns and names. Lists of handoffs show the words alone.
 - **Ctrl+K finds a channel or a handoff by name, and searches what was written.** Names come from what the app already
   loads. A search reads every message, so it runs when someone asks for it and not while they type.
 - **Search has no index.** D1 cannot import an export that holds full-text tables, so an index would cost us backups we

@@ -1,7 +1,7 @@
 import { findMentions } from "../../src/mentions.ts";
 
 export type Part = { kind: "text" | "code" | "link" | "mention"; text: string };
-export type NotePart = Part | { kind: "strong"; parts: Part[] } | { kind: "named-link"; text: string; href: string };
+export type NotePart = Part | { kind: "strong" | "em"; parts: NotePart[] } | { kind: "named-link"; text: string; href: string };
 
 export type NoteBlock =
   | { kind: "text" | "heading"; parts: NotePart[] }
@@ -15,7 +15,7 @@ const FENCE = /^ {0,3}```[^`]*$/;
 const HEADING = /^#{1,6} +(.+)$/;
 const ITEM = /^( {0,3})([-*+]|\d{1,9}[.)]) +(\S.*)$/;
 
-/** Reads the Markdown that people and agents write most: headings, lists, fenced code, bold and links, and finds mentions
+/** Reads the Markdown that people and agents write most: headings, lists, fenced code, bold, italics and links. It finds mentions
  * of `names`. The rest stays as typed. */
 export function parseNotes(text: string, names: string[] = [], depth = 0): NoteBlock[] {
   const lines = text.split(/\r?\n/);
@@ -59,7 +59,7 @@ export function parseNotes(text: string, names: string[] = [], depth = 0): NoteB
 
 /** The words alone, for places with no room for formatting. */
 export function plainText(text: string): string {
-  const ofPart = (part: NotePart) => (part.kind === "strong" ? part.parts.map((inner) => inner.text).join("") : part.text);
+  const ofPart = (part: NotePart): string => ("parts" in part ? part.parts.map(ofPart).join("") : part.text);
   const ofBlock = (block: NoteBlock): string => {
     if (block.kind === "code") return block.text;
     if (block.kind === "list") return block.items.map((item) => item.map(ofBlock).join("\n")).join("\n");
@@ -89,20 +89,37 @@ function addItem(blocks: NoteBlock[], number: number | null, item: NoteBlock[]) 
   else blocks.push({ kind: "list", start: number, items: [item] });
 }
 
-// The marks around bold must touch its words from outside, so that paths such as `src/**/*.ts` stay whole.
-const MARKS =
-  /`[^`\n]+`|(?<![\w/*])\*\*(?=[^\s*/])([^\n]+?)(?<=[^\s*/])\*\*(?![\w/*])|\[([^\]\n]+)\]\((https?:\/\/[^\s()<>]+)\)/g;
+/** What stands between two marks: any text in one line, with its inline code whole. */
+const INNER = "((?:`[^`\\n]+`|[^`\\n])+?)";
+
+// The marks must touch their words from outside, so that paths such as `src/**/*.ts` and names such as `a_b_c` stay whole.
+const MARKS = new RegExp(
+  [
+    "`[^`\\n]+`",
+    `(?<![\\p{L}\\p{N}_/*])(\\*{2,3})(?=[^\\s*/])${INNER}(?<=[^\\s*/])\\1(?![\\p{L}\\p{N}_/*])`,
+    `(?<![\\p{L}\\p{N}_/*])([*_])(?=[^\\s*_/.])${INNER}(?<=[^\\s*_/])\\3(?![\\p{L}\\p{N}_/*])`,
+    "\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s()<>]+)\\)",
+    "https?:\\/\\/[^\\s<>\"`]+",
+  ].join("|"),
+  "gu",
+);
 
 function splitNote(text: string, names: string[]): NotePart[] {
   const split = (piece: string) => splitText(piece).flatMap((part) => markMentions(part, names));
   const parts: NotePart[] = [];
   let end = 0;
   for (const match of text.matchAll(MARKS)) {
-    const [whole, strong, name, href] = match;
-    if (strong === undefined && name === undefined) continue;
+    const [whole, boldMark, bold, , italic, name, href] = match;
+    const inner = bold ?? italic;
+    if (inner === undefined && name === undefined) continue;
     parts.push(...split(text.slice(end, match.index)));
-    if (strong !== undefined) parts.push({ kind: "strong", parts: split(strong) });
-    else parts.push({ kind: "named-link", text: name!, href: href! });
+    if (inner === undefined) {
+      parts.push({ kind: "named-link", text: name!, href: href! });
+    } else {
+      const content = splitNote(inner, names);
+      if (boldMark === undefined) parts.push({ kind: "em", parts: content });
+      else parts.push({ kind: "strong", parts: boldMark.length === 3 ? [{ kind: "em", parts: content }] : content });
+    }
     end = match.index + whole.length;
   }
   return [...parts, ...split(text.slice(end))];

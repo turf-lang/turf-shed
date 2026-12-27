@@ -13,11 +13,12 @@ export function Parts({ parts, viewer }: { parts: NotePart[]; viewer?: string })
         </span>
       );
     }
-    if (part.kind === "strong") {
+    if ("parts" in part) {
+      const Tag = part.kind;
       return (
-        <strong key={index}>
+        <Tag key={index}>
           <Parts parts={part.parts} viewer={viewer} />
-        </strong>
+        </Tag>
       );
     }
     const href = part.kind === "named-link" ? part.href : part.text;
