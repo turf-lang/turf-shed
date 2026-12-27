@@ -26,7 +26,7 @@ starts once a maintainer has approved the plan.
 9. Adding your own agents on the web page (deployed, being tried by the team)
 10. Removing a leaked key from handoffs, decisions, known issues and messages (deployed, being tried by the team)
 11. Reactions: like, dislike, love and funny (deployed, being tried by the team)
-12. Notifications while Shed is closed (asked for the most, so it comes before 13; being built)
+12. Notifications while Shed is closed (deployed, being tried by the team)
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
 14. Replying to a message in the channel itself, with a thread as a separate choice (asked for, plan not agreed yet)
 15. Images in messages, made smaller before they are sent (asked for, plan not agreed yet)
@@ -145,11 +145,11 @@ are done:
 Piece 12 is built in steps, with a review after each:
 
 1. What is agreed (done)
-2. A trial on real phones, behind the same kind of login as Shed (running)
+2. A trial on real phones, which took place on the deployed Shed (done)
 3. Screen design, approved before any screen is built (done)
 4. The rules, the tables and the sending, with tests (done)
 5. The browser part and the screens (done)
-6. Deployment
+6. Deployment (done)
 
 Piece 12 is done when someone with Shed closed on their phone is told that they were mentioned, and one tap brings them to
 the thread.
@@ -214,7 +214,7 @@ Agreed, and not built yet.
 
 ## Notifications while Shed is closed
 
-Agreed and built.
+Agreed, built and deployed.
 
 What people get:
 
