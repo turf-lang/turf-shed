@@ -1708,7 +1708,7 @@ button.sidebar-link {
   text-underline-offset: 3px;
 }
 
-/* A thread can have many decisions, and the replies must stay readable below them. */
+/* A thread can lead to many decisions and known issues, and the replies must stay readable below them. */
 .thread-outcomes {
   flex: none;
   max-height: 35%;

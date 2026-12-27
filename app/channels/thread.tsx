@@ -1,9 +1,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { arrangeThread, lastEditable, selectMessages } from "../_lib/chat.ts";
-import type { ThreadDecision } from "../../src/decision.ts";
+import type { Message } from "../../src/message.ts";
 import { Chevron } from "../_ui/chevron.tsx";
 import { DecisionState } from "../_ui/decision-state.tsx";
+import { ThreadKnownIssueState } from "../_ui/known-issue-state.tsx";
 import Link from "../_ui/link.tsx";
 import { AgentHint } from "./agent-hint.tsx";
 import { LoadingMessages } from "../_ui/loading.tsx";
@@ -22,6 +23,7 @@ export function Thread({ id, conversation, chat, viewer, target }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const start = messages.get(id);
   const channelHref = `/channels/${channel}`;
+  const source = new URLSearchParams({ channel, thread: `${id}` });
 
   const entries = useMemo(
     () => (start ? arrangeThread(start, selectMessages(messages, id, thread.oldestId ?? 0), viewer, readThrough) : []),
@@ -54,16 +56,28 @@ export function Thread({ id, conversation, chat, viewer, target }: Props) {
           Thread
         </h2>
         {start && !start.deletedAt && (
-          <Link
-            className="icon-button pane-end"
-            href={`/decisions/new?${new URLSearchParams({ channel, thread: `${id}` })}`}
-            aria-label="Propose a decision from this thread"
-            title="Propose a decision from this thread"
-          >
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M4 4h12v12H4zM7 10.2l2.2 2.2L13.2 8" />
-            </svg>
-          </Link>
+          <>
+            <Link
+              className="icon-button pane-end"
+              href={`/known-issues/new?${source}`}
+              aria-label="Add a known issue from this thread"
+              title="Add a known issue from this thread"
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M10 6.5v4.3M10 13.4v.1" />
+              </svg>
+            </Link>
+            <Link
+              className="icon-button pane-end"
+              href={`/decisions/new?${source}`}
+              aria-label="Propose a decision from this thread"
+              title="Propose a decision from this thread"
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M4 4h12v12H4zM7 10.2l2.2 2.2L13.2 8" />
+              </svg>
+            </Link>
+          </>
         )}
         <Link className="icon-button pane-close pane-end" href={channelHref} aria-label="Close thread">
           <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -71,7 +85,7 @@ export function Thread({ id, conversation, chat, viewer, target }: Props) {
           </svg>
         </Link>
       </header>
-      {start && start.decisions.length > 0 && <Outcomes decisions={start.decisions} />}
+      {start && start.decisions.length + start.knownIssues.length > 0 && <Outcomes start={start} />}
       {thread.problem && (
         <MissingPane href={channelHref}>
           {thread.problem === "not-found" ? "There’s no thread here." : "This thread didn’t load."}
@@ -126,15 +140,24 @@ export function Thread({ id, conversation, chat, viewer, target }: Props) {
   );
 }
 
-/** Stays above the replies, so that nobody has to read a long thread to learn how it ended. */
-function Outcomes({ decisions }: { decisions: ThreadDecision[] }) {
+/** Stays above the replies, so that nobody has to read a long thread to learn what came of it. */
+function Outcomes({ start: { decisions, knownIssues } }: { start: Message }) {
   return (
-    <ul className="thread-outcomes" aria-label="Decisions from this thread">
+    <ul className="thread-outcomes" aria-label="What came of this thread">
       {decisions.map(({ id, outcome, state }) => (
-        <li key={id}>
+        <li key={`decision-${id}`}>
           <Link className="thread-outcome" href={`/decisions/${id}`}>
             <DecisionState state={state} />
             <strong>{outcome}</strong>
+            <Chevron direction="right" />
+          </Link>
+        </li>
+      ))}
+      {knownIssues.map((knownIssue) => (
+        <li key={`known-issue-${knownIssue.id}`}>
+          <Link className="thread-outcome" href={`/known-issues/${knownIssue.id}`}>
+            <ThreadKnownIssueState knownIssue={knownIssue} />
+            <strong>{knownIssue.problem}</strong>
             <Chevron direction="right" />
           </Link>
         </li>

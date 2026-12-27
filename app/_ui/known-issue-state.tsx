@@ -1,4 +1,4 @@
-import type { KnownIssueState as State } from "../../src/known-issue.ts";
+import type { KnownIssueState as State, ThreadKnownIssue } from "../../src/known-issue.ts";
 
 const LOOKS: Record<State | "workaround" | "no-workaround", { label: string; icon: string }> = {
   open: { label: "Open", icon: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M10 6.5v4.3M10 13.4v.1" },
@@ -10,14 +10,19 @@ const LOOKS: Record<State | "workaround" | "no-workaround", { label: string; ico
   "no-workaround": { label: "No workaround", icon: "M5 10h10" },
 };
 
-export function KnownIssueState({ state }: { state: keyof typeof LOOKS }) {
-  const { label, icon } = LOOKS[state];
+export function KnownIssueState({ state, label = LOOKS[state].label }: { state: keyof typeof LOOKS; label?: string }) {
   return (
     <span className="decision-state" data-state={state}>
       <svg viewBox="0 0 20 20" aria-hidden="true">
-        <path d={icon} />
+        <path d={LOOKS[state].icon} />
       </svg>
       {label}
     </span>
   );
+}
+
+/** For a thread or a channel, where nothing around it says that this is a known issue. */
+export function ThreadKnownIssueState({ knownIssue: { state, hasWorkaround } }: { knownIssue: ThreadKnownIssue }) {
+  const detail = state === "closed" ? "closed" : hasWorkaround ? "workaround" : "no workaround";
+  return <KnownIssueState state={state} label={`Known issue, ${detail}`} />;
 }
