@@ -635,6 +635,58 @@ h2.next {
   height: 168px;
 }
 
+/* Shown only when loading takes long enough to notice. */
+.loading-messages {
+  flex: 1;
+  display: grid;
+  align-content: end;
+  gap: 20px;
+  padding: 16px var(--gutter);
+  overflow: hidden;
+  animation: appear 200ms ease 300ms backwards;
+}
+
+.loading-message {
+  display: flex;
+  gap: var(--post-gap);
+  animation: loading-pulse 1.4s ease-in-out infinite alternate;
+}
+
+.loading-message .avatar {
+  background: var(--soft);
+}
+
+.loading-message > div {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  max-width: 720px;
+  padding-top: 6px;
+}
+
+.loading-message > div > span {
+  height: 12px;
+  max-width: 100%;
+  border-radius: var(--radius-small);
+  background: var(--soft);
+}
+
+.loading-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+
 .shell {
   display: grid;
   grid-template-columns: var(--sidebar) minmax(0, 1fr);
@@ -1208,8 +1260,10 @@ button.sidebar-link {
   min-height: 0;
 }
 
+/* A few messages sit by the message box, and more fill the space upwards. */
 .log {
   flex: 1;
+  align-content: safe end;
   padding-block: 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1770,6 +1824,18 @@ button.sidebar-link {
   }
 }
 
+@keyframes loading-pulse {
+  to {
+    opacity: 0.5;
+  }
+}
+
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
 @keyframes appear {
   from {
     opacity: 0;
@@ -2033,6 +2099,11 @@ button.sidebar-link {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .loading-message,
+  .spinner {
+    animation: none;
+  }
+
   .menu[data-animated] {
     animation: none;
   }

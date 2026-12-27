@@ -11,6 +11,7 @@ import { Thread } from "../channels/thread.tsx";
 import { useChat } from "../channels/use-chat.ts";
 import { ContextMenuProvider, copyLink, type MenuItem, usePageMenu } from "./context-menu.tsx";
 import { LoadResult } from "./load-result.tsx";
+import { LoadingMessages } from "./loading.tsx";
 import { PageFrame } from "./page-frame.tsx";
 import { PageTitle, UnreadContext } from "./page-title.tsx";
 import { Settings } from "./settings.tsx";
@@ -143,11 +144,10 @@ function Shell({ children }: { children: ReactNode }) {
           </PageFrame>
         )}
         {isChat && !failure && !isReady && (
-          <main className="pane chat-main pane-empty">
+          <main className="pane chat-main">
             <PageTitle />
-            <p className="loading quiet" role="status">
-              Loading
-            </p>
+            <div className="pane-header" />
+            <LoadingMessages />
           </main>
         )}
         {isChat && isReady && channel === null && (

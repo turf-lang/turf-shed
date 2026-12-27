@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { arrangeThread, lastEditable, selectMessages } from "../_lib/chat.ts";
 import { Chevron } from "../_ui/chevron.tsx";
 import { AgentHint } from "./agent-hint.tsx";
+import { LoadingMessages } from "../_ui/loading.tsx";
 import { Composer } from "./composer.tsx";
 import { MessageItem } from "./message-item.tsx";
 import { MessageLog } from "./message-log.tsx";
@@ -55,9 +56,7 @@ export function Thread({ id, conversation, chat, viewer }: Props) {
         </MissingPane>
       )}
       {!thread.problem && thread.oldestId === null && (
-        <p className="pane-empty quiet" role="status">
-          Loading
-        </p>
+        <LoadingMessages />
       )}
       {!thread.problem && thread.oldestId !== null && start && (
         <>

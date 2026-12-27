@@ -10,6 +10,7 @@ import { loadHandoffs } from "../_lib/load-handoff.ts";
 import { plainText } from "../_lib/notes.ts";
 import { findPlaces, listPlaces } from "../_lib/places.ts";
 import { formatAge } from "../_lib/time.ts";
+import { Loading } from "./loading.tsx";
 import { type FailureReason, failureReason, useApi } from "../_lib/use-api.ts";
 
 type Found = { messages: Message[]; handoffs: Handoff[] };
@@ -148,6 +149,7 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
     return options.length === 0 ? "Nothing matches. Try fewer letters." : "";
   }
 
+  const isWaiting = search ? search.status === "loading" : handoffs.status === "loading";
   return (
     <dialog
       ref={dialog}
@@ -194,7 +196,7 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
           ))}
         </ul>
         <p className="switcher-note quiet" role="status">
-          {describe()}
+          {isWaiting ? <Loading>{describe()}</Loading> : describe()}
         </p>
       </div>
     </dialog>

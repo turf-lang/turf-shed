@@ -5,6 +5,7 @@ import { getJson } from "../_lib/api.ts";
 import { formatMoment } from "../_lib/time.ts";
 import { useApi } from "../_lib/use-api.ts";
 import { Avatar } from "../_ui/avatar.tsx";
+import { Loading } from "../_ui/loading.tsx";
 import { MessageBody } from "./message-body.tsx";
 
 /** The button in a channel's header, and the list of pinned messages it opens. */
@@ -60,7 +61,7 @@ function PinList({ channel, viewer, close }: { channel: string; viewer: string; 
   if (pins.status !== "ready") {
     return (
       <p className="pins-note quiet" role="status">
-        {pins.status === "loading" ? "Loading" : "The pinned messages didn’t load. Close this and try again."}
+        {pins.status === "loading" ? <Loading /> : "The pinned messages didn’t load. Close this and try again."}
       </p>
     );
   }

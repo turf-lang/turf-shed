@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { arrange, lastEditable, selectMessages } from "../_lib/chat.ts";
 import { Chevron } from "../_ui/chevron.tsx";
+import { LoadingMessages } from "../_ui/loading.tsx";
 import { PageTitle } from "../_ui/page-title.tsx";
 import { Composer } from "./composer.tsx";
 import { MessageItem } from "./message-item.tsx";
@@ -38,9 +39,10 @@ export function Conversation({ channel, conversation, chat, viewer }: Props) {
       {!conversation && chat.problem === "not-found" && (
         <MissingPane href="/channels">There’s no channel with this name.</MissingPane>
       )}
-      {!conversation && chat.problem !== "not-found" && (
+      {!conversation && !chat.problem && <LoadingMessages />}
+      {!conversation && chat.problem && chat.problem !== "not-found" && (
         <p className="pane-empty quiet" role="status">
-          {chat.problem ? "This channel didn’t load. Trying again…" : "Loading"}
+          This channel didn’t load. Trying again…
         </p>
       )}
       {conversation && (
