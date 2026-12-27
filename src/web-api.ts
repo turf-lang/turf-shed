@@ -35,6 +35,8 @@ import {
 } from "./messages.ts";
 import { listNews } from "./news.ts";
 import { parseSearch, SEARCH_LIMIT } from "./search.ts";
+import { TOKEN_LIMIT } from "./token.ts";
+import { createToken, listTokens, revokeToken } from "./tokens.ts";
 
 export const webApi = new Hono<LoggedInEnv>();
 
@@ -57,6 +59,21 @@ webApi.patch("/me", async (c) => c.json({ about: await setAbout(c.env.DB, c.var.
 
 webApi.put("/me/status", announces("people"), async (c) =>
   c.json(await setStatus(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw))),
+);
+
+webApi.get("/me/tokens", async (c) => c.json({ tokens: await listTokens(c.env.DB, c.var.actor.memberId) }));
+
+webApi.post("/me/tokens", announces("people"), async (c) => {
+  const created = await createToken(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw));
+  return created
+    ? c.json(created, 201)
+    : c.json({ error: `You can have ${TOKEN_LIMIT} tokens that work; switch one off first` }, 409);
+});
+
+webApi.delete("/me/tokens/:id", announces("people"), async (c) =>
+  (await revokeToken(c.env.DB, c.var.actor.memberId, c.req.param("id")))
+    ? c.body(null, 204)
+    : c.json({ error: "You have no token with this id that works" }, 404),
 );
 
 webApi.get("/live", (c) =>

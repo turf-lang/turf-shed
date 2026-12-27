@@ -1,16 +1,15 @@
-import { generateToken, hashToken } from "../src/tokens.ts";
+import { InputError } from "../src/input.ts";
+import { TOKEN_DAYS } from "../src/token.ts";
+import { DAY_MS, generateToken, hashToken, parseAgentName } from "../src/tokens.ts";
 import { quote, removeAccess } from "./admin-sql.ts";
 import { fail, parseTarget, query as runQuery } from "./wrangler.ts";
-
-const DEFAULT_DAYS = 90;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const USAGE = `Usage (add --remote for the deployed database):
   pnpm admin add-member <name>
   pnpm admin set-email <member> <email>
   pnpm admin clear-email <member>
   pnpm admin remove-access <member>
-  pnpm admin create-token <member> <agent> [days, default ${DEFAULT_DAYS}]
+  pnpm admin create-token <member> <agent> [days, default ${TOKEN_DAYS}]
   pnpm admin list-tokens
   pnpm admin revoke-token <token id>
   pnpm admin set-handoff-channel <channel>
@@ -51,7 +50,8 @@ if (command === "add-member" && args.length === 1) {
   console.log(`${removed.name} can no longer sign in, and none of their agents' tokens work (${removed.tokens} did until now).
 Their messages and handoffs stay. Remove their email from your Cloudflare Access policy too.`);
 } else if (command === "create-token" && (args.length === 2 || args.length === 3)) {
-  const [member, agent, days = DEFAULT_DAYS] = args as [string, string, string?];
+  const [member, typedAgent, days = TOKEN_DAYS] = args as [string, string, string?];
+  const agent = readAgentName(typedAgent);
   const expires = new Date(now.getTime() + Number(days) * DAY_MS);
   if (!(expires > now)) fail("Days must be a positive number.");
 
@@ -93,4 +93,13 @@ Their messages and handoffs stay. Remove their email from your Cloudflare Access
   console.log("Published handoffs are no longer posted in a channel.");
 } else {
   fail(USAGE);
+}
+
+function readAgentName(typed: string): string {
+  try {
+    return parseAgentName(typed);
+  } catch (error) {
+    if (error instanceof InputError) fail(`The agent's ${error.message}.`);
+    throw error;
+  }
 }

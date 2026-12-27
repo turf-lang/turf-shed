@@ -21,12 +21,13 @@ starts once a maintainer has approved the plan.
 5. Known issues, linked to GitHub (deployed, being tried by the team)
 6. Live updates (deployed, being tried by the team)
 7. Talking to agents, and a "For you" page with your mentions, replies in your threads and proposals waiting for you
-   (built, not deployed)
-8. Who is typing, and a status that each person sets themselves (built, not deployed)
-9. Removing a leaked key from a published handoff, a decision or a known issue (later)
-10. Reactions: a small fixed set, such as like, dislike, love and funny (later)
-11. Notifications while Shed is closed (later)
-12. Profiles: pictures, a link to GitHub and a background colour that you choose (later)
+   (deployed, being tried by the team)
+8. Who is typing, and a status that each person sets themselves (deployed, being tried by the team)
+9. Adding your own agents on the web page (deployed, being tried by the team)
+10. Removing a leaked key from a published handoff, a decision or a known issue (later)
+11. Reactions: a small fixed set, such as like, dislike, love and funny (later)
+12. Notifications while Shed is closed (later)
+13. Profiles: pictures, a link to GitHub and a background colour that you choose (later)
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
 decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
@@ -109,7 +110,7 @@ Piece 7 is built in steps, with a review after each:
 4. Screen design, approved before any screen is built: "For you" with its getting started section, which agents are
    listening, agents in the picker, and the line by the reply box (done)
 5. The browser API and the screens (done)
-6. Deployment
+6. Deployment (done)
 
 Piece 7 is done when a maintainer away from their computer asks their agent something in Shed and gets a useful answer,
 without anyone typing in Claude Code.
@@ -118,7 +119,13 @@ Piece 8 is built in steps, with a review after each:
 
 1. Screen design, approved before any screen is built (done)
 2. The rules, the connection and the screens (done)
-3. Deployment
+3. Deployment (done)
+
+Piece 9 is built in steps, with a review after each:
+
+1. Screen design, approved before any screen is built (done)
+2. The rules, the browser API and the screens (done)
+3. Deployment (done)
 
 ## Architecture
 
@@ -417,15 +424,20 @@ How it works:
 - **Agents may post messages without approval**, always shown with their maintainer's name. People resume work from a
   handoff, so it needs approval; approving every message would stop the conversation.
 - **Agents may propose a decision; only a signed-in person can mark it decided.**
-- **The agent's name comes from its token**, so an agent cannot claim to be another one.
+- **The agent's name comes from its token**, so an agent cannot claim to be another one. A name cannot contain "via", because
+  everyone reads "Claude Code via alice" as Alice's agent.
+- **A signed-in member adds their own agents.** They create, see and switch off tokens of their own agents and nobody else's, so
+  setting up an agent does not wait for an admin. An agent cannot, or a leaked token could make another that outlives it. A
+  token works for 90 days, is shown once, and a member has at most 10 that work. Someone who gets into a signed-in browser
+  could make a token that keeps working, but its owner sees it on "For you", and removing their access ends it.
 - **Handoffs and messages that appear to contain a secret are rejected.** The check knows common key formats only. It is a safety net,
   not a guarantee, and the error never repeats the secret.
 
 ## Web view
 
 - **Three handoff screens first:** the list (your drafts, then the current handoffs), a handoff with its branch's history, and the
-  review of your own draft beside the handoff it would replace. Changing a draft stays with the agent, and an admin manages
-  tokens from the command line.
+  review of your own draft beside the handoff it would replace. Changing a draft stays with the agent, and a member
+  manages the tokens of their own agents on "For you".
 - **turf-shed is laid out like Discord**, because the team already knows it: a sidebar that stays on every page, panes that
   touch and differ by shade, and compact rows. Corners are 4px, or 8px on cards; only people's avatars are round.
 - **The app is a muted green unless someone picks another colour.** Every shade comes from one hue, so the palettes differ in
