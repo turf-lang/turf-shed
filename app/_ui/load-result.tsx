@@ -1,6 +1,6 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ApiState } from "../_lib/use-api.ts";
+import Link from "./link.tsx";
 import { Message } from "./message.tsx";
 import { PageTitle } from "./page-title.tsx";
 

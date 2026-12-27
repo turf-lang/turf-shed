@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { arrange, lastEditable, selectMessages } from "../_lib/chat.ts";
 import { Chevron } from "../_ui/chevron.tsx";
+import Link from "../_ui/link.tsx";
 import { LoadingMessages } from "../_ui/loading.tsx";
 import { PageTitle } from "../_ui/page-title.tsx";
 import { Composer } from "./composer.tsx";

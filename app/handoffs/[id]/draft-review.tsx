@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { branchHistory, changedFields } from "../../_lib/history.ts";
 import type { LoadedHandoff } from "../../_lib/load-handoff.ts";
 import { BackLink } from "../../_ui/back-link.tsx";
 import { HandoffSection } from "../../_ui/handoff-list.tsx";
 import { HandoffSheet } from "../../_ui/handoff-sheet.tsx";
+import Link from "../../_ui/link.tsx";
 import { NotFoundMessage } from "../../_ui/load-result.tsx";
 import { type Problem, useDraftReview } from "./use-draft-review.ts";
 

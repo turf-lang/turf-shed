@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { AnnouncedHandoff, Message } from "../../src/message.ts";
@@ -9,6 +8,7 @@ import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
 import { Avatar } from "../_ui/avatar.tsx";
 import { Author, Profile } from "../_ui/people.tsx";
 import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
+import Link from "../_ui/link.tsx";
 import { MessageBody } from "./message-body.tsx";
 import { MessageEditor } from "./message-editor.tsx";
 import { countReplies } from "./thread.tsx";

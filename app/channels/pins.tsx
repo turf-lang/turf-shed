@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { useCallback, useId, useRef, useState } from "react";
 import { type Message, PIN_LIMIT } from "../../src/message.ts";
 import { getJson } from "../_lib/api.ts";
 import { formatMoment } from "../_lib/time.ts";
 import { useApi } from "../_lib/use-api.ts";
 import { Avatar } from "../_ui/avatar.tsx";
+import Link from "../_ui/link.tsx";
 import { Author, Profile } from "../_ui/people.tsx";
 import { Loading } from "../_ui/loading.tsx";
 import { MessageBody } from "./message-body.tsx";

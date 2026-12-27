@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../_ui/link.tsx";
 
 export function MissingPane({ children, href }: { children: string; href: string }) {
   return (

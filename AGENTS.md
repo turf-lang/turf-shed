@@ -31,6 +31,7 @@ maintainer has approved that exact command.
 - `app/`: the web pages (Next.js App Router), with their own `tsconfig.json`. They get data only from `/api`. `_ui/` holds
   shared components, and `_lib/` the data loading and the logic that tests cover.
 - `app/_ui/app-shell.tsx`: the sidebar and chat, which stay in place between all pages.
+- `app/_ui/link.tsx`: the link every page uses, which loads nothing before it is chosen.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
 - `app/channels/`: chat. `use-chat.ts` loads and polls the channel list and the messages.
 - `app/handoffs/`: the handoff list, and a handoff's page or review.

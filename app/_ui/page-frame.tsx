@@ -1,6 +1,6 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { Chevron } from "./chevron.tsx";
+import Link from "./link.tsx";
 
 export function PageFrame({ title, children }: { title: string; children: ReactNode }) {
   return (

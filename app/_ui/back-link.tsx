@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Chevron } from "./chevron.tsx";
+import Link from "./link.tsx";
 
 export function BackLink() {
   return (

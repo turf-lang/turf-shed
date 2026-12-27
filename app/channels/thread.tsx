@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { arrangeThread, lastEditable, selectMessages } from "../_lib/chat.ts";
 import { Chevron } from "../_ui/chevron.tsx";
+import Link from "../_ui/link.tsx";
 import { AgentHint } from "./agent-hint.tsx";
 import { LoadingMessages } from "../_ui/loading.tsx";
 import { Composer } from "./composer.tsx";

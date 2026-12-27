@@ -70,6 +70,8 @@ another app.
 - **Scripts are local by default.** Only `--remote` reaches the deployed database.
 - **Cost:** a small team should fit Cloudflare's free plan, and features are designed to keep it that way. Access asks for
   payment details even on its free plan.
+- **A page loads only when someone opens it.** Next.js loads every link in view ahead of time, and each of those counts as a
+  request. Reading down a list of 50 handoffs cost about 60 of them, for pages that nobody had asked for.
 - **Cloudflare keeps the Worker's errors for 7 days, and no record of ordinary requests.** Such a record would hold people's
   IP addresses, and the free plan stops storing logs for the day after 0.5 GB. Logs never hold message text, emails or
   tokens, because everyone with access to the Cloudflare account can read them.

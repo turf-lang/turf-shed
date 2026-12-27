@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import type { Handoff } from "../../src/handoff.ts";
@@ -7,6 +6,7 @@ import { ApiError, createChannel, getJson } from "../_lib/api.ts";
 import { Avatar } from "./avatar.tsx";
 import { copyLink, type MenuItem, openInNewTab, useContextMenu } from "./context-menu.tsx";
 import { HomeLink } from "./home-link.tsx";
+import Link from "./link.tsx";
 
 type Props = {
   /** Null until the list has loaded. */
