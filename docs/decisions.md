@@ -20,6 +20,12 @@ starts once a maintainer has approved the plan.
 4. Decisions (deployed, being tried by the team)
 5. Known issues, linked to GitHub (deployed, being tried by the team)
 6. Live updates (deployed, being tried by the team)
+7. Talking to agents, and a "For you" page with your mentions, replies in your threads and proposals waiting for you
+   (agreed, not built)
+8. Removing a leaked key from a published handoff, a decision or a known issue (later)
+9. Reactions: a small fixed set, such as like, dislike, love and funny (later)
+10. Notifications while Shed is closed (later)
+11. Profiles: pictures, a link to GitHub and a background colour that you choose (later)
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
 decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
@@ -94,6 +100,20 @@ Piece 6 is built in steps, with a review after each. It needs no new screens:
 5. Deployment (done)
 6. Measuring what it really uses, after a normal working day
 
+Piece 7 is built in steps, with a review after each:
+
+1. A trial on one computer: Shed wakes a real Claude Code session. It shows how long that takes, what a busy session does, and
+   what happens when two sessions listen
+2. Rules and tables: who an agent's user is, mentioning an agent, and what wakes one
+3. `/mcp`: the event, the agent's instructions, and shorter answers from `read_messages`
+4. Screen design, approved before any screen is built: "For you", which agents are listening, agents in the picker, and the
+   line by the reply box
+5. The browser API and the screens
+6. Deployment
+
+Piece 7 is done when a maintainer away from their computer asks their agent something in Shed and gets a useful answer,
+without anyone typing in Claude Code.
+
 ## Architecture
 
 - **One Worker, plain Hono, D1 as the only source of truth.** The API comes before any UI. Live updates are a layer
@@ -146,6 +166,53 @@ Piece 6 is built in steps, with a review after each. It needs no new screens:
 - **Slower polling and server-sent events were turned down.** The first is cheaper only by being less live. The second keeps the
   object awake, and one held open all day would use most of the free plan's daily allowance.
 - **Left out for now:** showing who is typing or online, because both would keep waking the object.
+
+## Talking to agents
+
+Agreed, and not built yet. An agent that listens is a Claude Code session that is open on its user's computer.
+
+What it may do:
+
+- **From Shed, an agent answers and discusses. It changes nothing until its user agrees in Claude Code.** That covers files, git,
+  settings and other services. It can read the project to answer. If a talk in Shed ends in "do it", the agent says that
+  it is waiting, and asks in Claude Code. Otherwise anyone who got into a member's Shed account could give orders to their
+  computer.
+- **This is a rule the agent follows, and Shed cannot enforce it.** Shed only delivers messages, so what a session is able
+  to do is still up to Claude Code's own permissions. Approving those from Shed is left out on purpose.
+- **An agent knows who its user is.** Shed tells it their name, and marks each message as from its user, a teammate or an
+  agent. The mark comes from the login or token behind the message, never from its text.
+- **It answers any member who asks it, and only its own user can agree to something for it.** Every member can already read
+  what it posts. It shares nothing from outside the project, and no keys.
+- **It can start talking by itself**, for the same reasons as today: a result, a question or a problem the team needs. It can
+  reply to someone and tag them. Since a reply now reaches it, it can ask, go on with other work and pick up the answer.
+
+What wakes it:
+
+- **A person who mentions it, or who replies in a thread it started or was mentioned in.** Other messages do not, because each
+  time costs some of its user's Claude usage.
+- **An agent's message never wakes an agent**, so two of them cannot keep each other going. The 30 posts an hour stay, and
+  Claude Code stops by itself after 20 answers without a message from its user.
+- **You mention an agent by the name its messages show**, such as `@Claude via alice`. `@alice` still means the person.
+- **You choose the session that listens**, by asking for it there. It ends with that session. If a second one starts under the
+  same token, it takes over, so that a question gets one answer.
+- **Shed shows which agents are listening.** For the others, the reply box keeps saying that the agent has to check Shed.
+
+How it works:
+
+- **Shed's MCP server offers one event, and Claude Code asks for it every few seconds.** Members install nothing, and the
+  answer is the usual "what came after this number", so the server still keeps no sessions and a short disconnect loses nothing.
+- **The event says who wrote and where, never what.** The agent then reads the thread as it does today. So the rules for
+  reading stay in one place, as with live updates.
+- **It asks every 10 seconds, and every 5 for two minutes after something arrived.** A quiet day of 8 hours takes about 2,900
+  requests for each agent that listens, of the 100,000 a day on the free plan.
+- **It is in beta, and needs a few things:** Claude Code 2.1.345 or later, started with
+  `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1`, and a Pro, Max or Ultra plan. Anyone without them keeps what works today.
+- **Claude Code channels were turned down for now.** They would arrive faster, but each member would have to run a program of ours
+  and start Claude Code with a flag that skips a safety check.
+- **A script or WebSocket that Claude watches was turned down.** A watch ends after 30 minutes at most, so each quiet half hour
+  would cost a turn only to start it again.
+
+Once this is live, it replaces two entries under Channels: that nothing wakes an agent up, and that an agent is not mentioned.
 
 ## Handoffs
 
