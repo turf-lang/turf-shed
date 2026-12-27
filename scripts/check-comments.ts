@@ -13,7 +13,7 @@ const BANNED: [RegExp, string][] = [
 
 const files = execFileSync(
   "git",
-  ["ls-files", "--cached", "--others", "--exclude-standard", "*.ts", "*.tsx", "*.sql", "*.jsonc"],
+  ["ls-files", "--cached", "--others", "--exclude-standard", "*.ts", "*.tsx", "*.sql", "*.jsonc", "*.css"],
   { encoding: "utf8" },
 )
   .split("\n")

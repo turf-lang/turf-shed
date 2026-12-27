@@ -1,0 +1,50 @@
+const COMMON_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "same-origin",
+  // For browsers that do not know frame-ancestors.
+  "X-Frame-Options": "DENY",
+};
+
+const DATA_POLICY = "default-src 'none'; frame-ancestors 'none'";
+
+/** Only scripts from this site, or marked with the page's nonce, may run. */
+function pagePolicy(nonce: string, isDevelopment: boolean): string {
+  return [
+    "default-src 'self'",
+    // React uses eval in development only, for its error messages.
+    `script-src 'self' 'nonce-${nonce}'${isDevelopment ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    // Another site could otherwise lay its own page over ours and steal a click on Publish.
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
+export function secureData(response: Response): Response {
+  return withHeaders(response, DATA_POLICY);
+}
+
+/** Next.js takes the nonce for its own scripts from the policy on the request. The layout reads `x-nonce`. */
+export async function securePage(
+  request: Request,
+  isDevelopment: boolean,
+  servePage: (request: Request) => Response | Promise<Response>,
+): Promise<Response> {
+  const nonce = btoa(crypto.randomUUID());
+  const policy = pagePolicy(nonce, isDevelopment);
+  const marked = new Request(request);
+  marked.headers.set("x-nonce", nonce);
+  marked.headers.set("Content-Security-Policy", policy);
+  return withHeaders(await servePage(marked), policy);
+}
+
+function withHeaders(response: Response, policy: string): Response {
+  // The development server's live reload connects this way, and has no page to protect.
+  if (response.webSocket) return response;
+  const secured = new Response(response.body, response);
+  for (const [name, value] of Object.entries(COMMON_HEADERS)) secured.headers.set(name, value);
+  secured.headers.set("Content-Security-Policy", policy);
+  return secured;
+}

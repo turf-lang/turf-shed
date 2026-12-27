@@ -1,18 +1,21 @@
 # turf-shed
 
 A small, self-hosted app where a team's maintainers and their agents share project state: handoffs first, then
-decisions, channels and known issues. One Cloudflare Worker (Hono, TypeScript) with D1 for storage.
+channels, decisions and known issues. One Cloudflare Worker (Hono, Next.js, TypeScript) with D1 for storage.
 
 `docs/decisions.md` records what is agreed and why, and which piece is being built. Read it before proposing a change
 of direction.
 
 ## Commands
 
-- `pnpm dev`: the Worker on http://localhost:8787, with a local D1 database under `.wrangler/`.
+- `pnpm dev`: the app on http://localhost:8787, with live reload and a local D1 database under `.wrangler/`. The Next.js
+  server behind it uses port 3000.
 - `pnpm db:migrate`: apply `migrations/` to the local database. Tests apply them to their own.
-- `pnpm admin`: add members, and create, list or revoke tokens.
+- `pnpm admin`: add members, set the email they sign in with, create, list or revoke tokens,
+  remove a member's access, and choose the channel where handoffs are posted.
 - `pnpm backup`: export the database to `backups/`.
-- `pnpm ship`: a dry run of a deployment. With `--remote` it applies migrations and deploys.
+- `pnpm ship`: builds the app and does a dry run of a deployment. With `--remote` it runs the checks,
+  builds, takes a backup, applies migrations and deploys, and stops at the first step that fails.
 
 - `pnpm check`: comment check, typecheck and tests. Run it before every commit.
 - `pnpm test`, `pnpm typecheck`, `pnpm check:comments`: the same steps one at a time.
@@ -22,17 +25,40 @@ maintainer has approved that exact command.
 
 ## Layout
 
-- `src/index.ts`: the Worker's entry point.
+- `src/index.ts`: the routes. The APIs own `/health`, `/v1`, `/mcp` and `/api`; every other address is a page.
+- `src/worker.ts`: the deployed entry point, with the built pages. `src/dev-worker.ts`: the local one, which gets pages
+  from the Next.js dev server. Tests use neither.
+- `app/`: the web pages (Next.js App Router), with their own `tsconfig.json`. They get data only from `/api`. `_ui/` holds
+  shared components, and `_lib/` the data loading and the logic that tests cover.
+- `app/_ui/app-shell.tsx`: the sidebar and chat, which stay in place between all pages.
+- `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
+- `app/channels/`: chat. `use-chat.ts` loads and polls the channel list and the messages.
+- `app/handoffs/`: the handoff list, and a handoff's page or review.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
-- `src/mcp.ts`: the MCP server at `/mcp`: four tools, and the instructions agents receive.
-- `src/auth.ts`: the token check that both doors use.
+- `src/mcp.ts`: the MCP server at `/mcp`: its tools, and the instructions agents receive.
+- `src/web-api.ts`: the browser's API under `/api`, for signed-in people. Publishing, discarding, creating
+  channels, and editing, pinning and deleting messages, exist only here.
+- `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel routes, request parsing and error responses.
+- `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
+- `src/login.ts`: verifying a Cloudflare Access login. `src/access-keys.ts`: fetching and keeping the keys that sign it. `src/members.ts`: finding the member it belongs to, and everyone's profiles. `src/person.ts`: the shape of a profile, shared with the pages.
+- `src/security.ts`: the security headers on every response, and the nonce that lets a page run its own scripts.
+- `src/local.ts`: whether a request is to the developer's own computer.
+- `src/handoff.ts`: the shape of a handoff, shared with the pages.
 - `src/handoffs.ts`: every handoff rule and query. Doors to the app call these functions and add no rules of their own.
-- `src/handoff-input.ts`: what a valid handoff looks like. `src/secrets.ts`: the secrets it must not contain.
+- `src/message.ts`, `src/messages.ts`, `src/message-input.ts`: the same three parts for channels and messages.
+- `src/search.ts`: what can be searched for. The queries are in `src/messages.ts` and `src/handoffs.ts`.
+- `src/mentions.ts`: finding `@Name` in a message, shared with the pages.
+- `src/handoff-input.ts`: what a valid handoff looks like. `src/input.ts`: the checks it shares with messages.
+- `src/secrets.ts`: the secrets that stored text must not contain.
 - `src/tokens.ts`: creating, hashing and checking agent tokens.
 - `migrations/`: the D1 schema. Constraints and triggers back up the rules in `src/`.
 - `tests/`: Vitest, run inside the Workers runtime with a real local D1.
 - `scripts/`: developer tools that run on Node, never in the Worker.
+- `scripts/admin-sql.ts`: the SQL behind `pnpm admin remove-access`, apart from the command so that tests can run it.
+- `scripts/dev.ts`: starts both local servers.
 - `scripts/wrangler.ts`: runs Wrangler for the other scripts, and builds the deployment config from `.env.deploy`.
+- `.github/workflows/check.yml`: runs `pnpm check` on pull requests and on pushes to `master`.
+- `.github/dependabot.yml`: suggests updates for the actions that the workflow pins.
 - `docs/decisions.md`: agreed decisions and the build order.
 
 Update this list in the same commit that makes it wrong.
@@ -110,3 +136,21 @@ past the check, and do not loosen the check without a maintainer's agreement.
 - Title: `type(scope): summary (@username)`, with `feat`, `fix`, `test`, `docs`, `refactor` or `misc`, an optional
   scope, and the committer's `git config user.name`.
 - No `Co-Authored-By` trailer or other AI attribution.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

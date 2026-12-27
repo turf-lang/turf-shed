@@ -1,0 +1,360 @@
+import type { Actor } from "./handoffs.ts";
+import { listMembers } from "./members.ts";
+import { findMentions } from "./mentions.ts";
+import { type AnnouncedHandoff, type Channel, type Message, MESSAGE_PAGE, PIN_LIMIT } from "./message.ts";
+import { parseChannelName, parseEdit, parseMessage, parseRange } from "./message-input.ts";
+import { hasEveryWord, SEARCH_LIMIT } from "./search.ts";
+
+export const AGENT_HOURLY_LIMIT = 30;
+
+const HOUR_MS = 60 * 60 * 1000;
+
+export type PostResult =
+  | { outcome: "posted"; message: Message }
+  | { outcome: "channel_not_found" }
+  | { outcome: "thread_not_found" }
+  | { outcome: "too_many" };
+
+export const NO_SUCH_MESSAGES = "There is no such channel, or no such thread in it";
+
+export const POST_ERRORS: Record<Exclude<PostResult["outcome"], "posted">, string> = {
+  channel_not_found: "There is no such channel",
+  thread_not_found: "There is no such thread in this channel; use the id of a message that is not a reply",
+  too_many: `An agent can post ${AGENT_HOURLY_LIMIT} messages an hour; wait before posting again`,
+};
+
+/** Pass `cursor` to `listChanges` to read what changes later. */
+export type MessagePage = { messages: Message[]; cursor: number };
+
+const SELECT_MESSAGES = `
+  SELECT
+    m.id, c.name AS channel, m.thread_id AS threadId, a.name AS author, m.agent, m.body,
+    (SELECT COUNT(*) FROM messages r
+      WHERE r.thread_id = COALESCE(m.thread_id, m.id) AND r.deleted_at IS NULL) AS replyCount,
+    (SELECT r.created_at FROM messages r
+      WHERE r.thread_id = COALESCE(m.thread_id, m.id) AND r.deleted_at IS NULL
+      ORDER BY r.id DESC LIMIT 1) AS lastReplyAt,
+    m.created_at AS createdAt, m.edited_at AS editedAt, m.pinned_at AS pinnedAt, p.name AS pinnedBy,
+    m.deleted_at AS deletedAt, m.change_order AS changeOrder,
+    h.id AS handoffId, h.repo, h.branch, h.next,
+    (SELECT json_group_array(n.name) FROM members n
+      WHERE n.id IN (SELECT value FROM json_each(m.mentions))) AS mentions
+  FROM messages m
+  JOIN channels c ON c.id = m.channel_id
+  JOIN members a ON a.id = m.author_id
+  LEFT JOIN members p ON p.id = m.pinned_by
+  LEFT JOIN handoffs h ON h.id = m.handoff_id AND h.publish_order IS NOT NULL AND m.deleted_at IS NULL`;
+
+/** For a query with a channel `c`, the member `?1` and their channel_reads row `r`. */
+const IS_UNREAD = `
+  m.channel_id = c.id AND m.id > COALESCE(r.last_read_id, 0) AND m.deleted_at IS NULL
+  AND NOT (m.author_id = ?1 AND m.agent IS NULL)`;
+
+const NEXT_CHANGE = "(SELECT COALESCE(MAX(change_order), 0) + 1 FROM messages)";
+
+type MessageRow = Omit<Message, "handoff" | "mentions"> &
+  Omit<AnnouncedHandoff, "id"> & { handoffId: string | null; mentions: string; changeOrder: number };
+
+const toMessage = ({ changeOrder, handoffId, repo, branch, next, mentions, ...message }: MessageRow): Message => ({
+  ...message,
+  mentions: JSON.parse(mentions),
+  handoff: handoffId === null ? null : { id: handoffId, repo, branch, next },
+});
+
+/** Returns null when the name is taken. */
+export async function createChannel(db: D1Database, name: unknown): Promise<string | null> {
+  return db
+    .prepare("INSERT INTO channels (name, created_at) VALUES (?1, ?2) ON CONFLICT (name) DO NOTHING RETURNING name")
+    .bind(parseChannelName(name), new Date().toISOString())
+    .first<string>("name");
+}
+
+export async function listChannels(db: D1Database, memberId: string): Promise<Channel[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT
+        c.name,
+        COALESCE((SELECT MAX(change_order) FROM messages WHERE channel_id = c.id), 0) AS cursor,
+        EXISTS (SELECT 1 FROM messages m WHERE ${IS_UNREAD}) AS unread,
+        COALESCE(r.last_read_id, 0) AS lastReadId,
+        COALESCE((
+          SELECT MAX(message_id) FROM message_mentions
+          WHERE member_id = ?1 AND channel_id = c.id AND message_id > COALESCE(r.last_read_id, 0)
+        ), 0) AS mentionId
+      FROM channels c
+      LEFT JOIN channel_reads r ON r.channel_id = c.id AND r.member_id = ?1
+      ORDER BY c.id`,
+    )
+    .bind(memberId)
+    .all<Omit<Channel, "unread"> & { unread: number }>();
+  return results.map((row) => ({ ...row, unread: row.unread === 1 }));
+}
+
+/** Reads later changes, one thread, or the newest messages, depending on the range. Returns null when the channel or
+ * the thread does not exist. */
+export async function readMessages(db: D1Database, channel: string, input: Record<string, unknown>) {
+  const { after, before, thread } = parseRange(input);
+  if (after !== undefined) return listChanges(db, channel, after);
+  if (thread !== undefined) return readThread(db, channel, thread, before);
+  return listMessages(db, channel, before);
+}
+
+/** The newest messages outside threads, oldest first. `before` is a message id, for reading further back.
+ * Returns null when there is no such channel. */
+export async function listMessages(db: D1Database, channel: string, before?: number): Promise<MessagePage | null> {
+  // A batch is one transaction, so no message can land between the cursor and the page.
+  const [latest, page] = await db.batch<{ cursor: number } | MessageRow>([
+    db
+      .prepare(
+        `SELECT COALESCE((SELECT MAX(change_order) FROM messages WHERE channel_id = c.id), 0) AS cursor
+        FROM channels c WHERE c.name = ?1`,
+      )
+      .bind(channel),
+    db
+      .prepare(
+        `${SELECT_MESSAGES}
+        WHERE c.name = ?1 AND m.thread_id IS NULL AND (?2 IS NULL OR m.id < ?2)
+        ORDER BY m.id DESC LIMIT ${MESSAGE_PAGE}`,
+      )
+      .bind(channel, before ?? null),
+  ]);
+  const found = latest!.results[0] as { cursor: number } | undefined;
+  return found ? { messages: (page!.results as MessageRow[]).reverse().map(toMessage), cursor: found.cursor } : null;
+}
+
+/** Messages and replies posted, edited, pinned or deleted after the cursor, in the order that happened. A full page may have more
+ * after it. Returns null when there is no such channel. */
+export async function listChanges(db: D1Database, channel: string, after: number): Promise<MessagePage | null> {
+  if (!(await findChannelId(db, channel))) return null;
+  const { results } = await db
+    .prepare(
+      `${SELECT_MESSAGES}
+      WHERE c.name = ?1 AND m.change_order > ?2
+      ORDER BY m.change_order LIMIT ${MESSAGE_PAGE}`,
+    )
+    .bind(channel, after)
+    .all<MessageRow>();
+  return { messages: results.map(toMessage), cursor: results.at(-1)?.changeOrder ?? after };
+}
+
+/** The message that started a thread and its newest replies, oldest first. Returns null unless `id` started a thread
+ * or could start one. */
+export async function readThread(
+  db: D1Database,
+  channel: string,
+  id: number,
+  before?: number,
+): Promise<{ message: Message; replies: Message[] } | null> {
+  const message = await db
+    .prepare(`${SELECT_MESSAGES} WHERE c.name = ?1 AND m.id = ?2 AND m.thread_id IS NULL`)
+    .bind(channel, id)
+    .first<MessageRow>();
+  if (!message) return null;
+
+  const { results } = await db
+    .prepare(
+      `${SELECT_MESSAGES}
+      WHERE m.thread_id = ?1 AND (?2 IS NULL OR m.id < ?2)
+      ORDER BY m.id DESC LIMIT ${MESSAGE_PAGE}`,
+    )
+    .bind(id, before ?? null)
+    .all<MessageRow>();
+  return { message: toMessage(message), replies: results.reverse().map(toMessage) };
+}
+
+/** The newest messages and replies that hold every word. Posts that only announce a handoff are left out, because the
+ * handoff itself is searched. */
+export async function searchMessages(db: D1Database, words: string[]): Promise<Message[]> {
+  const { results } = await db
+    .prepare(
+      `${SELECT_MESSAGES}
+      WHERE m.deleted_at IS NULL AND m.handoff_id IS NULL AND ${hasEveryWord("m.body", "?1")}
+      ORDER BY m.id DESC LIMIT ${SEARCH_LIMIT}`,
+    )
+    .bind(JSON.stringify(words))
+    .all<MessageRow>();
+  return results.map(toMessage);
+}
+
+export async function postMessage(
+  db: D1Database,
+  actor: Actor,
+  channel: string,
+  input: unknown,
+): Promise<PostResult> {
+  const { body, thread } = parseMessage(input);
+  const channelId = await findChannelId(db, channel);
+  if (!channelId) return { outcome: "channel_not_found" };
+  if (thread !== undefined && !(await startsThread(db, channelId, thread))) return { outcome: "thread_not_found" };
+
+  // The limit is part of the insert, so messages sent at the same moment cannot all pass it.
+  const now = new Date();
+  const insert = db
+    .prepare(
+      `INSERT INTO messages (channel_id, thread_id, author_id, agent, token_id, body, created_at, mentions, change_order)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${NEXT_CHANGE}
+      WHERE ?5 IS NULL
+        OR (SELECT COUNT(*) FROM messages WHERE token_id = ?5 AND created_at > ?8) < ${AGENT_HOURLY_LIMIT}
+      RETURNING id`,
+    )
+    .bind(
+      channelId,
+      thread ?? null,
+      actor.memberId,
+      actor.agent,
+      actor.tokenId,
+      body,
+      now.toISOString(),
+      new Date(now.getTime() - HOUR_MS).toISOString(),
+      await mentionedIn(db, body),
+    );
+  const [inserted] = await db.batch<{ id: number }>(
+    actor.agent === null ? [insert, skipOwnMessage(db, actor.memberId)] : [insert],
+  );
+  const id = inserted!.results[0]?.id;
+  if (id === undefined) return { outcome: "too_many" };
+
+  const message = await db.prepare(`${SELECT_MESSAGES} WHERE m.id = ?1`).bind(id).first<MessageRow>();
+  return { outcome: "posted", message: toMessage(message!) };
+}
+
+/** Belongs in the batch that publishes the handoff at `publishedAt`. It posts nothing when that batch did not publish it,
+ * or when no channel has been chosen for handoffs. */
+export function announceHandoff(
+  db: D1Database,
+  memberId: string,
+  handoffId: string,
+  publishedAt: string,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO messages (channel_id, author_id, handoff_id, body, created_at, change_order)
+      SELECT chosen.channel_id, h.author_id, h.id, 'Published a handoff', h.published_at, ${NEXT_CHANGE}
+      FROM handoffs h JOIN handoff_channel chosen
+      WHERE h.id = ?1 AND h.author_id = ?2 AND h.published_at = ?3
+        AND NOT EXISTS (SELECT 1 FROM messages WHERE handoff_id = h.id)`,
+    )
+    .bind(handoffId, memberId, publishedAt);
+}
+
+/** Belongs at the end of a batch in which a member posts. It moves their read mark past that message, unless something
+ * unread comes before it. Otherwise `listChannels` would step over all their own messages each time. */
+export function skipOwnMessage(db: D1Database, memberId: string): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO channel_reads (member_id, channel_id, last_read_id)
+      SELECT ?1, c.id, own.id
+      FROM messages own
+      JOIN channels c ON c.id = own.channel_id
+      LEFT JOIN channel_reads r ON r.channel_id = c.id AND r.member_id = ?1
+      WHERE own.id = (SELECT MAX(id) FROM messages) AND own.author_id = ?1 AND own.agent IS NULL
+        AND NOT EXISTS (SELECT 1 FROM messages m WHERE ${IS_UNREAD})
+      ON CONFLICT (member_id, channel_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)`,
+    )
+    .bind(memberId);
+}
+
+/** Replaces the text and keeps no copy of the old one. Returns null unless the member typed the message themselves. */
+export async function editMessage(db: D1Database, memberId: string, id: number, input: unknown): Promise<Message | null> {
+  const body = parseEdit(input);
+  const { meta } = await db
+    .prepare(
+      `UPDATE messages SET body = ?3, edited_at = ?4, mentions = ?5, change_order = ${NEXT_CHANGE}
+      WHERE id = ?1 AND author_id = ?2 AND agent IS NULL AND handoff_id IS NULL AND deleted_at IS NULL`,
+    )
+    .bind(id, memberId, body, new Date().toISOString(), await mentionedIn(db, body))
+    .run();
+  if (meta.changes === 0) return null;
+  const message = await db.prepare(`${SELECT_MESSAGES} WHERE m.id = ?1`).bind(id).first<MessageRow>();
+  return toMessage(message!);
+}
+
+export type PinResult = { outcome: "done"; message: Message } | { outcome: "not_found" } | { outcome: "too_many" };
+
+/** Any member can pin or unpin any message. Repeating either changes nothing, and keeps who pinned it first. */
+export async function setPinned(db: D1Database, memberId: string, id: number, isPinned: boolean): Promise<PinResult> {
+  const change = isPinned
+    ? db
+        .prepare(
+          `UPDATE messages SET pinned_at = ?2, pinned_by = ?3, change_order = ${NEXT_CHANGE}
+          WHERE id = ?1 AND deleted_at IS NULL AND pinned_at IS NULL AND (
+            SELECT COUNT(*) FROM messages other
+            WHERE other.channel_id = messages.channel_id AND other.pinned_at IS NOT NULL
+          ) < ${PIN_LIMIT}`,
+        )
+        .bind(id, new Date().toISOString(), memberId)
+    : db
+        .prepare(
+          `UPDATE messages SET pinned_at = NULL, pinned_by = NULL, change_order = ${NEXT_CHANGE}
+          WHERE id = ?1 AND pinned_at IS NOT NULL`,
+        )
+        .bind(id);
+  await change.run();
+
+  const message = await db
+    .prepare(`${SELECT_MESSAGES} WHERE m.id = ?1 AND m.deleted_at IS NULL`)
+    .bind(id)
+    .first<MessageRow>();
+  if (!message) return { outcome: "not_found" };
+  if (isPinned && message.pinnedAt === null) return { outcome: "too_many" };
+  return { outcome: "done", message: toMessage(message) };
+}
+
+/** The latest pin first. Returns null when there is no such channel. */
+export async function listPins(db: D1Database, channel: string): Promise<Message[] | null> {
+  if (!(await findChannelId(db, channel))) return null;
+  const { results } = await db
+    .prepare(`${SELECT_MESSAGES} WHERE c.name = ?1 AND m.pinned_at IS NOT NULL ORDER BY m.pinned_at DESC, m.id DESC`)
+    .bind(channel)
+    .all<MessageRow>();
+  return results.map(toMessage);
+}
+
+/** Erases the text and leaves the message's place. Returns false unless the member or one of their agents wrote it. */
+export async function deleteMessage(db: D1Database, memberId: string, id: number): Promise<boolean> {
+  const { meta } = await db
+    .prepare(
+      `UPDATE messages SET body = '', deleted_at = ?3, pinned_at = NULL, pinned_by = NULL, mentions = NULL,
+        change_order = ${NEXT_CHANGE}
+      WHERE id = ?1 AND author_id = ?2 AND deleted_at IS NULL`,
+    )
+    .bind(id, memberId, new Date().toISOString())
+    .run();
+  return meta.changes > 0;
+}
+
+/** Marks everything a reader had seen at `cursor` as read, and never moves the mark back. Returns false when there was
+ * nothing in the channel to read. */
+export async function markRead(db: D1Database, memberId: string, channel: string, cursor: number): Promise<boolean> {
+  const { meta } = await db
+    .prepare(
+      `INSERT INTO channel_reads (member_id, channel_id, last_read_id)
+      SELECT ?1, c.id, m.id FROM channels c JOIN messages m ON m.channel_id = c.id
+      WHERE c.name = ?2 AND m.change_order <= ?3
+      ORDER BY m.id DESC LIMIT 1
+      ON CONFLICT (member_id, channel_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)`,
+    )
+    .bind(memberId, channel, cursor)
+    .run();
+  return meta.changes > 0;
+}
+
+/** The ids to store with a message, or null when it mentions nobody. */
+async function mentionedIn(db: D1Database, body: string): Promise<string | null> {
+  if (!body.includes("@")) return null;
+  const members = await listMembers(db);
+  const names = new Set(findMentions(body, members.map(({ name }) => name)).map(({ name }) => name));
+  return names.size > 0 ? JSON.stringify(members.filter(({ name }) => names.has(name)).map(({ id }) => id)) : null;
+}
+
+async function findChannelId(db: D1Database, name: string): Promise<number | null> {
+  return db.prepare("SELECT id FROM channels WHERE name = ?1").bind(name).first<number>("id");
+}
+
+async function startsThread(db: D1Database, channelId: number, id: number): Promise<boolean> {
+  const found = await db
+    .prepare("SELECT 1 FROM messages WHERE id = ?1 AND channel_id = ?2 AND thread_id IS NULL")
+    .bind(id, channelId)
+    .first();
+  return found !== null;
+}

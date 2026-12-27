@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, test } from "vitest";
-import app from "../src/index.ts";
+import { app } from "./app.ts";
+import { getHandoff, publishDraft } from "../src/handoffs.ts";
+import { AGENT_HOURLY_LIMIT } from "../src/messages.ts";
 import { generateToken } from "../src/tokens.ts";
 import { addToken, db, resetDatabase } from "./database.ts";
 
@@ -46,7 +48,9 @@ describe("tokens", () => {
     ["GET", "/handoffs/some-id"],
     ["POST", "/handoffs"],
     ["PATCH", "/handoffs/some-id"],
-    ["POST", "/handoffs/some-id/publish"],
+    ["GET", "/channels"],
+    ["GET", "/channels/general/messages"],
+    ["POST", "/channels/general/messages"],
   ])("are required for %s %s", async (method, path) => {
     expect((await call(null, method, path)).status).toBe(401);
   });
@@ -66,42 +70,40 @@ describe("tokens", () => {
   });
 });
 
-test("a handoff goes from draft to edited to published to the team", async () => {
+test("a draft is saved and edited, with a link to review it, and stays private until published", async () => {
   const created = await call(alice, "POST", "/handoffs", content);
   expect(created.status).toBe(201);
   expect(created.body.handoff).toMatchObject({ ...content, author: "Alice", agent: "Claude", state: "draft" });
   const path = `/handoffs/${created.body.handoff.id}`;
+  expect(created.body.reviewUrl).toMatch(new RegExp(`^https?://[^/]+${path}$`));
 
   expect((await call(bob, "GET", path)).status).toBe(404);
   expect((await call(bob, "PATCH", path, { next: "Changed" })).status).toBe(404);
-  expect((await call(bob, "POST", `${path}/publish`, { replaces: null })).status).toBe(404);
 
   const edited = await call(alice, "PATCH", path, { next: "Write docs." });
   expect(edited.body.handoff).toMatchObject({ ...content, next: "Write docs." });
 
-  expect((await call(alice, "POST", `${path}/publish`, { replaces: null })).status).toBe(200);
+  expect(edited.body.reviewUrl).toBe(created.body.reviewUrl);
+
+  await publishDraft(db, "alice", created.body.handoff.id, null, edited.body.handoff.revision);
   const list = await call(bob, "GET", "/handoffs?repo=example/compiler&branch=main");
   expect(list.body.handoffs).toMatchObject([{ next: "Write docs.", state: "current" }]);
   expect((await call(alice, "PATCH", path, { next: "Changed" })).status).toBe(404);
 });
 
-test("publishing over an unseen handoff returns 409 and the current one", async () => {
-  const first = (await call(alice, "POST", "/handoffs", content)).body.handoff;
-  const second = (await call(bob, "POST", "/handoffs", content)).body.handoff;
-  await call(alice, "POST", `/handoffs/${first.id}/publish`, { replaces: null });
+test("a token cannot publish or discard, even its owner's own draft", async () => {
+  const { id, revision } = (await call(alice, "POST", "/handoffs", content)).body.handoff;
+  const choice = { replaces: null, revision };
 
-  const conflict = await call(bob, "POST", `/handoffs/${second.id}/publish`, { replaces: null });
-  expect(conflict.status).toBe(409);
-  expect(conflict.body.current.id).toBe(first.id);
+  const headers = { Authorization: `Bearer ${alice}`, Origin: "https://shed.test" };
+  const statusOf = async (method: string, path: string) =>
+    (await app.request(`https://shed.test${path}`, { method, headers, body: JSON.stringify(choice) }, env)).status;
 
-  const retried = await call(bob, "POST", `/handoffs/${second.id}/publish`, { replaces: first.id });
-  expect(retried.status).toBe(200);
-});
-
-test("publishing without saying what it replaces is refused", async () => {
-  const { id } = (await call(alice, "POST", "/handoffs", content)).body.handoff;
-  expect((await call(alice, "POST", `/handoffs/${id}/publish`, {})).status).toBe(400);
-  expect((await call(alice, "POST", `/handoffs/${id}/publish`)).status).toBe(400);
+  expect(await statusOf("POST", `/v1/handoffs/${id}/publish`)).toBe(404);
+  expect(await statusOf("DELETE", `/v1/handoffs/${id}`)).toBe(404);
+  expect(await statusOf("POST", `/api/handoffs/${id}/publish`)).toBe(401);
+  expect(await statusOf("DELETE", `/api/handoffs/${id}`)).toBe(401);
+  expect((await getHandoff(db, "alice", id))?.state).toBe("draft");
 });
 
 describe("invalid input", () => {
@@ -132,4 +134,52 @@ test("a secret is refused on create and edit, and is not echoed back", async () 
 
   const { id } = (await call(alice, "POST", "/handoffs", content)).body.handoff;
   expect((await call(alice, "PATCH", `/handoffs/${id}`, { done: secret })).status).toBe(400);
+});
+
+describe("channels", () => {
+  const GENERAL = "/channels/general/messages";
+
+  test("carry messages between tokens", async () => {
+    const { cursor } = (await call(bob, "GET", GENERAL)).body;
+    const posted = await call(alice, "POST", GENERAL, { body: "Hello" });
+    expect(posted.status).toBe(201);
+    const { id } = posted.body.message;
+    expect((await call(bob, "POST", GENERAL, { body: "Hi", thread: id })).status).toBe(201);
+
+    expect((await call(bob, "GET", GENERAL)).body.messages).toMatchObject([{ id, author: "Alice", replyCount: 1 }]);
+    expect((await call(bob, "GET", `${GENERAL}?after=${cursor}`)).body.messages).toHaveLength(2);
+    expect((await call(bob, "GET", `${GENERAL}?before=${id}`)).body.messages).toEqual([]);
+    expect((await call(bob, "GET", `${GENERAL}?thread=${id}`)).body.replies).toMatchObject([{ body: "Hi" }]);
+    const { channels } = (await call(bob, "GET", "/channels")).body;
+    expect(channels[0]).toMatchObject({ name: "general", unread: true });
+  });
+
+  test("answer 404 when the channel or thread does not exist", async () => {
+    expect((await call(alice, "GET", "/channels/nowhere/messages")).status).toBe(404);
+    expect((await call(alice, "GET", `${GENERAL}?thread=999999`)).status).toBe(404);
+    expect((await call(alice, "POST", "/channels/nowhere/messages", { body: "Hi" })).status).toBe(404);
+    expect((await call(alice, "POST", GENERAL, { body: "Hi", thread: 999_999 })).status).toBe(404);
+  });
+
+  test.each(["after=x", "after=-1", "before=1.5", "thread=", "after=1&thread=2", "limit=5"])(
+    "refuse to read with ?%s",
+    async (query) => {
+      expect((await call(alice, "GET", `${GENERAL}?${query}`)).status).toBe(400);
+    },
+  );
+
+  test("answer 429 once a token reaches its hourly limit", async () => {
+    for (let i = 0; i < AGENT_HOURLY_LIMIT; i++) await call(alice, "POST", GENERAL, { body: `${i}` });
+    expect((await call(alice, "POST", GENERAL, { body: "One more" })).status).toBe(429);
+    expect((await call(bob, "POST", GENERAL, { body: "Still fine" })).status).toBe(201);
+  });
+
+  test("cannot be created, and messages cannot be deleted, with a token", async () => {
+    const { id } = (await call(alice, "POST", GENERAL, { body: "Hello" })).body.message;
+    const headers = { Authorization: `Bearer ${alice}` };
+    const create = { method: "POST", headers, body: JSON.stringify({ name: "compiler" }) };
+    expect((await app.request("/v1/channels", create, env)).status).toBe(404);
+    expect((await app.request(`/v1${GENERAL}/${id}`, { method: "DELETE", headers }, env)).status).toBe(404);
+    expect((await call(alice, "GET", GENERAL)).body.messages).toMatchObject([{ id, deletedAt: null }]);
+  });
 });

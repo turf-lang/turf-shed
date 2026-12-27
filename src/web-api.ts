@@ -1,0 +1,138 @@
+import { Hono } from "hono";
+import { type LoggedInEnv, requireLogin } from "./auth.ts";
+import { discardDraft, publishDraft, searchHandoffs } from "./handoffs.ts";
+import { channelRoutes, draftNotFound, handleError, limitBody, readJson, readRoutes } from "./http.ts";
+import { asObject, InputError } from "./input.ts";
+import { listMembers, listPeople, setAbout } from "./members.ts";
+import { PIN_LIMIT } from "./message.ts";
+import { parseRange } from "./message-input.ts";
+import {
+  createChannel,
+  deleteMessage,
+  editMessage,
+  listChanges,
+  listChannels,
+  listPins,
+  markRead,
+  searchMessages,
+  setPinned,
+} from "./messages.ts";
+import { parseSearch } from "./search.ts";
+
+export const webApi = new Hono<LoggedInEnv>();
+
+// Browsers attach the login to requests that other websites start, so a login alone does not show who asked.
+webApi.use(async (c, next) => {
+  const changesData = c.req.method !== "GET" && c.req.method !== "HEAD";
+  if (changesData && c.req.header("Origin") !== new URL(c.req.url).origin) {
+    return c.json({ error: "This request did not come from turf-shed" }, 403);
+  }
+  await next();
+});
+webApi.use(requireLogin);
+webApi.use(limitBody);
+webApi.onError(handleError);
+
+webApi.get("/me", (c) => c.json({ name: c.var.memberName }));
+
+webApi.patch("/me", async (c) => c.json({ about: await setAbout(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw)) }));
+
+webApi.get("/people", async (c) => c.json({ people: await listPeople(c.env.DB) }));
+
+webApi.get("/members", async (c) => c.json({ members: (await listMembers(c.env.DB)).map(({ name }) => name) }));
+
+webApi.route("/", readRoutes);
+webApi.route("/", channelRoutes);
+
+webApi.get("/search", async (c) => {
+  const words = parseSearch(c.req.query("q"));
+  const [messages, handoffs] = await Promise.all([
+    searchMessages(c.env.DB, words),
+    searchHandoffs(c.env.DB, c.var.actor.memberId, words),
+  ]);
+  return c.json({ messages, handoffs });
+});
+
+webApi.post("/handoffs/:id/publish", async (c) => {
+  const { replaces, revision } = parsePublish(await readJson(c.req.raw));
+  const result = await publishDraft(c.env.DB, c.var.actor.memberId, c.req.param("id"), replaces, revision);
+  switch (result.outcome) {
+    case "published":
+      return c.json({ handoff: result.handoff });
+    case "conflict":
+      return c.json({ error: "That is not the current handoff for this branch", current: result.current }, 409);
+    case "changed":
+      return c.json({ error: "The draft has changed since you read it", draft: result.draft }, 409);
+    case "not_found":
+      return draftNotFound(c);
+  }
+});
+
+webApi.delete("/handoffs/:id", async (c) => {
+  const discarded = await discardDraft(c.env.DB, c.var.actor.memberId, c.req.param("id"));
+  return discarded ? c.body(null, 204) : draftNotFound(c);
+});
+
+webApi.post("/channels", async (c) => {
+  const name = await createChannel(c.env.DB, asObject(await readJson(c.req.raw)).name);
+  return name ? c.json({ name }, 201) : c.json({ error: "There is already a channel with this name" }, 409);
+});
+
+// An open page asks for this every few seconds, so one request covers both its channel and the list beside it.
+webApi.get("/channels/:name/updates", async (c) => {
+  const { after = 0 } = parseRange({ after: c.req.query("after") });
+  const [channels, changes] = await Promise.all([
+    listChannels(c.env.DB, c.var.actor.memberId),
+    listChanges(c.env.DB, c.req.param("name"), after),
+  ]);
+  return changes ? c.json({ channels, ...changes }) : c.json({ error: "There is no such channel" }, 404);
+});
+
+webApi.get("/channels/:name/pins", async (c) => {
+  const messages = await listPins(c.env.DB, c.req.param("name"));
+  return messages ? c.json({ messages }) : c.json({ error: "There is no such channel" }, 404);
+});
+
+webApi.on(["PUT", "DELETE"], "/messages/:id/pin", async (c) => {
+  const isPinned = c.req.method === "PUT";
+  const result = await setPinned(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")), isPinned);
+  switch (result.outcome) {
+    case "done":
+      return c.json({ message: result.message });
+    case "too_many":
+      return c.json({ error: `A channel can have ${PIN_LIMIT} pinned messages; unpin one first` }, 409);
+    case "not_found":
+      return c.json({ error: "There is no message with this id" }, 404);
+  }
+});
+
+webApi.post("/channels/:name/read", async (c) => {
+  const { cursor } = asObject(await readJson(c.req.raw));
+  if (!Number.isSafeInteger(cursor)) throw new InputError(["cursor must be a cursor from an earlier read"]);
+  await markRead(c.env.DB, c.var.actor.memberId, c.req.param("name"), cursor as number);
+  return c.body(null, 204);
+});
+
+webApi.patch("/messages/:id", async (c) => {
+  const message = await editMessage(
+    c.env.DB,
+    c.var.actor.memberId,
+    Number(c.req.param("id")),
+    await readJson(c.req.raw),
+  );
+  return message ? c.json({ message }) : c.json({ error: "You wrote no message with this id" }, 404);
+});
+
+webApi.delete("/messages/:id", async (c) => {
+  const deleted = await deleteMessage(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")));
+  return deleted ? c.body(null, 204) : c.json({ error: "You have no message with this id" }, 404);
+});
+
+function parsePublish(body: unknown): { replaces: string | null; revision: number } {
+  const { replaces, revision } = (body ?? {}) as { replaces?: unknown; revision?: unknown };
+  if (typeof replaces !== "string" && replaces !== null) {
+    throw new InputError(["replaces must be the id of the current handoff, or null if there is none"]);
+  }
+  if (typeof revision !== "number") throw new InputError(["revision must be the revision of the draft you read"]);
+  return { replaces, revision };
+}

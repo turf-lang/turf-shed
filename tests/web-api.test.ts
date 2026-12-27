@@ -1,0 +1,217 @@
+import { env } from "cloudflare:workers";
+import { beforeEach, expect, test } from "vitest";
+import { createDraft, getHandoff, publishDraft, updateDraft } from "../src/handoffs.ts";
+import { app } from "./app.ts";
+import { db, resetDatabase } from "./database.ts";
+
+const ORIGIN = "http://localhost:8787";
+
+const alice = { memberId: "alice", agent: "Claude", tokenId: null };
+const bob = { memberId: "bob", agent: "Claude", tokenId: null };
+
+const content = {
+  repo: "example/compiler",
+  branch: "main",
+  commit: "a".repeat(40),
+  pushed: true,
+  done: "",
+  inProgress: "",
+  next: "Add codegen.",
+  blockers: "",
+  gotchas: "",
+};
+
+async function call(member: string, method: string, path: string, body?: unknown, origin: string | null = ORIGIN) {
+  const response = await app.request(
+    `${ORIGIN}/api${path}`,
+    {
+      method,
+      headers: origin === null ? {} : { Origin: origin },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    },
+    { ...env, LOCAL_LOGIN_EMAIL: `${member}@example.com` },
+  );
+  const isJson = response.headers.get("Content-Type")?.startsWith("application/json");
+  return { status: response.status, body: isJson ? await response.json<any>() : null };
+}
+
+beforeEach(async () => {
+  await resetDatabase();
+  await db.prepare("UPDATE members SET email = 'bob@example.com' WHERE id = 'bob'").run();
+});
+
+test("a person reads their own drafts and the team's published handoffs", async () => {
+  const draft = await createDraft(db, alice, content);
+  expect((await call("alice", "GET", "/handoffs")).body.handoffs).toEqual([draft]);
+  expect((await call("alice", "GET", `/handoffs/${draft.id}`)).body.handoff).toEqual(draft);
+  expect((await call("bob", "GET", "/handoffs")).body.handoffs).toEqual([]);
+  expect((await call("bob", "GET", `/handoffs/${draft.id}`)).status).toBe(404);
+
+  await publishDraft(db, "alice", draft.id, null, draft.revision);
+  expect((await call("bob", "GET", `/handoffs/${draft.id}`)).body.handoff.state).toBe("current");
+});
+
+test("a person publishes the draft they read, and it still names the agent that wrote it", async () => {
+  const draft = await createDraft(db, alice, content);
+  const { status, body } = await call("alice", "POST", `/handoffs/${draft.id}/publish`, {
+    replaces: null,
+    revision: draft.revision,
+  });
+
+  expect(status).toBe(200);
+  expect(body.handoff).toMatchObject({ ...content, author: "Alice", agent: "Claude", state: "current" });
+});
+
+test("a draft that changed after it was read is not published, and comes back as it is now", async () => {
+  const read = await createDraft(db, alice, content);
+  const edited = await updateDraft(db, alice, read.id, { next: "Something else." });
+
+  const response = await call("alice", "POST", `/handoffs/${read.id}/publish`, { replaces: null, revision: read.revision });
+  expect(response.status).toBe(409);
+  expect(response.body.draft).toEqual(edited);
+  expect((await getHandoff(db, "alice", read.id))?.state).toBe("draft");
+});
+
+test("publishing over an unseen handoff returns the current one", async () => {
+  const draft = await createDraft(db, alice, content);
+  const other = await createDraft(db, bob, content);
+  await publishDraft(db, "bob", other.id, null, other.revision);
+
+  const response = await call("alice", "POST", `/handoffs/${draft.id}/publish`, { replaces: null, revision: 1 });
+  expect(response.status).toBe(409);
+  expect(response.body.current.id).toBe(other.id);
+});
+
+test.each([
+  ["no revision", { replaces: null }],
+  ["no replaces", { revision: 1 }],
+  ["no object", null],
+  ["broken JSON", "{"],
+])("publishing is refused with %s", async (_, body) => {
+  const { id } = await createDraft(db, alice, content);
+  expect((await call("alice", "POST", `/handoffs/${id}/publish`, body)).status).toBe(400);
+  expect((await getHandoff(db, "alice", id))?.state).toBe("draft");
+});
+
+test("only the author can publish or discard a draft", async () => {
+  const { id } = await createDraft(db, alice, content);
+  expect((await call("bob", "POST", `/handoffs/${id}/publish`, { replaces: null, revision: 1 })).status).toBe(404);
+  expect((await call("bob", "DELETE", `/handoffs/${id}`)).status).toBe(404);
+
+  expect((await call("alice", "DELETE", `/handoffs/${id}`)).status).toBe(204);
+  expect(await getHandoff(db, "alice", id)).toBeNull();
+});
+
+test("a published handoff cannot be discarded", async () => {
+  const { id, revision } = await createDraft(db, alice, content);
+  await publishDraft(db, "alice", id, null, revision);
+  expect((await call("alice", "DELETE", `/handoffs/${id}`)).status).toBe(404);
+});
+
+test.each([["https://evil.example"], ["http://localhost:9999"], ["null"], [null]])(
+  "changes requested from %s are refused",
+  async (origin) => {
+    const { id } = await createDraft(db, alice, content);
+    const body = { replaces: null, revision: 1 };
+    expect((await call("alice", "POST", `/handoffs/${id}/publish`, body, origin)).status).toBe(403);
+    expect((await call("alice", "DELETE", `/handoffs/${id}`, undefined, origin)).status).toBe(403);
+    expect((await getHandoff(db, "alice", id))?.state).toBe("draft");
+  },
+);
+
+test("the browser API cannot create or edit drafts", async () => {
+  const { id } = await createDraft(db, alice, content);
+  expect((await call("alice", "POST", "/handoffs", content)).status).toBe(404);
+  expect((await call("alice", "PATCH", `/handoffs/${id}`, { next: "Changed" })).status).toBe(404);
+});
+
+test("drafts can be listed on their own, so published handoffs never crowd them out", async () => {
+  const published = await createDraft(db, alice, content);
+  await publishDraft(db, "alice", published.id, null, published.revision);
+  const draft = await createDraft(db, alice, content);
+
+  const ids = async (query: string) =>
+    (await call("alice", "GET", `/handoffs${query}`)).body.handoffs.map((h: { id: string }) => h.id);
+  expect(await ids("?state=draft")).toEqual([draft.id]);
+  expect(await ids("?state=current")).toEqual([published.id]);
+  expect((await call("bob", "GET", "/handoffs?state=draft")).body.handoffs).toEqual([]);
+  expect((await call("alice", "GET", "/handoffs?state=anything")).status).toBe(400);
+});
+
+test("a person talks in a channel, catches up and marks it as read", async () => {
+  const posted = await call("alice", "POST", "/channels/general/messages", { body: "Hello" });
+  expect(posted.status).toBe(201);
+  expect(posted.body.message).toMatchObject({ author: "Alice", agent: null });
+
+  const updates = await call("bob", "GET", "/channels/general/updates?after=0");
+  expect(updates.body.messages).toEqual([posted.body.message]);
+  expect(updates.body.channels[0]).toMatchObject({ name: "general", unread: true, lastReadId: 0 });
+
+  const { cursor } = updates.body;
+  expect((await call("bob", "POST", "/channels/general/read", { cursor })).status).toBe(204);
+  const next = (await call("bob", "GET", `/channels/general/updates?after=${cursor}`)).body;
+  expect(next).toMatchObject({ messages: [], cursor });
+  expect(next.channels[0]).toMatchObject({ unread: false, lastReadId: posted.body.message.id });
+
+  expect((await call("bob", "POST", "/channels/general/read", { cursor: "all" })).status).toBe(400);
+  expect((await call("bob", "GET", "/channels/nowhere/updates?after=0")).status).toBe(404);
+});
+
+test("a person creates a channel, once and with a valid name", async () => {
+  expect(await call("alice", "POST", "/channels", { name: "compiler" })).toEqual({ status: 201, body: { name: "compiler" } });
+  expect((await call("bob", "POST", "/channels", { name: "compiler" })).status).toBe(409);
+  expect((await call("bob", "POST", "/channels", { name: "Two Words" })).status).toBe(400);
+});
+
+test("a person deletes only their own messages", async () => {
+  const { id } = (await call("alice", "POST", "/channels/general/messages", { body: "Oops" })).body.message;
+  expect((await call("bob", "DELETE", `/messages/${id}`)).status).toBe(404);
+  expect((await call("alice", "DELETE", `/messages/${id}`)).status).toBe(204);
+  expect((await call("alice", "DELETE", "/messages/x")).status).toBe(404);
+});
+
+test("a person edits only their own messages", async () => {
+  const { id } = (await call("alice", "POST", "/channels/general/messages", { body: "Teh" })).body.message;
+  const edited = await call("alice", "PATCH", `/messages/${id}`, { body: "The" });
+  expect(edited).toMatchObject({ status: 200, body: { message: { id, body: "The" } } });
+  expect((await call("bob", "PATCH", `/messages/${id}`, { body: "Forged" })).status).toBe(404);
+  expect((await call("alice", "PATCH", `/messages/${id}`, { body: "" })).status).toBe(400);
+});
+
+test("a signed-in person sees their teammates' names and nothing else about them", async () => {
+  expect(await call("alice", "GET", "/members")).toEqual({ status: 200, body: { members: ["Alice", "Bob"] } });
+  expect((await call("stranger", "GET", "/members")).status).toBe(403);
+});
+
+test("a signed-in person searches messages and handoffs together", async () => {
+  await call("alice", "POST", "/channels/general/messages", { body: "Codegen is next" });
+  await createDraft(db, bob, content);
+  const found = (member: string) => call(member, "GET", "/search?q=codegen");
+  expect((await found("bob")).body).toMatchObject({ messages: [{ body: "Codegen is next" }], handoffs: [{ state: "draft" }] });
+  expect((await found("alice")).body.handoffs).toEqual([]);
+  expect((await found("stranger")).status).toBe(403);
+  expect((await call("bob", "GET", "/search?q=a")).status).toBe(400);
+});
+
+test("a person pins and unpins a teammate's message", async () => {
+  const { id } = (await call("alice", "POST", "/channels/general/messages", { body: "Rule" })).body.message;
+  expect(await call("bob", "PUT", `/messages/${id}/pin`)).toMatchObject({ status: 200, body: { message: { pinnedBy: "Bob" } } });
+  expect((await call("alice", "GET", "/channels/general/pins")).body.messages).toMatchObject([{ id }]);
+  expect((await call("alice", "DELETE", `/messages/${id}/pin`)).status).toBe(200);
+  expect((await call("alice", "GET", "/channels/general/pins")).body.messages).toEqual([]);
+  expect((await call("alice", "PUT", "/messages/x/pin")).status).toBe(404);
+  expect((await call("alice", "GET", "/channels/nowhere/pins")).status).toBe(404);
+});
+
+test("another site cannot post, create, edit, pin or delete in channels", async () => {
+  const { id } = (await call("alice", "POST", "/channels/general/messages", { body: "Safe" })).body.message;
+  for (const [method, path, body] of [
+    ["POST", "/channels/general/messages", { body: "Forged" }],
+    ["POST", "/channels", { name: "forged" }],
+    ["PATCH", `/messages/${id}`, { body: "Forged" }],
+    ["PUT", `/messages/${id}/pin`, undefined],
+    ["DELETE", `/messages/${id}`, undefined],
+  ] as const) {
+    expect((await call("alice", method, path, body, "https://evil.example")).status).toBe(403);
+  }
+});

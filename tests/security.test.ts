@@ -1,0 +1,53 @@
+import { createExecutionContext } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { expect, test } from "vitest";
+import { createApp } from "../src/index.ts";
+
+const shown: Request[] = [];
+const servePage = (request: Request) => {
+  shown.push(request);
+  return new Response("a page", { headers: { "Content-Security-Policy": "script-src *" } });
+};
+
+const get = (path: string, app = createApp(servePage), headers = {}) =>
+  app.request(`https://shed.test${path}`, { headers }, env, createExecutionContext());
+
+const policyOf = (message: Request | Response) => message.headers.get("Content-Security-Policy")!;
+const scriptsOf = (response: Response) => /script-src ([^;]*)/.exec(policyOf(response))![1]!;
+
+test.each(["/", "/health", "/api/me", "/v1/handoffs", "/mcp", "/api/unknown"])(
+  "%s cannot be framed, guessed to be another type, or named to other sites",
+  async (path) => {
+    const response = await get(path);
+    expect(policyOf(response)).toContain("frame-ancestors 'none'");
+    expect(response.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(response.headers.get("Referrer-Policy")).toBe("same-origin");
+  },
+);
+
+test("API responses may load nothing", async () => {
+  for (const path of ["/health", "/api/me", "/v1/handoffs"]) {
+    expect(policyOf(await get(path))).toBe("default-src 'none'; frame-ancestors 'none'");
+  }
+});
+
+test("a page runs only its own scripts, marked with a nonce that is new each time", async () => {
+  const first = scriptsOf(await get("/"));
+  const second = scriptsOf(await get("/"));
+  expect(first).toMatch(/^'self' 'nonce-[\w+/=]{40,}'$/);
+  expect(first).not.toBe(second);
+});
+
+test("the page is told the nonce, whatever the visitor sent", async () => {
+  const response = await get("/", undefined, { "x-nonce": "chosen", "Content-Security-Policy": "script-src *" });
+  const request = shown.at(-1)!;
+  expect(policyOf(request)).toBe(policyOf(response));
+  expect(scriptsOf(response)).toContain(`'nonce-${request.headers.get("x-nonce")}'`);
+  expect(policyOf(response)).not.toContain("chosen");
+});
+
+test("only development allows eval", async () => {
+  expect(scriptsOf(await get("/"))).not.toContain("unsafe");
+  expect(scriptsOf(await get("/", createApp(servePage, { isDevelopment: true })))).toContain("'unsafe-eval'");
+});

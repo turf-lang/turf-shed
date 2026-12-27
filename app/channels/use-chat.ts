@@ -1,0 +1,250 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { type Channel, type Message, MESSAGE_PAGE } from "../../src/message.ts";
+import { deleteMessage, editMessage, getJson, markRead, postMessage, setPinned } from "../_lib/api.ts";
+import { isQuiet, type Messages, mergeMessages, newestId, pollDelay } from "../_lib/chat.ts";
+import { rememberChannel } from "../_lib/last-channel.ts";
+import { type FailureReason, failureReason } from "../_lib/use-api.ts";
+
+const ACTIVITY = ["pointerdown", "pointermove", "keydown", "wheel"] as const;
+
+type Page = { messages: Message[]; cursor: number };
+
+export type Conversation = {
+  channel: string;
+  messages: Messages;
+  /** Where the loaded stretch of the channel begins, or 0 when all of it is loaded. */
+  oldestId: number;
+  /** The last message seen before the ones to mark as new. */
+  readThrough: number;
+  /** Where to ask for later changes from. */
+  cursor: number;
+};
+
+export type Chat = ReturnType<typeof useChat>;
+
+/** Keeps the channel list current, and the open channel's messages when there is one. */
+export function useChat(channel: string | null) {
+  const [channels, setChannels] = useState<Channel[] | null>(null);
+  const [conversations, setConversations] = useState<ReadonlyMap<string, Conversation>>(new Map());
+  const latestConversations = useRef(conversations);
+  latestConversations.current = conversations;
+  const [problem, setProblem] = useState<FailureReason | null>(null);
+
+  const change = useCallback(
+    (name: string, next: (conversation: Conversation) => Conversation) =>
+      setConversations((all) => {
+        const conversation = all.get(name);
+        return conversation ? new Map(all).set(name, next(conversation)) : all;
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    // A channel that was open before only needs what changed since.
+    const kept = channel === null ? undefined : latestConversations.current.get(channel);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cursor: number | null = kept?.cursor ?? null;
+    let isReopening = kept !== undefined;
+    let activeAt = Date.now();
+    let isRunning = false;
+    let isRead = false;
+    setProblem(null);
+
+    async function open(name: string): Promise<Channel[]> {
+      const list = getJson<{ channels: Channel[] }>("/channels", signal);
+      const messages = getJson<Page>(`${pathOf(name)}/messages`, signal);
+      // When both fail, only the messages' error is handled below.
+      list.catch(() => {});
+      // The list still has to appear beside a channel that does not exist.
+      const page = await messages.catch(async (error) => {
+        setChannels((await list).channels);
+        throw error;
+      });
+      const { channels } = await list;
+      cursor = page.cursor;
+      const conversation = {
+        channel: name,
+        messages: mergeMessages(new Map(), page.messages),
+        oldestId: startOf(page.messages),
+        readThrough: lastReadIn(channels, name),
+        cursor,
+      };
+      setConversations((all) => new Map(all).set(name, conversation));
+      return channels;
+    }
+
+    async function update(name: string): Promise<Channel[]> {
+      for (;;) {
+        const page: Page & { channels: Channel[] } = await getJson(`${pathOf(name)}/updates?after=${cursor}`, signal);
+        const isFull = page.messages.length === MESSAGE_PAGE;
+        // After a long time away, the newest messages cost less than everything that was missed.
+        if (isReopening && isFull) return open(name);
+        cursor = page.cursor;
+        if (page.messages.length > 0 || isReopening) {
+          const readThrough = isReopening ? lastReadIn(page.channels, name) : null;
+          change(name, (c) => ({
+            ...c,
+            messages: mergeMessages(c.messages, page.messages),
+            readThrough: readThrough ?? c.readThrough,
+            cursor: page.cursor,
+          }));
+        }
+        if (page.messages.length > 0) activeAt = Date.now();
+        isReopening = false;
+        if (!isFull) return page.channels;
+      }
+    }
+
+    async function refresh() {
+      if (channel === null) {
+        setChannels((await getJson<{ channels: Channel[] }>("/channels", signal)).channels);
+        return;
+      }
+      const latest = cursor === null ? await open(channel) : await update(channel);
+      isReopening = false;
+      rememberChannel(channel);
+      const isVisible = document.visibilityState === "visible";
+      setChannels(isVisible ? latest.map((c) => (c.name === channel ? { ...c, unread: false, mentionId: 0 } : c)) : latest);
+      if (!isVisible) return;
+      isRead = true;
+      if (latest.some((c) => c.name === channel && c.unread)) await markRead(channel, cursor!);
+    }
+
+    async function run() {
+      clearTimeout(timer);
+      if (isRunning) return;
+      isRunning = true;
+      let reason: FailureReason | null = null;
+      try {
+        await refresh();
+      } catch (error) {
+        reason = failureReason(error);
+      }
+      isRunning = false;
+      if (signal.aborted) return;
+      setProblem(reason);
+      if (reason === null || reason === "unavailable") {
+        timer = setTimeout(run, pollDelay(document.visibilityState === "visible", Date.now() - activeAt));
+      }
+    }
+
+    function onVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        activeAt = Date.now();
+        return void run();
+      }
+      forgetNew();
+    }
+
+    /** The messages marked as new have been seen, so the mark goes. */
+    function forgetNew() {
+      if (isRead) change(channel!, (c) => ({ ...c, readThrough: newestId(c.messages) }));
+      isRead = false;
+    }
+
+    function onActivity() {
+      const wasQuiet = isQuiet(Date.now() - activeAt);
+      activeAt = Date.now();
+      if (wasQuiet) void run();
+    }
+
+    void run();
+    for (const type of ACTIVITY) document.addEventListener(type, onActivity, { capture: true, passive: true });
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      forgetNew();
+      for (const type of ACTIVITY) document.removeEventListener(type, onActivity, { capture: true });
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [channel, change]);
+
+  const receive = useCallback(
+    (name: string, messages: Message[]) =>
+      change(name, (c) => ({ ...c, messages: mergeMessages(c.messages, messages) })),
+    [change],
+  );
+
+  const loadEarlier = useCallback(async (name: string, before: number) => {
+    const page = await getJson<Page>(`${pathOf(name)}/messages?before=${before}`);
+    change(name, (c) => ({
+      ...c,
+      messages: mergeMessages(c.messages, page.messages),
+      oldestId: startOf(page.messages),
+    }));
+  }, [change]);
+
+  const post = useCallback(
+    async (name: string, body: string, thread?: number) => receive(name, [await postMessage(name, body, thread)]),
+    [receive],
+  );
+
+  const edit = useCallback(
+    async ({ id, channel: name }: Message, body: string) => receive(name, [await editMessage(id, body)]),
+    [receive],
+  );
+
+  const pin = useCallback(
+    async ({ id, channel: name }: Message, isPinned: boolean) => receive(name, [await setPinned(id, isPinned)]),
+    [receive],
+  );
+
+  const remove = useCallback(
+    async (message: Message) => {
+      await deleteMessage(message.id);
+      const replyCount = message.threadId === null ? message.replyCount : message.replyCount - 1;
+      const erased = { body: "", mentions: [], pinnedAt: null, pinnedBy: null, deletedAt: new Date().toISOString() };
+      receive(message.channel, [{ ...message, ...erased, replyCount }]);
+    },
+    [receive],
+  );
+
+  const markChannelRead = useCallback(async ({ name, cursor }: Channel) => {
+    await markRead(name, cursor);
+    setChannels((list) => list && list.map((c) => (c.name === name ? { ...c, unread: false, mentionId: 0 } : c)));
+  }, []);
+
+  const conversation = (channel !== null && conversations.get(channel)) || null;
+  return { channels, conversation, problem, receive, loadEarlier, post, edit, pin, remove, markChannelRead };
+}
+
+/** Loads a thread into the conversation. `receive` must keep its identity between renders. */
+export function useThread(channel: string, id: number, receive: Chat["receive"]) {
+  const [oldestId, setOldestId] = useState<number | null>(null);
+  const [problem, setProblem] = useState<FailureReason | null>(null);
+
+  const load = useCallback(
+    async (before?: number, signal?: AbortSignal) => {
+      const range = new URLSearchParams({ thread: `${id}`, ...(before && { before: `${before}` }) });
+      const thread = await getJson<{ message: Message; replies: Message[] }>(`${pathOf(channel)}/messages?${range}`, signal);
+      receive(channel, [thread.message, ...thread.replies]);
+      setOldestId(startOf(thread.replies));
+    },
+    [channel, id, receive],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    load(undefined, controller.signal).catch((error) => {
+      if (!controller.signal.aborted) setProblem(failureReason(error));
+    });
+    return () => controller.abort();
+  }, [load]);
+
+  return { oldestId, problem, loadEarlier: load };
+}
+
+function lastReadIn(channels: Channel[], name: string): number {
+  return channels.find((c) => c.name === name)?.lastReadId ?? 0;
+}
+
+function startOf(page: Message[]): number {
+  return page.length === MESSAGE_PAGE ? page[0]!.id : 0;
+}
+
+function pathOf(channel: string): string {
+  return `/channels/${encodeURIComponent(channel)}`;
+}

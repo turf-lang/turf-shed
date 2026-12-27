@@ -1,0 +1,184 @@
+"use client";
+
+import { useParams, usePathname, useRouter } from "next/navigation";
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { getJson } from "../_lib/api.ts";
+import { useApi } from "../_lib/use-api.ts";
+import { useMentionAlerts } from "../_lib/use-mention-alerts.ts";
+import { readPreferences, savePreferences, usePreferences } from "../_lib/use-preferences.ts";
+import { Conversation } from "../channels/conversation.tsx";
+import { Thread } from "../channels/thread.tsx";
+import { useChat } from "../channels/use-chat.ts";
+import { ContextMenuProvider, copyLink, type MenuItem, usePageMenu } from "./context-menu.tsx";
+import { LoadResult } from "./load-result.tsx";
+import { LoadingMessages } from "./loading.tsx";
+import { PageFrame } from "./page-frame.tsx";
+import { PageTitle, UnreadContext } from "./page-title.tsx";
+import { PeopleProvider, usePeople } from "./people.tsx";
+import { Settings } from "./settings.tsx";
+import { Sidebar } from "./sidebar.tsx";
+import { Switcher } from "./switcher.tsx";
+
+const loadMe = (signal: AbortSignal) => getJson<{ name: string }>("/me", signal);
+
+/** Stays in place between all pages, so the sidebar and the messages already loaded are kept. */
+export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <ContextMenuProvider>
+      <PeopleProvider>
+        <Shell>{children}</Shell>
+      </PeopleProvider>
+    </ContextMenuProvider>
+  );
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const { path = [] } = useParams<{ path?: string[] }>();
+  const isChat = pathname === "/" || /^\/channels(\/|$)/.test(pathname);
+  const channel = isChat && path[0] !== undefined ? decodeURIComponent(path[0]) : null;
+  const threadId = isChat && /^\d+$/.test(path[1] ?? "") ? Number(path[1]) : null;
+
+  const me = useApi(loadMe);
+  const chat = useChat(channel);
+  const { channels, conversation, problem } = chat;
+  const viewer = me.status === "ready" ? me.data.name : null;
+
+  const channelsProblem = problem !== "not-found" && !channels ? problem : null;
+  const failure = isChat ? (me.status === "failed" ? me.reason : channelsProblem) : null;
+
+  const { isLoaded: arePeopleLoaded } = usePeople();
+  const isReady = viewer !== null && channels !== null && arePeopleLoaded;
+  const chatView = channel === null ? "channels" : threadId === null ? "channel" : "thread";
+
+  useMentionAlerts(channels);
+  const router = useRouter();
+  const openMenu = usePageMenu();
+  const settings = useRef<HTMLDialogElement>(null);
+  const [isAdding, setIsAdding] = useState(false);
+  const [isFinding, setIsFinding] = useState(false);
+  const isHidden = usePreferences().sidebar === "hidden";
+  const unread = channels?.filter((item) => item.unread) ?? [];
+
+  useEffect(() => {
+    // On a Mac, Ctrl+B and Ctrl+K edit text.
+    const isMac = /Mac/.test(navigator.platform);
+    function onKeyDown(event: KeyboardEvent) {
+      const isModified = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+      const key = event.key.toLowerCase();
+      if (!isModified || event.shiftKey || event.altKey || (key !== "b" && key !== "k")) return;
+      event.preventDefault();
+      if (event.repeat || document.querySelector("dialog[open], .menu")) return;
+      if (key === "b") toggleSidebar();
+      else setIsFinding(true);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  function addChannel() {
+    savePreferences({ sidebar: "shown" });
+    setIsAdding(true);
+    if (isNarrow()) router.push("/channels");
+  }
+
+  function openPageMenu(event: MouseEvent<HTMLElement>) {
+    const place = isChat ? (channel === null ? "Shed" : `# ${channel}`) : "Handoffs";
+    const items: (MenuItem | false)[] = [
+      { label: "Copy link to this page", shortcut: "l", icon: "link", run: () => copyLink(pathname), done: "Link copied" },
+      unread.length > 0 && {
+        label: "Mark all as read",
+        shortcut: "m",
+        icon: "check",
+        run: async () => void (await Promise.all(unread.map(chat.markChannelRead))),
+      },
+      { label: "Find…", shortcut: "f", icon: "search", run: () => setIsFinding(true) },
+      channels !== null && { label: "New channel", shortcut: "n", icon: "plus", run: addChannel },
+      isChat
+        ? { label: "Go to handoffs", shortcut: "h", icon: "handoff", run: () => router.push("/handoffs") }
+        : { label: "Go to channels", shortcut: "h", icon: "thread", run: () => router.push("/") },
+      !isNarrow() && {
+        label: isHidden ? "Show sidebar" : "Hide sidebar",
+        shortcut: "b",
+        icon: "sidebar",
+        run: toggleSidebar,
+        startsGroup: true,
+      },
+      { label: "Settings", shortcut: "s", icon: "settings", run: () => settings.current?.showModal() },
+    ];
+    openMenu(event, {
+      label: "This page",
+      header: <strong className="clipped">{place}</strong>,
+      items: items.filter((item) => item !== false),
+    });
+  }
+
+  const hasHiddenUnread = isHidden && unread.length > 0;
+  const toggleLabel = isHidden ? "Show sidebar" : "Hide sidebar";
+  return (
+    <UnreadContext value={unread.length}>
+      <div className="shell" data-view={isChat && !failure ? chatView : "page"} onContextMenu={openPageMenu}>
+        <button
+          className="icon-button sidebar-toggle"
+          aria-label={hasHiddenUnread ? `${toggleLabel}, unread messages` : toggleLabel}
+          aria-expanded={!isHidden}
+          aria-keyshortcuts="Control+B Meta+B"
+          title={`${toggleLabel} (Ctrl+B, or ⌘B on a Mac)`}
+          onClick={toggleSidebar}
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3.5 4h13v12h-13zM8 4v12" />
+          </svg>
+          {hasHiddenUnread && <span className="toggle-unread" />}
+        </button>
+        <Sidebar
+          channels={channels}
+          open={channel}
+          viewer={viewer}
+          isInHandoffs={pathname.startsWith("/handoffs")}
+          markRead={chat.markChannelRead}
+          isAdding={isAdding}
+          setIsAdding={setIsAdding}
+          openSettings={() => settings.current?.showModal()}
+          openSwitcher={() => setIsFinding(true)}
+        />
+        {failure && (
+          <PageFrame title="Channels">
+            <LoadResult result={{ status: "failed", reason: failure }}>{() => null}</LoadResult>
+          </PageFrame>
+        )}
+        {isChat && !failure && !isReady && (
+          <main className="pane chat-main">
+            <PageTitle />
+            <div className="pane-header" />
+            <LoadingMessages />
+          </main>
+        )}
+        {isChat && isReady && channel === null && (
+          <main className="pane chat-main pane-empty">
+            <PageTitle />
+            <p className="quiet">Choose a channel to start reading.</p>
+          </main>
+        )}
+        {isReady && channel !== null && (
+          <Conversation key={channel} channel={channel} conversation={conversation} chat={chat} viewer={viewer} />
+        )}
+        {isReady && conversation && threadId !== null && (
+          <Thread key={threadId} id={threadId} conversation={conversation} chat={chat} viewer={viewer} />
+        )}
+        {children}
+      </div>
+      <Settings dialog={settings} viewer={viewer} />
+      {isFinding && <Switcher channels={channels ?? []} close={() => setIsFinding(false)} />}
+    </UnreadContext>
+  );
+}
+
+function toggleSidebar() {
+  savePreferences({ sidebar: readPreferences().sidebar === "hidden" ? "shown" : "hidden" });
+}
+
+/** On a narrow screen the sidebar is a page of its own, so it cannot be hidden. */
+function isNarrow(): boolean {
+  return matchMedia("(max-width: 760px)").matches;
+}

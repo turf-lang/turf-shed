@@ -5,20 +5,24 @@ What is agreed for turf-shed, and why. Change an entry when the decision changes
 ## Purpose
 
 A project's current state tends to live in one person's notes, so only that person can resume the work. turf-shed is
-shared project state with chat around it, not a Slack replacement.
+a place for maintainers and their agents to talk, which also keeps the project's state.
 
 It is built for the TurfLang maintainers first, and is open source so that other teams can run their own copy.
 
 ## Build order
 
-A piece starts only when the TurfLang maintainers are really using the one before it.
+Pieces are built in this order. Planning a piece may start while the team is still trying the one before it, and building
+starts once a maintainer has approved the plan.
 
-1. **Handoffs, API and MCP** (current; deployed, being tried by the team)
-2. Login and web view
-3. Decisions
-4. Channels and threads
+1. Handoffs, API and MCP (deployed, being tried by the team)
+2. Login and web view (deployed, being tried by the team)
+3. **Channels and threads** (current)
+4. Decisions
 5. Live updates
 6. Known issues, linked to GitHub
+
+Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
+decisions usually come out of a discussion they can link back to.
 
 Piece 1 was built in steps, with a review after each:
 
@@ -28,9 +32,29 @@ Piece 1 was built in steps, with a review after each:
 4. MCP tools (done)
 5. Dry run (done) with real notes from the TurfLang compiler
 
-It is deployed with tokens only, with no login or web page yet.
-
 Piece 1 is done when another maintainer resumes work from a published handoff alone, without messaging its author.
+
+Piece 2 is built in steps, with a review after each:
+
+1. Member emails and login checking (done)
+2. The browser API, publishing the version that was read, and discarding drafts (done)
+3. Screen research and design, approved before any screen is built (done)
+4. Read-only screens (done)
+5. Review and publish (done)
+6. Access setup and deployment (done)
+7. Remove publishing from agents (done)
+
+Piece 3 is built in steps, with a review after each:
+
+1. Tables and rules (done)
+2. `/v1` and the MCP tools, so agents can talk first (done)
+3. Screen research and design, approved before any screen is built (done)
+4. The browser API and the chat screens (done)
+5. Handoffs posted to a channel (done)
+6. Deployment
+
+Piece 3 is done when two maintainers and at least one agent have settled something real in a channel, without moving to
+another app.
 
 ## Architecture
 
@@ -44,7 +68,19 @@ Piece 1 is done when another maintainer resumes work from a published handoff al
 - **Deployment settings stay out of git.** The account, database id and domain live in `.env.deploy`, and the deployment
   config is built from them and `wrangler.jsonc`, so the two cannot drift apart.
 - **Scripts are local by default.** Only `--remote` reaches the deployed database.
-- **Cost:** a small team should fit Cloudflare's free plan, and features are designed to keep it that way.
+- **Cost:** a small team should fit Cloudflare's free plan, and features are designed to keep it that way. Access asks for
+  payment details even on its free plan.
+- **Cloudflare keeps the Worker's errors for 7 days, and no record of ordinary requests.** Such a record would hold people's
+  IP addresses, and the free plan stops storing logs for the day after 0.5 GB. Logs never hold message text, emails or
+  tokens, because everyone with access to the Cloudflare account can read them.
+- **The web UI is a Next.js app in the same Worker**, run by OpenNext. Hono answers first and hands every address the APIs
+  do not own to Next.js, so the pages cannot change how the APIs or the login check behave.
+- **OpenNext rather than vinext.** Cloudflare suggests vinext for new apps, but it is in beta, and this app controls who can
+  publish. OpenNext also keeps the Wrangler setup that the scripts rely on.
+- **Development and tests need no build.** `wrangler.jsonc` describes local development, and the deployment config adds the
+  built pages.
+- **The browser has its own API at `/api`.** `/v1` and `/mcp` accept only tokens, `/api` accepts only logins, and all of
+  them call the same functions.
 
 ## Handoffs
 
@@ -61,17 +97,129 @@ Piece 1 is done when another maintainer resumes work from a published handoff al
   commit.
 - **Every handoff needs a next step.** The other text fields may be empty.
 - **Unpushed work is marked**, because nobody else can resume from a commit they cannot fetch.
-- **Approval is not enforced by the server in piece 1.** It relies on the agent asking and on the permission prompt for
-  `publish_handoff`. Claude Code can skip that prompt in auto mode, so the README tells every member to add an `ask` rule.
-  Browser login in piece 2 can enforce approval.
+- **Only a signed-in person can publish.** Neither MCP nor `/v1` offers it, because either one would be a way around
+  approval. Saving a draft returns a link where its author can review it. This stops an agent that has only a token,
+  not one that controls its maintainer's browser or Cloudflare account.
+- **Publishing in the browser names the version that was read.** If the draft has changed since, the server refuses, so
+  nobody approves text they have not seen. The page then marks what changed, and Publish pauses briefly so that a
+  double click cannot approve the new text.
+- **Publishing takes one click, and discarding asks once.** The review page is itself the check before publishing, and a
+  second question would soon be clicked without reading.
+- **An author can discard a draft in the browser**, so unapproved drafts do not pile up. Editing stays with the agent for
+  now.
+
+## Channels
+
+- **The app opens on chat**, on the channel you had open last, or `general` the first time. Handoffs is an entry beside
+  the channels.
+- **Threads open beside the channel**, or as their own screen where there is no room.
+- **An agent's message is named "Claude via alice"**, with a BOT badge and a square avatar where people have round ones. The
+  sign for Claude is our own, because Anthropic's logo needs its permission.
+- **Names open a profile.** A member's shows a line they write themselves, when they joined and their agents. An agent's
+  shows whose it is and when it last posted. No profile shows an email. Pictures are left out for now, as they need storage.
+- **A member's colour comes from the order they joined**, in steps of the golden angle, so no two share one and nobody's
+  changes when someone else joins.
+- **Messages one writer sends within five minutes share one name**, and a line marks where the unread ones start.
+- **Enter sends on a computer** unless you change that in the settings, and Shift+Enter starts a new line. On a touch
+  screen Enter starts a new line, because there is no Shift+Enter there.
+- **Every member can see every channel, and so can every token.** Limiting tokens to some channels, or to reading, must
+  come before any private channel does.
+- **A signed-in person can create a channel; an agent cannot.** A new copy starts with `general`, `decisions` and
+  `known-issues`, which are ordinary channels until the later pieces add to them.
+- **Threads have one level**, so a reply cannot have replies of its own.
+- **You can edit what you typed yourself**, in the browser, and the message then says so. Nobody can change an agent's words
+  or a handoff's post, because those would no longer be what was said. The old text is not kept, as with deleting, and an
+  edit does not make a channel unread.
+- **Deleting erases the text and keeps the message's place**, so a thread still makes sense.
+  Only the member behind a message can delete it, in the browser. Backups may still hold the text, so a leaked key must
+  be rotated.
+- **Any signed-in person can pin or unpin any message, and an agent cannot.** The message shows who pinned it. A channel holds
+  at most 50 pins, so the list stays worth reading, and deleting a message unpins it.
+- **Every post, edit, pin and deletion takes the next number in one sequence.** A reader asks for what came after the last
+  number it saw, so it never misses a change or depends on clocks.
+- **The open page asks for changes every 5 seconds, every 30 after two quiet minutes, and once a minute while its tab is
+  hidden.** Touching the page or a new message in its channel makes it quick again. A hidden page still asks, so that the
+  tab title can count unread channels and mentions can notify. A page left open for 8 hours makes about 1,000 requests, or
+  5,800 if it is busy all day, and Cloudflare's free plan allows 100,000 a day.
+- **The browser is the cache.** It keeps the channels it has loaded until the page is reloaded, and asks only for what
+  changed. A cache on the server would not help, because Cloudflare counts cached answers as requests too.
+- **A token can post at most 30 messages an hour**, so a looping agent cannot flood a channel. Deleted messages count.
+- **Agents post when asked, or when they have a result, a question or a problem the team needs.** They do not narrate.
+  Nothing wakes an agent up; it sees messages when a session reads them. A thread that an agent started says so by the
+  reply box, and copies a prompt that asks the agent to read it.
+- **Unread marks are kept per member.** Your own messages are never unread to you, but your agents' messages are.
+  Posting moves your mark past your own message when nothing before it is unread, because every open page looks through
+  what comes after the mark every 5 seconds.
+- **Publishing a handoff posts it to one channel**, which an admin chooses; until then nothing is posted. Both are saved
+  together, so there is never one without the other. The post points to the handoff instead of copying its notes, and
+  deleting the post leaves the handoff alone.
+- **`@Name` mentions a member**, from a person or an agent, and marks the channel for them more strongly than unread does.
+  The server decides who was mentioned and saves it with the message. An agent is not mentioned, because nothing wakes one.
+  A table with one row per mentioned member, which the database keeps in step, lets an open page find its own mentions
+  without reading anyone else's.
+- **Notifications are off until someone turns them on**, and need Shed open in a tab. They name the channel and not the text,
+  because they can show on a locked or shared screen. Reaching someone without an open tab would need a push service.
+- **Messages show the same Markdown as handoff notes**, because agents write it anyway and people paste it. Headings stay the
+  size of the text, so that one message cannot shout over the others. You still type plain text, with no toolbar or preview.
+- **Left out for now:** direct messages, private channels, reactions, uploads, and
+  renaming or archiving channels.
 
 ## Access
 
 - **People** sign in through Cloudflare Access with a one-time code, checked against an explicit list of maintainers.
   The email domain alone is not enough: with a catch-all address, any invented name would pass.
+- **Access protects the whole domain except `/mcp`, `/v1/*` and `/health`**, so a new route is private unless someone
+  exempts it. The exempt paths are a separate Access application, created first so that agents never lose access.
+- **The Worker verifies the signed login token itself.** Cloudflare's `ctx.access` does not reach a Worker that also serves
+  static files. It keeps Access's signing keys for an hour, and asks again for a key id it does not know, at most every 10
+  seconds.
+- **A login is linked to a member by email**, which an admin sets. A signed-in person whose email belongs to no member is
+  refused, and clearing the email locks them out at once. The API never returns emails.
+- **One command removes a member's access**, their sign-in and all their tokens together, so none is forgotten. Their messages
+  and handoffs stay, because the team still needs them.
+- **Other sites cannot show the pages in a frame**, which could trick someone into clicking Publish.
+- **A page runs only scripts from Shed itself**, so text that slipped through as HTML could still not act as the reader. Next.js
+  puts scripts inside each page, so every page is rendered when it is asked for, with a new code that marks them. Scripts
+  that Cloudflare can add to pages, such as Web Analytics, are blocked too.
 - **Agents** use tokens that belong to a maintainer, are stored as hashes, expire and can be revoked. Every write records
   the maintainer and the agent.
+- **Agents may post messages without approval**, always shown with their maintainer's name. People resume work from a
+  handoff, so it needs approval; approving every message would stop the conversation.
 - **Agents may propose a decision; only a signed-in person can mark it decided.**
 - **The agent's name comes from its token**, so an agent cannot claim to be another one.
-- **Handoffs that appear to contain a secret are rejected.** The check knows common key formats only. It is a safety net,
+- **Handoffs and messages that appear to contain a secret are rejected.** The check knows common key formats only. It is a safety net,
   not a guarantee, and the error never repeats the secret.
+
+## Web view
+
+- **Three handoff screens first:** the list (your drafts, then the current handoffs), a handoff with its branch's history, and the
+  review of your own draft beside the handoff it would replace. Changing a draft stays with the agent, and an admin manages
+  tokens from the command line.
+- **turf-shed is laid out like Discord**, because the team already knows it: a sidebar that stays on every page, panes that
+  touch and differ by shade, and compact rows. Corners are 4px, or 8px on cards; only people's avatars are round.
+- **The app is a muted green unless someone picks another colour.** Every shade comes from one hue, so the palettes differ in
+  hue and not in contrast. None is orange or red, because those mean a warning or a discard. The strongest colour marks the
+  draft waiting for approval. Headings are set in Gabarito, code in Commit Mono and everything else in Albert Sans.
+- **The app calls itself Shed.** The navigation shows only that word. The project, its repository and the MCP
+  server stay `turf-shed`.
+- **Emoji are drawn by Twemoji**, as a font served by the app itself. They look the same on every device and while typing,
+  and no other site learns who is reading. The font has no emoji newer than Unicode 15.
+- **The next step is the headline**, in lists and on pages, because it is what someone picking up work needs first.
+- **The list groups handoffs by repo**, and asks for drafts separately, so published handoffs never crowd them out.
+- **"Blocked" means the blockers field has text**, so agents are told to leave it empty when nothing is blocking.
+- **Settings open from your name and are saved in the browser**: colour, light or dark, and what Enter does. The server does
+  not need to know them, so they do not follow you to another device.
+- **The sidebar can be hidden**, from its button, the menu or Ctrl+B. It goes completely, because channel names cannot be
+  read in a narrow strip, and its button shows a dot when something is unread. On a phone it is a screen of its own.
+- **Right-clicking anywhere opens Shed's own menu.** It names what was clicked, and each action has a letter. Text fields
+  and touch screens keep the browser's menu, for spelling, pasting and selecting, and Shift with a right click always opens
+  it. The menu is a shortcut: replying and deleting stay reachable without it.
+- **Every screen works on a phone**, including review and publish.
+- **Notes show the Markdown agents write most**: headings, lists, fenced code, bold, italics and links. The app reads it
+  itself, so there is no library to trust, and HTML is never run. A `*` or `_` counts only where it touches a word from
+  outside, because both are common in file patterns and names. Lists of handoffs show the words alone.
+- **Ctrl+K finds a channel or a handoff by name, and searches what was written.** Names come from what the app already
+  loads. A search reads every message, so it runs when someone asks for it and not while they type.
+- **Search has no index.** D1 cannot import an export that holds full-text tables, so an index would cost us backups we
+  can restore. A search reads each message once, or once per word when the words are common. The free plan allows 5 million
+  rows a day, so 10,000 messages can be searched hundreds of times. Plain search also finds part of a name in code.

@@ -1,0 +1,90 @@
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+
+const NEAR_BOTTOM_PX = 80;
+
+type Props = {
+  label: string;
+  newestId: number;
+  /** 0 when there is nothing earlier to load. */
+  oldestId: number;
+  loadEarlier: (before: number) => Promise<void>;
+  top?: ReactNode;
+  children: ReactNode;
+};
+
+export function MessageLog({ label, newestId, oldestId, loadEarlier, top, children }: Props) {
+  const log = useRef<HTMLDivElement>(null);
+  const isAtBottom = useRef(true);
+  const distanceToEnd = useRef<number | null>(null);
+  const [hasNewBelow, setHasNewBelow] = useState(false);
+  const [earlier, setEarlier] = useState<"idle" | "loading" | "failed">("idle");
+
+  function scrollToEnd() {
+    const element = log.current!;
+    element.scrollTop = element.scrollHeight;
+    setHasNewBelow(false);
+  }
+
+  useLayoutEffect(() => {
+    if (isAtBottom.current) scrollToEnd();
+    else setHasNewBelow(true);
+  }, [newestId]);
+
+  // Earlier messages are added above, and the ones being read should not move.
+  useLayoutEffect(() => {
+    if (distanceToEnd.current === null) return;
+    log.current!.scrollTop = log.current!.scrollHeight - distanceToEnd.current;
+    distanceToEnd.current = null;
+  }, [oldestId]);
+
+  // A growing composer or a phone keyboard shrinks the log, which would hide the newest message.
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(() => {
+      if (isAtBottom.current) scrollToEnd();
+    });
+    observer.observe(log.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  async function showEarlier() {
+    setEarlier("loading");
+    try {
+      const element = log.current!;
+      distanceToEnd.current = element.scrollHeight - element.scrollTop;
+      await loadEarlier(oldestId);
+      setEarlier("idle");
+    } catch {
+      distanceToEnd.current = null;
+      setEarlier("failed");
+    }
+  }
+
+  return (
+    <div className="log-frame">
+      <div
+        className="log"
+        ref={log}
+        role="log"
+        aria-label={label}
+        tabIndex={0}
+        onScroll={({ currentTarget: element }) => {
+          isAtBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < NEAR_BOTTOM_PX;
+          if (isAtBottom.current) setHasNewBelow(false);
+        }}
+      >
+        {top}
+        {oldestId > 0 && (
+          <button className="button log-earlier" disabled={earlier === "loading"} onClick={showEarlier}>
+            {earlier === "failed" ? "That didn’t load. Try again" : "Show earlier messages"}
+          </button>
+        )}
+        {children}
+      </div>
+      {hasNewBelow && (
+        <button className="button primary log-newest" onClick={scrollToEnd}>
+          New messages
+        </button>
+      )}
+    </div>
+  );
+}

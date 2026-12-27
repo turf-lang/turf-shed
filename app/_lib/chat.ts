@@ -1,0 +1,102 @@
+import type { Message } from "../../src/message.ts";
+
+const GROUP_MS = 5 * 60 * 1000;
+
+const POLL_MS = 5_000;
+const QUIET_POLL_MS = 30_000;
+/** Only the tab title's unread count and mention alerts need a hidden page to keep asking. */
+const HIDDEN_POLL_MS = 60_000;
+const QUIET_AFTER_MS = 2 * 60 * 1000;
+
+/** Whether nobody has touched the page or written in its channel for a while. */
+export function isQuiet(sinceActiveMs: number): boolean {
+  return sinceActiveMs >= QUIET_AFTER_MS;
+}
+
+/** How long to wait before asking for changes again. Every request counts towards the free plan, even a cached one. */
+export function pollDelay(isVisible: boolean, sinceActiveMs: number): number {
+  if (!isVisible) return HIDDEN_POLL_MS;
+  return isQuiet(sinceActiveMs) ? QUIET_POLL_MS : POLL_MS;
+}
+
+export type Messages = ReadonlyMap<number, Message>;
+
+export type Entry = {
+  message: Message;
+  /** The day to announce above the message, when it is the first of that day. */
+  startsDay: boolean;
+  startsNew: boolean;
+  /** Whether the message follows closely enough on the same writer's last one to share its name. */
+  isGrouped: boolean;
+};
+
+/** Later news wins, except that a slow answer never brings back a deleted message or an older text. */
+export function mergeMessages(known: Messages, incoming: Message[]): Messages {
+  const merged = new Map(known);
+  for (const message of incoming) {
+    const before = merged.get(message.id);
+    const isOutdated = before?.deletedAt || (before?.editedAt ?? "") > (message.editedAt ?? "");
+    if (isOutdated && !message.deletedAt) continue;
+    merged.set(message.id, message);
+
+    const start = message.threadId === null ? undefined : merged.get(message.threadId);
+    if (start) merged.set(start.id, { ...start, replyCount: message.replyCount, lastReplyAt: message.lastReplyAt });
+  }
+  return merged;
+}
+
+/** The viewer's newest message that they typed themselves, which is the only kind they can edit. */
+export function lastEditable(messages: Message[], viewer: string): Message | undefined {
+  return messages.findLast((message) => canEdit(message, viewer));
+}
+
+export function canEdit({ author, agent, handoff, deletedAt }: Message, viewer: string): boolean {
+  return author === viewer && agent === null && handoff === null && !deletedAt;
+}
+
+/** The channel's own messages when `thread` is null, or one thread's replies, from `oldestId` on. */
+export function selectMessages(messages: Messages, thread: number | null, oldestId: number): Message[] {
+  return [...messages.values()]
+    .filter((message) => message.threadId === thread && message.id >= oldestId)
+    .sort((a, b) => a.id - b.id);
+}
+
+export function newestId(messages: Messages): number {
+  return Math.max(0, ...messages.keys());
+}
+
+/** `readThrough` is the last message the viewer had seen, or 0 to mark nothing as new. */
+export function arrange(messages: Message[], viewer: string, readThrough: number): Entry[] {
+  const isNews = (message: Message) =>
+    readThrough > 0 && message.id > readThrough && !message.deletedAt && !(message.author === viewer && !message.agent);
+  const firstNew = messages.find(isNews);
+
+  return messages.map((message, index) => {
+    const previous = messages[index - 1];
+    const startsDay = !previous || !isSameDay(previous.createdAt, message.createdAt);
+    const startsNew = message === firstNew;
+    const isGrouped =
+      !startsDay &&
+      !startsNew &&
+      previous.author === message.author &&
+      previous.agent === message.agent &&
+      Date.parse(message.createdAt) - Date.parse(previous.createdAt) < GROUP_MS;
+    return { message, startsDay, startsNew, isGrouped };
+  });
+}
+
+/** Arranges the replies only. A line already separates them from `start`, so the first one always shows its name. */
+export function arrangeThread(start: Message, replies: Message[], viewer: string, readThrough: number): Entry[] {
+  return arrange([start, ...replies], viewer, readThrough)
+    .slice(1)
+    .map((entry, index) => (index === 0 ? { ...entry, isGrouped: false } : entry));
+}
+
+function isSameDay(a: string, b: string): boolean {
+  return new Date(a).toDateString() === new Date(b).toDateString();
+}
+
+/** What to tell an agent so that it reads a thread it cannot be notified about. */
+export function threadPrompt(channel: string, thread: number): string {
+  return `Read the replies to your thread on Shed: call read_messages with channel "${channel}" and thread ${thread}. Then tell me what they say and what you would do next.`;
+}

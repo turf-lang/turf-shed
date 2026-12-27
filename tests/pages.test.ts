@@ -1,0 +1,419 @@
+import { expect, test } from "vitest";
+import { arrange, arrangeThread, lastEditable, mergeMessages, pollDelay, selectMessages, threadPrompt } from "../app/_lib/chat.ts";
+import { closestMatch, excerpt } from "../app/_lib/excerpt.ts";
+import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
+import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.ts";
+import { type NoteBlock, parseNotes, plainText } from "../app/_lib/notes.ts";
+import { hueOf } from "../app/_lib/people.ts";
+import { findPlaces, type Place } from "../app/_lib/places.ts";
+import { parsePreferences } from "../app/_lib/preferences.ts";
+import { formatAge, formatDay } from "../app/_lib/time.ts";
+import type { Handoff, HandoffState } from "../src/handoff.ts";
+import { findMentions } from "../src/mentions.ts";
+import type { Channel, Message } from "../src/message.ts";
+
+function handoff(id: string, state: HandoffState, repo = "example/compiler"): Handoff {
+  return {
+    id,
+    state,
+    repo,
+    branch: "main",
+    commit: "a".repeat(40),
+    pushed: true,
+    done: "",
+    inProgress: "",
+    next: "Add codegen.",
+    blockers: "",
+    gotchas: "",
+    author: "Alice",
+    agent: null,
+    revision: 1,
+    createdAt: "",
+    updatedAt: "",
+    publishedAt: null,
+  };
+}
+
+const current = handoff("current", "current");
+const older = handoff("older", "replaced");
+const oldest = handoff("oldest", "replaced");
+const draft = handoff("draft", "draft");
+const branch = [current, draft, older, oldest];
+
+test("a handoff shows only the ones published before it", () => {
+  expect(branchHistory(current, branch)).toEqual({ current, earlier: [older, oldest] });
+  expect(branchHistory(older, branch)).toEqual({ current, earlier: [oldest] });
+  expect(branchHistory(oldest, branch)).toEqual({ current, earlier: [] });
+});
+
+test("a draft shows the handoff it would replace apart from the earlier ones", () => {
+  expect(branchHistory(draft, branch)).toEqual({ current, earlier: [older, oldest] });
+  expect(branchHistory(draft, [draft])).toEqual({ current: null, earlier: [] });
+});
+
+test("handoffs are grouped by repo in the order they arrive, ignoring case", () => {
+  const other = handoff("other", "current", "example/docs");
+  const sameRepo = handoff("same", "current", "Example/Compiler");
+  expect(groupByRepo([current, other, sameRepo])).toEqual([
+    { repo: "example/compiler", handoffs: [current, sameRepo] },
+    { repo: "example/docs", handoffs: [other] },
+  ]);
+});
+
+test("the fields an agent changed are listed, but not details such as the time it was saved", () => {
+  const edited = { ...draft, next: "Something else.", pushed: false, revision: 2, updatedAt: "later" };
+  expect(changedFields(draft, edited)).toEqual(["pushed", "next"]);
+  expect(changedFields(draft, { ...edited, next: draft.next, pushed: draft.pushed })).toEqual([]);
+});
+
+const now = new Date(2026, 5, 15, 9, 30);
+
+test.each([
+  [new Date(2026, 5, 15, 9, 29, 45), "just now"],
+  [new Date(2026, 5, 15, 9, 31), "just now"],
+  [new Date(2026, 5, 15, 9, 18), "12 minutes ago"],
+  [new Date(2026, 5, 15, 7, 0), "2 hours ago"],
+  [new Date(2026, 5, 14, 23, 50), "yesterday"],
+  [new Date(2026, 5, 14, 9, 0), "yesterday"],
+  [new Date(2026, 5, 12, 22, 0), "3 days ago"],
+  [new Date(2026, 5, 8, 9, 0), "Jun 8, 2026"],
+])("%s is shown as %s", (then, expected) => {
+  expect(formatAge(then.toISOString(), now, "en-US")).toBe(expected);
+});
+
+test.each([
+  [new Date(2026, 5, 15, 0, 1), "Today"],
+  [new Date(2026, 5, 14, 23, 59), "Yesterday"],
+  [new Date(2026, 5, 13, 12, 0), "Jun 13, 2026"],
+])("%s is on the day %s", (then, expected) => {
+  expect(formatDay(then.toISOString(), now, "en-US")).toBe(expected);
+});
+
+function message(id: number, changes: Partial<Message> = {}): Message {
+  return {
+    id,
+    channel: "general",
+    threadId: null,
+    author: "Alice",
+    agent: null,
+    body: `${id}`,
+    handoff: null,
+    mentions: [],
+    replyCount: 0,
+    lastReplyAt: null,
+    createdAt: new Date(2026, 5, 15, 9, id).toISOString(),
+    editedAt: null,
+    pinnedAt: null,
+    pinnedBy: null,
+    deletedAt: null,
+    ...changes,
+  };
+}
+
+test("a reply updates the count on the message it answers", () => {
+  const reply = message(2, { threadId: 1, replyCount: 1, lastReplyAt: "now" });
+  const merged = mergeMessages(new Map(), [message(1), reply]);
+  expect(merged.get(1)).toMatchObject({ body: "1", replyCount: 1, lastReplyAt: "now" });
+  expect(selectMessages(merged, null, 0).map((m) => m.id)).toEqual([1]);
+  expect(selectMessages(merged, 1, 0)).toEqual([reply]);
+});
+
+test("a slow answer does not bring a deleted message back", () => {
+  const deleted = message(1, { body: "", deletedAt: "now" });
+  expect(mergeMessages(new Map([[1, deleted]]), [message(1)]).get(1)).toBe(deleted);
+});
+
+test("a slow answer does not undo an edit, but a later deletion still arrives", () => {
+  const edited = message(1, { body: "new", editedAt: "2026-06-15T10:00:00.000Z" });
+  const known = new Map([[1, edited]]);
+  expect(mergeMessages(known, [message(1)]).get(1)).toBe(edited);
+  const deleted = message(1, { body: "", deletedAt: "now" });
+  expect(mergeMessages(known, [deleted]).get(1)).toBe(deleted);
+});
+
+test("only the viewer's own typed messages can be edited", () => {
+  const announced = { id: "h", repo: "r", branch: "b", next: "n" };
+  const list = [
+    message(1),
+    message(2),
+    message(3, { author: "Bob" }),
+    message(4, { agent: "Claude" }),
+    message(5, { handoff: announced }),
+    message(6, { deletedAt: "now" }),
+  ];
+  expect(lastEditable(list, "Alice")?.id).toBe(2);
+  expect(lastEditable(list.slice(2), "Alice")).toBeUndefined();
+});
+
+test("messages older than the loaded stretch stay out, so no gap is hidden", () => {
+  const merged = mergeMessages(new Map(), [message(9), message(3), message(8)]);
+  expect(selectMessages(merged, null, 8).map((m) => m.id)).toEqual([8, 9]);
+});
+
+test("messages share a name only when the same writer continues within five minutes", () => {
+  const list = [
+    message(1),
+    message(4),
+    message(5, { agent: "Claude" }),
+    message(6, { agent: "Claude", author: "Bob" }),
+    message(30, { agent: "Claude", author: "Bob" }),
+  ];
+  expect(arrange(list, "Alice", 0).map((entry) => entry.isGrouped)).toEqual([false, true, false, false, false]);
+});
+
+test("a thread announces a day only when it differs from the message that started it", () => {
+  const nextDay = message(4, { createdAt: new Date(2026, 5, 16, 9, 0).toISOString() });
+  const entries = arrangeThread(message(1), [message(2), message(3), nextDay], "Alice", 0);
+  expect(entries.map((entry) => [entry.startsDay, entry.isGrouped])).toEqual([[false, false], [false, true], [true, false]]);
+});
+
+test("the new line comes before the first unseen message that the viewer did not write", () => {
+  const list = [message(1), message(2), message(3, { author: "Bob" }), message(4, { author: "Bob" })];
+  const startsNew = (readThrough: number) =>
+    arrange(list, "Alice", readThrough).filter((entry) => entry.startsNew).map((entry) => entry.message.id);
+  expect(startsNew(1)).toEqual([3]);
+  expect(startsNew(4)).toEqual([]);
+  expect(startsNew(0)).toEqual([]);
+  expect(arrange([message(5, { agent: "Claude" })], "Alice", 4)[0]!.startsNew).toBe(true);
+});
+
+const textOf = (body: string) =>
+  parseNotes(body).flatMap((block) => (block.kind === "text" ? block.parts.map((part) => [part.kind, "text" in part ? part.text : ""]) : []));
+
+test.each([
+  ["no links", [["text", "no links"]]],
+  ["see https://a.example/x.", [["text", "see "], ["link", "https://a.example/x"], ["text", "."]]],
+  ["(https://a.example)", [["text", "("], ["link", "https://a.example"], ["text", ")"]]],
+  ["https://a.example/b_(c)", [["link", "https://a.example/b_(c)"]]],
+  ["javascript:alert(1)", [["text", "javascript:alert(1)"]]],
+  ["run `pnpm check` now", [["text", "run "], ["code", "pnpm check"], ["text", " now"]]],
+  ["`https://a.example`", [["code", "https://a.example"]]],
+  ["a lone ` stays", [["text", "a lone ` stays"]]],
+])("links and code are found in %j", (text, expected) => {
+  expect(textOf(text)).toEqual(expected);
+});
+
+test("fenced code is kept exactly, apart from the text around it", () => {
+  expect(parseNotes("Before\n```rust\nlet a = 1;\n\n  b\n```\nAfter")).toEqual([
+    { kind: "text", parts: [{ kind: "text", text: "Before" }] },
+    { kind: "code", text: "let a = 1;\n\n  b" },
+    { kind: "text", parts: [{ kind: "text", text: "After" }] },
+  ]);
+  expect(parseNotes("```\nnever closed")).toEqual([
+    { kind: "text", parts: [{ kind: "text", text: "```\nnever closed" }] },
+  ]);
+});
+
+test("saved preferences are kept, and anything missing or unknown falls back to its default", () => {
+  const defaults = parsePreferences(null);
+  const chosen = { palette: "plum", appearance: "dark", enterSends: false, notifies: true, sidebar: "hidden" };
+  expect(parsePreferences(JSON.stringify(chosen))).toEqual(chosen);
+  expect(parsePreferences(JSON.stringify({ palette: "neon", appearance: "dark" }))).toEqual({
+    ...defaults,
+    appearance: "dark",
+  });
+  for (const broken of ["", "{", "null", "7", "[]"]) expect(parsePreferences(broken)).toEqual(defaults);
+});
+
+const plain = (text: string) => ({ kind: "text", parts: [{ kind: "text", text }] });
+
+test("notes keep their headings, nested lists and code", () => {
+  const notes = "## Left\n1. Parser\n   - spans\n   - errors\n\n2. Tests\n   ```\n   pnpm test\n     -x\n   ```\nAfter\nthat";
+  expect(parseNotes(notes)).toEqual([
+    { kind: "heading", parts: [{ kind: "text", text: "Left" }] },
+    {
+      kind: "list",
+      start: 1,
+      items: [
+        [plain("Parser"), { kind: "list", start: null, items: [[plain("spans")], [plain("errors")]] }],
+        [plain("Tests"), { kind: "code", text: "pnpm test\n  -x" }],
+      ],
+    },
+    plain("After\nthat"),
+  ]);
+});
+
+test("notes show bold and named links, but only to web addresses", () => {
+  expect(parseNotes("**Do not** merge [the PR](https://a.example/1)")).toEqual([
+    {
+      kind: "text",
+      parts: [
+        { kind: "strong", parts: [{ kind: "text", text: "Do not" }] },
+        { kind: "text", text: " merge " },
+        { kind: "named-link", text: "the PR", href: "https://a.example/1" },
+      ],
+    },
+  ]);
+});
+
+test("notes show italics, alone or with bold", () => {
+  const text = (value: string) => ({ kind: "text", text: value });
+  const em = (...parts: unknown[]) => ({ kind: "em", parts });
+  const strong = (...parts: unknown[]) => ({ kind: "strong", parts });
+  const partsOf = (note: string) => (parseNotes(note)[0] as { parts: unknown[] }).parts;
+  expect(partsOf("*hi*")).toEqual([em(text("hi"))]);
+  expect(partsOf("so _very_ (*really*) good")).toEqual([
+    text("so "), em(text("very")), text(" ("), em(text("really")), text(") good"),
+  ]);
+  expect(partsOf("***both***")).toEqual([strong(em(text("both")))]);
+  expect(partsOf("*a **b** c*")).toEqual([em(text("a "), strong(text("b")), text(" c"))]);
+  expect(partsOf("**a *b* `c*`**")).toEqual([strong(text("a "), em(text("b")), text(" "), { kind: "code", text: "c*" })]);
+  expect(partsOf("https://a.example/?q=_x_")).toEqual([{ kind: "link", text: "https://a.example/?q=_x_" }]);
+  expect(plainText("***both*** and _one_")).toBe("both and one");
+});
+
+test("many marks are read quickly", () => {
+  const before = performance.now();
+  for (const piece of ["*a ", "_a ", "**a ", "`*a", "*(", "[a](", "*_"]) parseNotes(piece.repeat(4_000 / piece.length));
+  expect(performance.now() - before).toBeLessThan(2_000);
+});
+
+test.each([
+  "*.rs and *.ts",
+  "src/*.rs or tests/*.rs*",
+  "snake_case_name and __init__",
+  "_start and _end",
+  "[x](javascript:alert(1))",
+  "src/**/*.ts and app/**/*.tsx",
+  "**/*.ts and **/*.js",
+  "2 ** 3 ** 4",
+  "a * b * c",
+  "#general is busy",
+  "-5 is negative",
+  "<b>not bold</b>",
+  "```\nnever closed",
+])("notes leave %j as it was typed", (text) => {
+  expect(parseNotes(text)).toEqual([plain(text)]);
+});
+
+test("code in notes is not read as Markdown", () => {
+  expect(parseNotes("run `a **b** c`")[0]).toEqual({
+    kind: "text",
+    parts: [
+      { kind: "text", text: "run " },
+      { kind: "code", text: "a **b** c" },
+    ],
+  });
+});
+
+test("a page asks less often when nobody uses it, and least when it is hidden", () => {
+  expect([pollDelay(true, 0), pollDelay(true, 119_000)]).toEqual([5_000, 5_000]);
+  expect(pollDelay(true, 120_000)).toBe(30_000);
+  expect(pollDelay(false, 0)).toBe(60_000);
+});
+
+test("everyone has their own colour, and keeps it when others join", () => {
+  const people = Array.from({ length: 12 }, (_, i) => ({ name: `Person ${i}`, about: "", joinedAt: "", agents: [] }));
+  const hues = people.map(({ name }) => hueOf(people, name));
+  const gaps = hues.flatMap((a, i) => hues.slice(i + 1).map((b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))));
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(19);
+  expect(people.slice(0, 5).map(({ name }) => hueOf(people.slice(0, 5), name))).toEqual(hues.slice(0, 5));
+  expect(hueOf(people, "PERSON 3")).toBe(hues[3]);
+  expect(hueOf([], "Someone")).toBe(hueOf([], "someone"));
+});
+
+test("the prompt for an agent names the channel and the thread", () => {
+  expect(threadPrompt("compiler", 42)).toContain('read_messages with channel "compiler" and thread 42.');
+});
+
+test("mentions are found in bold, headings and lists, but not in code", () => {
+  const alice = { kind: "mention", text: "@Alice" };
+  const mentioned = (body: string) => JSON.stringify(parseNotes(body, ["Alice"])).split(JSON.stringify(alice)).length - 1;
+  expect(mentioned("# For @Alice\n- **@Alice** first\n  1. then @alice")).toBe(2);
+  expect(mentioned("`@Alice`\n```\n@Alice\n```\n- see\n  ```\n  @Alice\n  ```")).toBe(0);
+  expect(findMentions("- see\n  ```\n  @Alice\n  ```", ["Alice"])).toEqual([]);
+});
+
+test("line breaks stay, and a blank line starts a new paragraph", () => {
+  expect(parseNotes("one\n  two\n\nthree")).toEqual([plain("one\n  two"), plain("three")]);
+});
+
+test("lists stop nesting, so a message of dashes cannot freeze the page", () => {
+  const depthOf = (blocks: NoteBlock[]): number =>
+    Math.max(0, ...blocks.map((block) => (block.kind === "list" ? 1 + Math.max(...block.items.map(depthOf)) : 0)));
+  const dashes = "- ".repeat(2_000) + "x";
+  expect(depthOf(parseNotes(dashes))).toBe(6);
+  expect(plainText(dashes)).toContain("- - x");
+});
+
+test("the plain text of notes drops the marks and keeps the words", () => {
+  expect(plainText("- **Fix** `spans`\n- See [the PR](https://a.example)")).toBe("Fix spans\nSee the PR");
+});
+
+test("places match every word typed, with the best names first", () => {
+  const place = (kind: Place["kind"], label: string, detail = ""): Place => ({ kind, label, detail, href: label });
+  const places = [
+    place("handoff", "Decompiler notes", "turf on main, alice"),
+    place("channel", "known-compiler-issues"),
+    place("channel", "compiler"),
+  ];
+  const labels = (typed: string) => findPlaces(places, typed).map(({ label }) => label);
+  expect(labels("comp")).toEqual(["compiler", "known-compiler-issues", "Decompiler notes"]);
+  expect(labels("#comp")).toEqual(["compiler", "known-compiler-issues"]);
+  expect(labels("ALICE main")).toEqual(["Decompiler notes"]);
+  expect(labels("")).toHaveLength(3);
+  expect(labels("zzz")).toEqual([]);
+});
+
+test.each([
+  ["@alice, look", ["Alice"]],
+  ["(@Ann Lee) and @ann", ["Ann Lee", "Ann"]],
+  ["@Ann Leeds", ["Ann"]],
+  ["@annie @alice_2 @alice-b", []],
+  ["mail bob@alice.example or https://a.example/@alice", []],
+  ["`@alice` and\n```\n@alice\n```", []],
+  ["@@alice", []],
+])("the mentions in %j are found", (text, expected) => {
+  expect(findMentions(text, ["Ann", "Ann Lee", "Alice"]).map(({ name }) => name)).toEqual(expected);
+});
+
+test("a mention is set apart in the text, and only for the names it was saved with", () => {
+  expect(parseNotes("hi @Alice!", ["Alice"])).toEqual([
+    {
+      kind: "text",
+      parts: [
+        { kind: "text", text: "hi " },
+        { kind: "mention", text: "@Alice" },
+        { kind: "text", text: "!" },
+      ],
+    },
+  ]);
+  expect(textOf("hi @Alice!")).toEqual([["text", "hi @Alice!"]]);
+});
+
+test("teammates are suggested for the @ just before the caret", () => {
+  expect(mentionBefore("hey @al", 7)).toEqual({ start: 4, typed: "al" });
+  expect(mentionBefore("@", 1)).toEqual({ start: 0, typed: "" });
+  expect(mentionBefore("hey @al there", 13)).toBeNull();
+  expect(mentionBefore("bob@al", 6)).toBeNull();
+  expect(suggestNames(["Alice", "Ann Lee", "Bob"], "le")).toEqual(["Ann Lee"]);
+  expect(suggestNames(["Alice", "Ann Lee", "Bob"], "")).toHaveLength(3);
+});
+
+test("only a mention that was not there before is announced", () => {
+  const channel = (name: string, mentionId: number): Channel => ({ name, mentionId, cursor: 0, unread: true, lastReadId: 0 });
+  const names = (list: Channel[]) => list.map(({ name }) => name);
+  expect(names(newMentions([channel("a", 3), channel("b", 0)], [channel("a", 3), channel("b", 5)]))).toEqual(["b"]);
+  expect(names(newMentions([channel("a", 3)], [channel("a", 0), channel("new", 9)]))).toEqual(["new"]);
+});
+
+test("a handoff result shows the field that holds the most words", () => {
+  const notes: [string, string][] = [["Next", "Finish spans"], ["Blocked", "Waiting on Bob for the spans"], ["Done", "Bob"]];
+  expect(closestMatch(notes, ["bob", "spans"])[0]).toBe("Blocked");
+  expect(closestMatch(notes, ["spans"])[0]).toBe("Next");
+  expect(closestMatch(notes, ["parser"])[0]).toBe("Next");
+});
+
+test("an excerpt starts near the first word found and marks every one", () => {
+  const shown = (text: string, words: string[]) =>
+    excerpt(text, words)
+      .map(({ text, isMatch }) => (isMatch ? `[${text}]` : text))
+      .join("");
+  expect(shown("Fix the Parser,\nthen parse_expr", ["parse"])).toBe("Fix the [Parse]r, then [parse]_expr");
+  expect(shown("a.b(c) and axb", ["a.b(c)"])).toBe("[a.b(c)] and axb");
+  expect(shown("nothing here", ["zzz"])).toBe("nothing here");
+  const long = shown(`${"word ".repeat(60)}needle ${"word ".repeat(60)}`, ["needle"]);
+  expect(long).toMatch(/^…word .*\[needle\] word .*…$/);
+  expect(long.length).toBeLessThan(180);
+  expect(shown(`${"x".repeat(300)}needle`, ["needle"])).toContain("[needle]");
+});

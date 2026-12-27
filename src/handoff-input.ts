@@ -1,5 +1,5 @@
-import type { HandoffContent } from "./handoffs.ts";
-import { findSecret } from "./secrets.ts";
+import type { HandoffContent, HandoffState } from "./handoff.ts";
+import { asObject, assertValid, findTextProblems, InputError, isText } from "./input.ts";
 
 const MAX_LENGTH = 10_000;
 
@@ -16,15 +16,6 @@ const RULES: Record<keyof HandoffContent, (value: unknown) => string | null> = {
   gotchas: mustBeText,
 };
 
-export class InputError extends Error {
-  readonly problems: string[];
-
-  constructor(problems: string[]) {
-    super(problems.join("; "));
-    this.problems = problems;
-  }
-}
-
 export function parseHandoff(input: unknown): HandoffContent {
   const fields = asObject(input);
   const missing = Object.keys(RULES).filter((name) => !(name in fields));
@@ -38,33 +29,21 @@ export function parseHandoffChanges(input: unknown): Partial<HandoffContent> {
   return fields as Partial<HandoffContent>;
 }
 
+const STATES: readonly string[] = ["draft", "current", "replaced"] satisfies HandoffState[];
+
+export function parseState(value: string | undefined): HandoffState | undefined {
+  if (value === undefined || STATES.includes(value)) return value as HandoffState | undefined;
+  throw new InputError([`state must be one of: ${STATES.join(", ")}`]);
+}
+
 function findProblems(fields: Record<string, unknown>): string[] {
   return Object.entries(fields).flatMap(([name, value]) => {
     if (!Object.hasOwn(RULES, name)) return ["there is an unknown field; allowed: " + Object.keys(RULES).join(", ")];
 
     const problem = RULES[name as keyof HandoffContent](value);
     if (problem) return [`${name} ${problem}`];
-    if (!isText(value)) return [];
-    if (value.length > MAX_LENGTH) return [`${name} must be at most ${MAX_LENGTH} characters`];
-
-    const secret = findSecret(value);
-    return secret ? [`${name} seems to contain ${secret}; remove it, and rotate it if it is real`] : [];
+    return isText(value) ? findTextProblems(name, value, MAX_LENGTH) : [];
   });
-}
-
-function assertValid(problems: string[]) {
-  if (problems.length > 0) throw new InputError(problems);
-}
-
-function asObject(input: unknown): Record<string, unknown> {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    throw new InputError(["send a JSON object"]);
-  }
-  return input as Record<string, unknown>;
-}
-
-function isText(value: unknown): value is string {
-  return typeof value === "string";
 }
 
 function mustBeText(value: unknown): string | null {

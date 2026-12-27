@@ -17,7 +17,7 @@ export async function hashToken(token: string): Promise<string> {
 export async function authenticate(db: D1Database, token: string): Promise<Actor | null> {
   return db
     .prepare(
-      `SELECT member_id AS memberId, agent FROM tokens
+      `SELECT member_id AS memberId, agent, id AS tokenId FROM tokens
       WHERE token_hash = ?1 AND revoked_at IS NULL AND expires_at > ?2`,
     )
     .bind(await hashToken(token), new Date().toISOString())

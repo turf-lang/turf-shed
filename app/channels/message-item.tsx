@@ -1,0 +1,252 @@
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import type { AnnouncedHandoff, Message } from "../../src/message.ts";
+import { ApiError } from "../_lib/api.ts";
+import { canEdit, type Entry } from "../_lib/chat.ts";
+import { plainText } from "../_lib/notes.ts";
+import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
+import { Avatar } from "../_ui/avatar.tsx";
+import { Author, Profile } from "../_ui/people.tsx";
+import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
+import { MessageBody } from "./message-body.tsx";
+import { MessageEditor } from "./message-editor.tsx";
+import { countReplies } from "./thread.tsx";
+import type { Chat } from "./use-chat.ts";
+
+/** Which message is being edited in this pane, if any. */
+export type Editing = { id: number | null; set: (id: number | null) => void };
+
+type Props = {
+  entry: Entry;
+  viewer: string;
+  chat: Pick<Chat, "edit" | "pin" | "remove">;
+  editing: Editing;
+  isInThread?: boolean;
+};
+
+export function MessageItem({ entry, viewer, chat, editing, isInThread = false }: Props) {
+  const { message, startsDay, startsNew, isGrouped } = entry;
+  const { id, author, agent, body, createdAt, editedAt, pinnedAt, deletedAt } = message;
+  const threadHref = `/channels/${message.channel}/${id}`;
+  const canReply = !isInThread && !deletedAt && message.replyCount === 0;
+  const canDelete = !deletedAt && author === viewer;
+  const isEditable = canEdit(message, viewer);
+  const isEditing = isEditable && editing.id === id;
+  const router = useRouter();
+  const openMenu = useContextMenu();
+
+  function menuItems(): MenuItem[] {
+    if (deletedAt) return [];
+    const { handoff } = message;
+    const link = `/channels/${message.channel}/${message.threadId ?? id}`;
+    const items: (MenuItem | false)[] = [
+      !isInThread && {
+        label: message.replyCount > 0 ? "Open thread" : "Reply",
+        shortcut: "r",
+        icon: message.replyCount > 0 ? "thread" : "reply",
+        run: () => router.push(threadHref),
+      },
+      handoff !== null && {
+        label: "Read the handoff",
+        shortcut: "h",
+        icon: "handoff",
+        run: () => router.push(`/handoffs/${handoff.id}`),
+      },
+      {
+        label: "Copy text",
+        shortcut: "c",
+        icon: "copy",
+        run: () => navigator.clipboard.writeText(body),
+        done: "Text copied",
+      },
+      {
+        label: message.threadId === null ? "Copy link" : "Copy link to thread",
+        shortcut: "l",
+        icon: "link",
+        run: () => copyLink(link),
+        done: "Link copied",
+      },
+      {
+        label: pinnedAt ? "Unpin" : "Pin to channel",
+        shortcut: "p",
+        icon: "pin",
+        run: () => chat.pin(message, !pinnedAt),
+        explain: explainPin,
+      },
+      isEditable && { label: "Edit", shortcut: "e", icon: "edit", run: () => editing.set(id) },
+      canDelete && {
+        label: "Delete",
+        shortcut: "d",
+        icon: "trash",
+        run: () => chat.remove(message),
+        question: "Delete for everyone?",
+      },
+    ];
+    return items.filter((item) => item !== false);
+  }
+
+  return (
+    <>
+      {(startsDay || startsNew) && (
+        <p className="rule" data-new={startsNew || undefined}>
+          {startsDay && formatDay(createdAt)}
+          {startsDay && startsNew && ", "}
+          {startsNew && (startsDay ? "new" : "New")}
+        </p>
+      )}
+      <article
+        className="post"
+        data-grouped={isGrouped || undefined}
+        onContextMenu={(event) =>
+          openMenu(event, {
+            label: `Message from ${agent ?? author}`,
+            header: (
+              <>
+                <Avatar name={agent ?? author} isAgent={agent !== null} />
+                <p>
+                  <strong>{agent ?? author}</strong>
+                  {agent !== null && <span className="quiet"> via {author}</span>}
+                  <br />
+                  <time className="quiet">{formatMoment(createdAt)}</time>
+                </p>
+              </>
+            ),
+            items: menuItems(),
+          })
+        }
+      >
+        {!isGrouped && (
+          <Profile who={{ name: author, agent }} isRepeated>
+            <Avatar name={agent ?? author} isAgent={agent !== null} />
+          </Profile>
+        )}
+        <div className="post-content">
+          <p className={isGrouped ? "visually-hidden" : "post-by"}>
+            {isGrouped ? `${agent ?? author} ` : <Author author={author} agent={agent} />}{" "}
+            <time className="quiet" dateTime={createdAt} title={formatMoment(createdAt)}>
+              {formatTime(createdAt)}
+            </time>
+          </p>
+          {deletedAt && <p className="quiet">Message deleted</p>}
+          {isEditing && (
+            <MessageEditor body={body} save={(next) => chat.edit(message, next)} close={() => editing.set(null)} />
+          )}
+          {!deletedAt && !isEditing && <MessageBody message={message} viewer={viewer} />}
+          {!deletedAt && !isEditing && (editedAt || pinnedAt) && (
+            <p className="post-marks quiet">
+              {editedAt && <span title={formatMoment(editedAt)}>Edited</span>}
+              {pinnedAt && <span title={formatMoment(pinnedAt)}>Pinned by {message.pinnedBy}</span>}
+            </p>
+          )}
+          {message.handoff && <HandoffCard handoff={message.handoff} />}
+          {!isInThread && message.replyCount > 0 && (
+            <Link className="post-thread" href={threadHref}>
+              {countReplies(message.replyCount)}
+              {message.lastReplyAt && `, last ${formatLast(message.lastReplyAt)}`}
+            </Link>
+          )}
+        </div>
+        {!deletedAt && !isEditing && (
+          <div className="post-actions">
+            {canReply && (
+              <Link className="post-action" href={threadHref}>
+                Reply
+              </Link>
+            )}
+            {isEditable && (
+              <button className="post-action" onClick={() => editing.set(id)}>
+                Edit
+              </button>
+            )}
+            <PinButton isPinned={pinnedAt !== null} pin={(isPinned) => chat.pin(message, isPinned)} />
+            {canDelete && <DeleteButton remove={() => chat.remove(message)} />}
+          </div>
+        )}
+      </article>
+    </>
+  );
+}
+
+function HandoffCard({ handoff }: { handoff: AnnouncedHandoff }) {
+  return (
+    <Link className="handoff-card" data-menu-area href={`/handoffs/${handoff.id}`}>
+      <span className="handoff-next">{plainText(handoff.next)}</span>
+      <span className="quiet">
+        {handoff.repo} on {handoff.branch}
+      </span>
+      <span className="handoff-read">Read the handoff</span>
+    </Link>
+  );
+}
+
+function PinButton({ isPinned, pin }: { isPinned: boolean; pin: (isPinned: boolean) => Promise<void> }) {
+  const [phase, setPhase] = useState<"idle" | "saving" | "failed">("idle");
+  const [problem, setProblem] = useState("");
+  const button = useRef<HTMLButtonElement>(null);
+
+  // The longer text can wrap to a line below the edge.
+  useEffect(() => {
+    if (phase === "failed") button.current!.scrollIntoView({ block: "nearest" });
+  }, [phase]);
+
+  return (
+    <button
+      ref={button}
+      className="post-action"
+      disabled={phase === "saving"}
+      onClick={() => {
+        setPhase("saving");
+        pin(!isPinned).then(
+          () => setPhase("idle"),
+          (error) => {
+            setProblem(explainPin(error) ?? "Didn’t work. Try again");
+            setPhase("failed");
+          },
+        );
+      }}
+    >
+      {phase === "failed" ? problem : isPinned ? "Unpin" : "Pin"}
+    </button>
+  );
+}
+
+function explainPin(error: unknown): string | null {
+  const isFull = error instanceof ApiError && error.status === 409;
+  return isFull ? "Channel full. Unpin something first" : null;
+}
+
+function DeleteButton({ remove }: { remove: () => Promise<void> }) {
+  const [phase, setPhase] = useState<"idle" | "asking" | "deleting" | "failed">("idle");
+  if (phase === "idle") {
+    return (
+      <button className="post-action" onClick={() => setPhase("asking")}>
+        Delete
+      </button>
+    );
+  }
+  return (
+    <span className="post-confirm" role="group" aria-label="Delete this message">
+      <span role="status">{phase === "failed" ? "That didn’t work." : "Delete for everyone?"}</span>
+      <button
+        className="post-action danger"
+        disabled={phase === "deleting"}
+        onClick={() => {
+          setPhase("deleting");
+          remove().catch(() => setPhase("failed"));
+        }}
+      >
+        {phase === "failed" ? "Try again" : "Delete"}
+      </button>
+      <button className="post-action" autoFocus disabled={phase === "deleting"} onClick={() => setPhase("idle")}>
+        Keep
+      </button>
+    </span>
+  );
+}
+
+function formatLast(iso: string): string {
+  const day = formatDay(iso);
+  if (day === "Today") return `at ${formatTime(iso)}`;
+  return day === "Yesterday" ? "yesterday" : `on ${day}`;
+}

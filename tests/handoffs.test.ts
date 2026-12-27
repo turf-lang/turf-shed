@@ -1,17 +1,18 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { InputError } from "../src/handoff-input.ts";
+import type { HandoffContent } from "../src/handoff.ts";
 import {
   createDraft,
+  discardDraft,
   getHandoff,
-  type HandoffContent,
   listHandoffs,
   publishDraft,
   updateDraft,
 } from "../src/handoffs.ts";
+import { InputError } from "../src/input.ts";
 import { db, resetDatabase } from "./database.ts";
 
-const alice = { memberId: "alice", agent: "Claude" };
-const bob = { memberId: "bob", agent: null };
+const alice = { memberId: "alice", agent: "Claude", tokenId: null };
+const bob = { memberId: "bob", agent: null, tokenId: null };
 
 const content = (changes: Partial<HandoffContent> = {}): HandoffContent => ({
   repo: "example/compiler",
@@ -30,7 +31,7 @@ async function publish(actor: typeof alice | typeof bob, changes: Partial<Handof
   const draft = await createDraft(db, actor, content(changes));
   const sameBranch = await listHandoffs(db, actor.memberId, { repo: draft.repo, branch: draft.branch });
   const current = sameBranch.find((h) => h.state === "current");
-  const result = await publishDraft(db, actor.memberId, draft.id, current?.id ?? null);
+  const result = await publishDraft(db, actor.memberId, draft.id, current?.id ?? null, draft.revision);
   if (result.outcome !== "published") throw new Error(result.outcome);
   return result.handoff;
 }
@@ -68,8 +69,31 @@ describe("drafts", () => {
     const draft = await createDraft(db, alice, content());
 
     expect(await updateDraft(db, bob, draft.id, content({ next: "Changed" }))).toBeNull();
-    expect(await publishDraft(db, "bob", draft.id, null)).toEqual({ outcome: "not_found" });
+    expect(await publishDraft(db, "bob", draft.id, null, draft.revision)).toEqual({ outcome: "not_found" });
     expect(await getHandoff(db, "alice", draft.id)).toEqual(draft);
+  });
+
+  test("can be discarded by their author only, and only before they are published", async () => {
+    const draft = await createDraft(db, alice, content());
+    expect(await discardDraft(db, "bob", draft.id)).toBe(false);
+    expect(await discardDraft(db, "alice", draft.id)).toBe(true);
+    expect(await getHandoff(db, "alice", draft.id)).toBeNull();
+
+    const published = await publish(alice);
+    expect(await discardDraft(db, "alice", published.id)).toBe(false);
+    expect(await stateOf(published.id)).toBe("current");
+  });
+
+  test("are published only at the revision that was read", async () => {
+    const read = await createDraft(db, alice, content());
+    const edited = await updateDraft(db, alice, read.id, { next: "Something else." });
+    expect(edited!.revision).toBe(read.revision + 1);
+
+    const refused = await publishDraft(db, "alice", read.id, null, read.revision);
+    expect(refused).toEqual({ outcome: "changed", draft: edited });
+    expect((await getHandoff(db, "alice", read.id))?.state).toBe("draft");
+
+    expect((await publishDraft(db, "alice", read.id, null, edited!.revision)).outcome).toBe("published");
   });
 
   test("do not replace the current handoff", async () => {
@@ -103,7 +127,7 @@ describe("published handoffs", () => {
     const published = await publish(alice);
 
     expect(await updateDraft(db, alice, published.id, content({ next: "Changed" }))).toBeNull();
-    expect(await publishDraft(db, "alice", published.id, published.id)).toEqual({ outcome: "not_found" });
+    expect(await publishDraft(db, "alice", published.id, published.id, published.revision)).toEqual({ outcome: "not_found" });
     expect(await getHandoff(db, "alice", published.id)).toEqual(published);
   });
 
@@ -136,8 +160,8 @@ describe("published handoffs", () => {
   test("leave exactly one current when two are published at once", async () => {
     const drafts = await Promise.all([createDraft(db, alice, content()), createDraft(db, bob, content())]);
     const results = await Promise.all([
-      publishDraft(db, "alice", drafts[0].id, null),
-      publishDraft(db, "bob", drafts[1].id, null),
+      publishDraft(db, "alice", drafts[0].id, null, drafts[0].revision),
+      publishDraft(db, "bob", drafts[1].id, null, drafts[1].revision),
     ]);
 
     expect(results.map((r) => r.outcome).sort()).toEqual(["conflict", "published"]);
@@ -148,11 +172,11 @@ describe("published handoffs", () => {
     const draft = await createDraft(db, alice, content());
     const newer = await publish(bob);
 
-    expect(await publishDraft(db, "alice", draft.id, old.id)).toEqual({ outcome: "conflict", current: newer });
-    expect(await publishDraft(db, "alice", draft.id, null)).toEqual({ outcome: "conflict", current: newer });
+    expect(await publishDraft(db, "alice", draft.id, old.id, draft.revision)).toEqual({ outcome: "conflict", current: newer });
+    expect(await publishDraft(db, "alice", draft.id, null, draft.revision)).toEqual({ outcome: "conflict", current: newer });
     expect(await stateOf(newer.id)).toBe("current");
 
-    expect((await publishDraft(db, "alice", draft.id, newer.id)).outcome).toBe("published");
+    expect((await publishDraft(db, "alice", draft.id, newer.id, draft.revision)).outcome).toBe("published");
     expect(await stateOf(newer.id)).toBe("replaced");
   });
 });
