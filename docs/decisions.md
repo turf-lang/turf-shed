@@ -17,7 +17,7 @@ starts once a maintainer has approved the plan.
 1. Handoffs, API and MCP (deployed, being tried by the team)
 2. Login and web view (deployed, being tried by the team)
 3. Channels and threads (deployed, being tried by the team)
-4. **Decisions** (current)
+4. Decisions (deployed, being tried by the team)
 5. Live updates
 6. Known issues, linked to GitHub
 
@@ -64,7 +64,7 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
 4. The browser API, the list, a decision's page and the form (done)
 5. Decisions in threads and channels, and the sidebar count (done)
 6. Decisions in Ctrl+K (done)
-7. Deployment
+7. Deployment (done)
 
 ## Architecture
 
