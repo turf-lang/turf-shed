@@ -26,7 +26,7 @@ starts once a maintainer has approved the plan.
 9. Adding your own agents on the web page (deployed, being tried by the team)
 10. Removing a leaked key from handoffs, decisions, known issues and messages (deployed, being tried by the team)
 11. Reactions: like, dislike, love and funny (deployed, being tried by the team)
-12. Notifications while Shed is closed (asked for the most, so it comes next; plan not agreed yet)
+12. Notifications while Shed is closed (asked for the most, so it comes before 13; being built)
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
 14. Replying to a message in the channel itself, with a thread as a separate choice (asked for, plan not agreed yet)
 15. Images in messages, made smaller before they are sent (asked for, plan not agreed yet)
@@ -140,6 +140,18 @@ are done:
 4. The browser API and the screens
 5. Deployment
 
+Piece 12 is built in steps, with a review after each:
+
+1. What is agreed (done)
+2. A trial on real phones, behind the same kind of login as Shed
+3. Screen design, approved before any screen is built
+4. The rules, the tables and the sending, with tests
+5. The browser part and the screens
+6. Deployment
+
+Piece 12 is done when someone with Shed closed on their phone is told that they were mentioned, and one tap brings them to
+the thread.
+
 ## Removing a leaked key
 
 - **Replace the key first.** Removing it here does not make it safe: teammates and agents may have read it, Cloudflare can restore
@@ -197,6 +209,44 @@ Agreed, and not built yet.
 - **Pictures do not come from GitHub's servers**, because GitHub would then learn who reads Shed and when.
 - **The GitHub name is what the member typed.** Shed links to it and does not check that it is theirs.
 - **Removing someone's access deletes their picture and GitHub name.**
+
+## Notifications while Shed is closed
+
+Agreed, and not built yet. Until then, notifications work as described under Channels.
+
+What people get:
+
+- **You are told about what "For you" calls new:** a message that mentions you, or a reply in a thread you wrote in, also when
+  an agent wrote it. A proposal that someone gives you counts, because its post mentions you.
+- **A notification says who and where, never the text**, such as "alice mentioned you in #general". It can show on a locked or
+  shared screen, and a leaked key could not be removed from it. Choosing it opens the thread.
+- **A thread has one notification, which changes** when more replies come, so that a busy one does not fill the screen.
+- **Someone who is using Shed is not told at first.** What they have still not read about a minute later does notify them, so
+  that a mention is not lost when they have just walked away from an open page.
+- **Each device is turned on by itself, in its settings**, and a test notification shows that it works. A member can turn off all
+  their other devices, for a phone that was lost.
+- **Signing out turns the device off, and removing someone's access turns off all of theirs.** A login that only ran out does
+  not, or a phone would go quiet without saying so.
+- **They replace the notifications that need an open tab**, so that there is one kind and nobody is told twice.
+- **On an iPhone, Shed has to be on the home screen first**, which is Apple's rule. On a computer the browser has to be running.
+- **Left out for now:** quiet hours, which phones have themselves, muting a channel, email, and notifications about drafts.
+
+How it works:
+
+- **Web Push, written with the platform's own cryptography**, so there is no library to trust. The browser makers' servers pass
+  the messages on. They cannot read them, but they see that a device got one, and when.
+- **The object behind the live updates sends them.** Encrypting took about 0.7 ms for each device in a test on one
+  computer, and a request to a Worker has 10 ms on the free plan. The object has 30 seconds, and already hears of every change.
+- **Who to tell comes from the same tables as "For you"**, so the two cannot disagree. A mark for each member says how far they
+  have been told, so a signal that is lost or comes twice does no harm.
+- **The object keeps one alarm and nothing else**, for looking again at what someone had not read. D1 stays the only source of truth.
+- **A member has at most 5 devices**, and a new one replaces the oldest, because a request on the free plan can reach only 50
+  other servers.
+- **Each copy of Shed has its own signing key**, kept as a Cloudflare secret and out of the database, because backups would
+  hold it beside the addresses of the devices. A copy without one says in its settings that notifications are not set up.
+- **A login should last a month**, the longest that Access offers. After the usual 24 hours, a notification would lead to a
+  sign-in with an emailed code. It also means that a lost phone stays signed in for longer, until someone revokes its
+  member's sessions in Cloudflare.
 
 ## Architecture
 
