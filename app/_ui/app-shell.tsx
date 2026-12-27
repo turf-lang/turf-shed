@@ -14,6 +14,7 @@ import { PageFrame } from "./page-frame.tsx";
 import { PageTitle, UnreadContext } from "./page-title.tsx";
 import { Settings } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
+import { Switcher } from "./switcher.tsx";
 
 const loadMe = (signal: AbortSignal) => getJson<{ name: string }>("/me", signal);
 
@@ -48,17 +49,21 @@ function Shell({ children }: { children: ReactNode }) {
   const openMenu = usePageMenu();
   const settings = useRef<HTMLDialogElement>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const [isFinding, setIsFinding] = useState(false);
   const isHidden = usePreferences().sidebar === "hidden";
   const unread = channels?.filter((item) => item.unread) ?? [];
 
   useEffect(() => {
-    // On a Mac, Ctrl+B moves the cursor in a text field.
+    // On a Mac, Ctrl+B and Ctrl+K edit text.
     const isMac = /Mac/.test(navigator.platform);
     function onKeyDown(event: KeyboardEvent) {
       const isModified = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
-      if (!isModified || event.shiftKey || event.altKey || event.key.toLowerCase() !== "b") return;
+      const key = event.key.toLowerCase();
+      if (!isModified || event.shiftKey || event.altKey || (key !== "b" && key !== "k")) return;
       event.preventDefault();
-      if (!event.repeat) toggleSidebar();
+      if (event.repeat || document.querySelector("dialog[open], .menu")) return;
+      if (key === "b") toggleSidebar();
+      else setIsFinding(true);
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -80,6 +85,7 @@ function Shell({ children }: { children: ReactNode }) {
         icon: "check",
         run: async () => void (await Promise.all(unread.map(chat.markChannelRead))),
       },
+      { label: "Go to…", shortcut: "g", icon: "search", run: () => setIsFinding(true) },
       channels !== null && { label: "New channel", shortcut: "n", icon: "plus", run: addChannel },
       isChat
         ? { label: "Go to handoffs", shortcut: "h", icon: "handoff", run: () => router.push("/handoffs") }
@@ -127,6 +133,7 @@ function Shell({ children }: { children: ReactNode }) {
           isAdding={isAdding}
           setIsAdding={setIsAdding}
           openSettings={() => settings.current?.showModal()}
+          openSwitcher={() => setIsFinding(true)}
         />
         {failure && (
           <PageFrame title="Channels">
@@ -156,6 +163,7 @@ function Shell({ children }: { children: ReactNode }) {
         {children}
       </div>
       <Settings dialog={settings} />
+      {isFinding && <Switcher channels={channels ?? []} close={() => setIsFinding(false)} />}
     </UnreadContext>
   );
 }

@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { arrange, arrangeThread, mergeMessages, parseBody, selectMessages } from "../app/_lib/chat.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
 import { parseNotes, plainText } from "../app/_lib/notes.ts";
+import { findPlaces, type Place } from "../app/_lib/places.ts";
 import { parsePreferences } from "../app/_lib/preferences.ts";
 import { formatAge, formatDay } from "../app/_lib/time.ts";
 import type { Handoff, HandoffState } from "../src/handoff.ts";
@@ -241,4 +242,19 @@ test("code in notes is not read as Markdown", () => {
 
 test("the plain text of notes drops the marks and keeps the words", () => {
   expect(plainText("- **Fix** `spans`\n- See [the PR](https://a.example)")).toBe("Fix spans\nSee the PR");
+});
+
+test("places match every word typed, with the best names first", () => {
+  const place = (kind: Place["kind"], label: string, detail = ""): Place => ({ kind, label, detail, href: label });
+  const places = [
+    place("handoff", "Decompiler notes", "turf on main, alice"),
+    place("channel", "known-compiler-issues"),
+    place("channel", "compiler"),
+  ];
+  const labels = (typed: string) => findPlaces(places, typed).map(({ label }) => label);
+  expect(labels("comp")).toEqual(["compiler", "known-compiler-issues", "Decompiler notes"]);
+  expect(labels("#comp")).toEqual(["compiler", "known-compiler-issues"]);
+  expect(labels("ALICE main")).toEqual(["Decompiler notes"]);
+  expect(labels("")).toHaveLength(3);
+  expect(labels("zzz")).toEqual([]);
 });

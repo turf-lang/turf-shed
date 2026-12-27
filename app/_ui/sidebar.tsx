@@ -18,10 +18,11 @@ type Props = {
   isAdding: boolean;
   setIsAdding: (isAdding: boolean) => void;
   openSettings: () => void;
+  openSwitcher: () => void;
 };
 
 export function Sidebar(props: Props) {
-  const { channels, open, viewer, isInHandoffs, markRead, isAdding, setIsAdding, openSettings } = props;
+  const { channels, open, viewer, isInHandoffs, markRead, isAdding, setIsAdding, openSettings, openSwitcher } = props;
   const draftCount = useDraftCount();
   const openMenu = useContextMenu();
 
@@ -42,13 +43,27 @@ export function Sidebar(props: Props) {
         <HomeLink />
       </div>
       <div className="sidebar-scroll">
-        <Link className="sidebar-link" href="/handoffs" aria-current={isInHandoffs ? "page" : undefined}>
-          <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M5 3h7l3 3v11H5zM8 9h4M8 12.5h4" />
-          </svg>
-          Handoffs
-          {draftCount > 0 && <span className="count">{draftCount} to review</span>}
-        </Link>
+        <div>
+          <button
+            className="sidebar-link"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+K Meta+K"
+            title="Go to a channel or handoff (Ctrl+K, or ⌘K on a Mac)"
+            onClick={openSwitcher}
+          >
+            <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M13 13l4 4" />
+            </svg>
+            Go to…
+          </button>
+          <Link className="sidebar-link" href="/handoffs" aria-current={isInHandoffs ? "page" : undefined}>
+            <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M5 3h7l3 3v11H5zM8 9h4M8 12.5h4" />
+            </svg>
+            Handoffs
+            {draftCount > 0 && <span className="count">{draftCount} to review</span>}
+          </Link>
+        </div>
         {channels && (
           <div>
             <div className="sidebar-title">

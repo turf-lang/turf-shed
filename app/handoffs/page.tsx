@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { type Handoff, LIST_LIMIT } from "../../src/handoff.ts";
-import { getJson } from "../_lib/api.ts";
 import { groupByRepo } from "../_lib/history.ts";
+import { type Handoffs, loadHandoffs } from "../_lib/load-handoff.ts";
 import { plainText } from "../_lib/notes.ts";
 import { formatAge } from "../_lib/time.ts";
 import { useApi } from "../_lib/use-api.ts";
@@ -11,15 +11,6 @@ import { HandoffList } from "../_ui/handoff-list.tsx";
 import { LoadResult } from "../_ui/load-result.tsx";
 import { Message } from "../_ui/message.tsx";
 import { PageTitle } from "../_ui/page-title.tsx";
-
-type Handoffs = { drafts: Handoff[]; current: Handoff[] };
-
-async function loadHandoffs(signal: AbortSignal): Promise<Handoffs> {
-  const [drafts, current] = await Promise.all(
-    ["draft", "current"].map((state) => getJson<{ handoffs: Handoff[] }>(`/handoffs?state=${state}`, signal)),
-  );
-  return { drafts: drafts!.handoffs, current: current!.handoffs };
-}
 
 export default function HandoffsPage() {
   const handoffs = useApi(loadHandoffs);

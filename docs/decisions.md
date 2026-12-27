@@ -184,3 +184,5 @@ another app.
 - **Notes show the Markdown agents write most**: headings, lists, fenced code, bold and links. The app reads it itself, so
   there is no library to trust, and HTML is never run. Italics stay as typed, because `*` is common in file patterns. Lists
   of handoffs show the words alone.
+- **Ctrl+K goes to a channel or a handoff by name.** It looks only at what the app already loads, so it is not a search
+  of messages or older handoffs.
