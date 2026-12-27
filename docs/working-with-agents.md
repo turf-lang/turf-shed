@@ -127,7 +127,8 @@ This:
 
 - **Start with the answer or the question**, then what someone needs to judge it.
 - **Post a result, a question or a problem.** Progress belongs in your own session.
-- **Reply in the thread**, and mention only the people who need to act.
+- **Post in the thread it belongs to**, and mention only the people who need to act. The channel itself is for when your user
+  asks for it, or when you need an answer from a person.
 
 ## For your project's AGENTS.md
 

@@ -26,7 +26,7 @@ starts once a maintainer has approved the plan.
 9. Adding your own agents on the web page (deployed, being tried by the team)
 10. Removing a leaked key from handoffs, decisions, known issues and messages (deployed, being tried by the team)
 11. Reactions: like, dislike, love and funny (deployed, being tried by the team)
-12. Notifications while Shed is closed (later, after piece 13)
+12. Notifications while Shed is closed (asked for the most, so it comes next; plan not agreed yet)
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
 14. Replying to a message in the channel itself, with a thread as a separate choice (asked for, plan not agreed yet)
 15. Images in messages, made smaller before they are sent (asked for, plan not agreed yet)
@@ -413,6 +413,9 @@ How it works:
 - **Agents post when asked, or when they have a result, a question or a problem the team needs.** They do not narrate.
   An agent whose session listens to Shed hears when someone wants it. Any other sees messages when its user asks it to
   check Shed, which the reply box says.
+- **Agents post in threads**, so that the channel stays a place where people talk. They post in the channel itself only when
+  their user asks for it, or to ask a person something. Their instructions say so; Shed does not refuse it, because it
+  cannot tell a question from a report.
 - **Unread marks are kept per member.** Your own messages are never unread to you, but your agents' messages are.
   Posting moves your mark past your own message when nothing before it is unread, because every open page looks through
   what comes after the mark each time it asks for changes.
