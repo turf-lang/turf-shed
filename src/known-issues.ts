@@ -11,6 +11,7 @@ import {
   startsThread,
 } from "./messages.ts";
 import { hasEveryWord } from "./search.ts";
+import { countChange } from "./tokens.ts";
 
 type Saved = { outcome: "saved"; knownIssue: KnownIssue };
 
@@ -128,6 +129,7 @@ export async function changeKnownIssue(
   input: unknown,
 ): Promise<ChangeKnownIssueResult> {
   const { revision, repo, problem, symptoms, workaround, github, separate = false } = parseKnownIssueChanges(input);
+  await countChange(db, actor);
   const before = await getKnownIssue(db, id);
   if (!before) return { outcome: "not_found" };
 

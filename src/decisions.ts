@@ -13,6 +13,7 @@ import {
   startsThread,
 } from "./messages.ts";
 import { hasEveryWord } from "./search.ts";
+import { countChange } from "./tokens.ts";
 
 export type ProposeResult = { outcome: "saved"; decision: Decision } | Exclude<PostResult, { outcome: "posted" }>;
 
@@ -104,8 +105,8 @@ export async function getDecision(db: D1Database, id: number): Promise<Decision 
   return row && toDecision(row);
 }
 
-/** Those that hold every word, in the outcome or the reason. Proposals come first, then the latest settled. */
-/** A word can also be a decision's number. */
+/** Those that hold every word, in the outcome or the reason. Proposals come first, then the latest settled.
+ * A word can also be a decision's number. */
 export async function listDecisions(
   db: D1Database,
   states: readonly DecisionState[],
@@ -199,6 +200,7 @@ async function create(
 /** A person can change any proposal, and an agent only its own member's. */
 export async function changeProposal(db: D1Database, actor: Actor, id: number, input: unknown): Promise<ChangeResult> {
   const { revision, outcome, reason, owner, replaces } = parseProposalChanges(input);
+  await countChange(db, actor);
   const ownerId = owner === undefined ? null : await findOwner(db, owner);
   if (replaces !== undefined) await assertReplaceable(db, replaces);
   const before = await getDecision(db, id);

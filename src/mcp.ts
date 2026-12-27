@@ -36,6 +36,7 @@ import {
   readMessages,
 } from "./messages.ts";
 import type { Topic } from "./signal.ts";
+import { LimitError } from "./tokens.ts";
 
 const INSTRUCTIONS = `turf-shed is where a team and its agents talk, in channels, and keep handoffs, which say where work
 stopped and how to continue it, decisions, which say what the team agreed and why, and known issues, which say what is known
@@ -416,6 +417,7 @@ async function respond(run: () => Promise<CallToolResult>): Promise<CallToolResu
     return await run();
   } catch (error) {
     if (error instanceof InputError) return failure("Invalid input.", { problems: error.problems });
+    if (error instanceof LimitError) return failure(`${error.message}.`);
     console.error(error);
     return failure("Something went wrong.");
   }

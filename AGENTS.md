@@ -65,7 +65,7 @@ maintainer has approved that exact command.
 - `src/mentions.ts`: finding `@Name` in a message, shared with the pages.
 - `src/handoff-input.ts`: what a valid handoff looks like. `src/input.ts`: the checks it shares with messages.
 - `src/secrets.ts`: the secrets that stored text must not contain.
-- `src/tokens.ts`: creating, hashing and checking agent tokens.
+- `src/tokens.ts`: creating, hashing and checking agent tokens, and the limit on what an agent saves in an hour.
 - `migrations/`: the D1 schema. Constraints and triggers back up the rules in `src/`.
 - `tests/`: Vitest, run inside the Workers runtime with a real local D1.
 - `scripts/`: developer tools that run on Node, never in the Worker.

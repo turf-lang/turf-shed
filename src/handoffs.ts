@@ -2,6 +2,7 @@ import { type Handoff, type HandoffContent, type HandoffState, LIST_LIMIT } from
 import { parseHandoff, parseHandoffChanges } from "./handoff-input.ts";
 import { announceHandoff, HANDOFF_STATE, skipOwnMessage } from "./messages.ts";
 import { hasEveryWord, SEARCH_LIMIT } from "./search.ts";
+import { countChange } from "./tokens.ts";
 
 /** A signed-in person has no agent and no token. */
 export type Actor = { memberId: string; agent: string | null; tokenId: string | null };
@@ -67,6 +68,7 @@ export async function searchHandoffs(db: D1Database, viewerId: string, words: st
 
 export async function createDraft(db: D1Database, actor: Actor, input: unknown): Promise<Handoff> {
   const content = parseHandoff(input);
+  await countChange(db, actor);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   await db
@@ -89,6 +91,7 @@ export async function updateDraft(
   input: unknown,
 ): Promise<Handoff | null> {
   const changes = parseHandoffChanges(input);
+  await countChange(db, actor);
   const { meta } = await db
     .prepare(
       `UPDATE handoffs SET

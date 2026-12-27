@@ -5,10 +5,9 @@ import { findMentions, findReferences, type Reference } from "./mentions.ts";
 import { type Channel, type Message, MESSAGE_PAGE, PIN_LIMIT } from "./message.ts";
 import { parseChannelName, parseEdit, parseMessage, parseRange } from "./message-input.ts";
 import { hasEveryWord, SEARCH_LIMIT } from "./search.ts";
+import { HOUR_MS } from "./tokens.ts";
 
 export const AGENT_HOURLY_LIMIT = 30;
-
-const HOUR_MS = 60 * 60 * 1000;
 
 export type PostResult =
   | { outcome: "posted"; message: Message }

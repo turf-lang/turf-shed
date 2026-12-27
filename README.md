@@ -112,7 +112,7 @@ Every request needs a token. A draft is visible only to the member who owns it.
 |---|---|
 | `GET /v1/handoffs?repo=&branch=&state=` | Lists up to 50 handoffs, the current ones first. Every filter is optional; `state` is `draft`, `current` or `replaced`. |
 | `GET /v1/handoffs/:id` | Reads one handoff. A published one can also be read by its number, such as `/v1/handoffs/12`. |
-| `POST /v1/handoffs` | Saves a draft. All nine fields are required, but only `next` and the git fields must have a value. |
+| `POST /v1/handoffs` | Saves a draft. All nine fields are required, but only `next` and the git fields must have a value. A token can save 60 drafts and changes an hour. |
 | `PATCH /v1/handoffs/:id` | Changes some fields of your own draft. |
 | `GET /v1/channels` | Lists the channels. |
 | `GET /v1/channels/:name/messages` | Reads the newest 50 messages and returns a `cursor`. `?after=<cursor>` returns up to 50 later changes, `?thread=<id>` a message and its replies, and `?before=<id>` older ones. |

@@ -29,7 +29,7 @@ export async function resetDatabase() {
 export async function addToken(member: string, { expires = "2999-01-01T00:00:00.000Z", revoked = null as string | null } = {}) {
   const token = generateToken();
   await db
-    .prepare("INSERT INTO tokens VALUES (?, ?, 'Claude', ?, ?, ?, ?)")
+    .prepare("INSERT INTO tokens (id, member_id, agent, token_hash, created_at, expires_at, revoked_at) VALUES (?, ?, 'Claude', ?, ?, ?, ?)")
     .bind(crypto.randomUUID(), member, await hashToken(token), "2026-01-01T00:00:00.000Z", expires, revoked)
     .run();
   return token;
