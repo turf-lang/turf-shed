@@ -1519,6 +1519,20 @@ button.sidebar-link {
   background: var(--page);
 }
 
+.floating {
+  position: fixed;
+  inset: auto;
+  width: 320px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  box-shadow: 0 8px 24px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.5));
+  overflow-y: auto;
+}
+
 .composer .mention-list {
   position: absolute;
   z-index: 1;

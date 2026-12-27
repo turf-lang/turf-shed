@@ -1,5 +1,6 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../_lib/api.ts";
+import { Floating } from "./floating.tsx";
 import { useMentionPicker } from "./mention-picker.tsx";
 import { isSendKey } from "./send-key.ts";
 
@@ -11,6 +12,7 @@ export function MessageEditor({ body, save, close }: Props) {
   const [problem, setProblem] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const problemId = useId();
   const picker = useMentionPicker(textarea, text, setText);
 
@@ -53,7 +55,7 @@ export function MessageEditor({ body, save, close }: Props) {
 
   return (
     <form className="post-editor" ref={form} onSubmit={submit} onKeyDown={onKeyDown}>
-      <div className="composer-box">
+      <div className="composer-box" ref={box}>
         <textarea
           {...picker.field}
           ref={textarea}
@@ -71,7 +73,7 @@ export function MessageEditor({ body, save, close }: Props) {
           aria-describedby={problem ? problemId : undefined}
         />
       </div>
-      {picker.list}
+      {picker.list && <Floating anchor={box}>{picker.list}</Floating>}
       {problem && (
         <p id={problemId} className="problem" role="alert">
           {problem}
