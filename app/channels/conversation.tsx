@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { arrange, lastEditable, selectMessages } from "../_lib/chat.ts";
 import { Chevron } from "../_ui/chevron.tsx";
+import { Icon } from "../_ui/icon.tsx";
 import Link from "../_ui/link.tsx";
 import { LoadingMessages } from "../_ui/loading.tsx";
 import { PageTitle } from "../_ui/page-title.tsx";
@@ -43,9 +44,7 @@ export function Conversation({ channel, conversation, chat, viewer, target, open
             title="Find in this channel (Ctrl+F, or ⌘F on a Mac)"
             onClick={openFinder}
           >
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M13 13l4 4" />
-            </svg>
+            <Icon name="search" />
           </button>
         )}
         {conversation && <Pins channel={channel} viewer={viewer} />}

@@ -269,6 +269,8 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
 - **The app is a muted green unless someone picks another colour.** Every shade comes from one hue, so the palettes differ in
   hue and not in contrast. None is orange or red, because those mean a warning or a discard. The strongest colour marks the
   draft waiting for approval. Headings are set in Gabarito, code in Commit Mono and everything else in Albert Sans.
+- **Icons are Phosphor's**, in its regular weight, and bold where they are drawn small. We copy the shapes we use instead of
+  adding its package. The sign for Claude stays our own.
 - **The app calls itself Shed.** The navigation shows only that word. The project, its repository and the MCP
   server stay `turf-shed`.
 - **Emoji are drawn by Twemoji**, as a font served by the app itself. They look the same on every device and while typing,

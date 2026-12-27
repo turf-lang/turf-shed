@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { excerpt } from "../_lib/excerpt.ts";
-import { ICONS } from "./context-menu.tsx";
+import { Icon } from "./icon.tsx";
 import { Loading } from "./loading.tsx";
 
 export type Option = {
@@ -85,7 +85,7 @@ export function Finder({ label, placeholder, typed, setTyped, options, note, isW
               onPointerMove={() => setAt(index)}
               onClick={() => choose(option)}
             >
-              <Icon name={option.icon} />
+              <OptionIcon name={option.icon} />
               {option.content}
             </li>
           ))}
@@ -112,7 +112,7 @@ export function FoundText({ source, text, words, title = "" }: FoundTextProps) {
   );
 }
 
-function Icon({ name }: { name: Option["icon"] }) {
+function OptionIcon({ name }: { name: Option["icon"] }) {
   if (name === "channel") {
     return (
       <span className="hash" aria-hidden="true">
@@ -120,9 +120,5 @@ function Icon({ name }: { name: Option["icon"] }) {
       </span>
     );
   }
-  return (
-    <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
-      <path d={ICONS[name]} />
-    </svg>
-  );
+  return <Icon name={name} className="sidebar-icon" />;
 }

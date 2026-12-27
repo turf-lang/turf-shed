@@ -5,6 +5,7 @@ import { findPerson } from "../_lib/people.ts";
 import { APPEARANCES, PALETTES } from "../_lib/preferences.ts";
 import { canNotify } from "../_lib/use-mention-alerts.ts";
 import { savePreferences, usePreferences } from "../_lib/use-preferences.ts";
+import { Icon } from "./icon.tsx";
 import { usePeople } from "./people.tsx";
 
 export function Settings({ dialog, viewer }: { dialog: RefObject<HTMLDialogElement | null>; viewer: string | null }) {
@@ -38,9 +39,7 @@ export function Settings({ dialog, viewer }: { dialog: RefObject<HTMLDialogEleme
         <header className="pane-header">
           <h2 id={titleId}>Settings</h2>
           <button className="icon-button pane-end" aria-label="Close settings" onClick={() => dialog.current?.close()}>
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M5 5l10 10M15 5 5 15" />
-            </svg>
+            <Icon name="close" />
           </button>
         </header>
         {viewer !== null && <About viewer={viewer} />}

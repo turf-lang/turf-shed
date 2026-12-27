@@ -31,6 +31,7 @@ maintainer has approved that exact command.
 - `app/`: the web pages (Next.js App Router), with their own `tsconfig.json`. They get data only from `/api`. `_ui/` holds
   shared components, and `_lib/` the data loading and the logic that tests cover.
 - `app/_ui/app-shell.tsx`: the sidebar and chat, which stay in place between all pages.
+- `app/_ui/icon.tsx`: every icon. To add one, copy its shape from Phosphor Icons.
 - `app/_ui/link.tsx`: the link every page uses, which loads nothing before it is chosen.
 - `app/_ui/viewer.tsx`: who is signed in and the channel names, so that pages do not ask for them again.
 - `app/_lib/use-search.ts`: how every search waits for a pause in the typing and avoids asking twice.
