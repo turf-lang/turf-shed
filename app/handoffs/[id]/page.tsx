@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback } from "react";
 import { branchHistory } from "../../_lib/history.ts";
@@ -9,6 +8,7 @@ import { useApi } from "../../_lib/use-api.ts";
 import { BackLink } from "../../_ui/back-link.tsx";
 import { HandoffSection } from "../../_ui/handoff-list.tsx";
 import { HandoffSheet } from "../../_ui/handoff-sheet.tsx";
+import Link from "../../_ui/link.tsx";
 import { LoadResult } from "../../_ui/load-result.tsx";
 import { DraftReview } from "./draft-review.tsx";
 

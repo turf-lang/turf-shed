@@ -1,3 +1,4 @@
+import type { Decision } from "../../src/decision.ts";
 import type { Message } from "../../src/message.ts";
 
 export class ApiError extends Error {
@@ -56,6 +57,28 @@ export async function markRead(channel: string, cursor: number): Promise<void> {
 
 export async function createChannel(name: string): Promise<void> {
   await request("/channels", { method: "POST", body: JSON.stringify({ name }) });
+}
+
+export type DecisionDraft = { outcome: string; reason: string; owner: string; replaces: number | null };
+
+/** `isDecided` skips the proposal, for what the team has already agreed. */
+export async function createDecision(
+  channel: string,
+  draft: DecisionDraft & { thread?: number },
+  isDecided: boolean,
+): Promise<Decision> {
+  const path = `/channels/${encodeURIComponent(channel)}/decisions${isDecided ? "/decided" : ""}`;
+  return (await (await request(path, { method: "POST", body: JSON.stringify(draft) })).json()).decision;
+}
+
+export async function changeProposal(id: number, draft: DecisionDraft & { revision: number }): Promise<Decision> {
+  const response = await request(`/decisions/${id}`, { method: "PATCH", body: JSON.stringify(draft) });
+  return (await response.json()).decision;
+}
+
+export async function settleProposal(id: number, state: "decided" | "dropped", revision: number): Promise<Decision> {
+  const response = await request(`/decisions/${id}/settle`, { method: "POST", body: JSON.stringify({ state, revision }) });
+  return (await response.json()).decision;
 }
 
 async function request(path: string, init: RequestInit): Promise<Response> {

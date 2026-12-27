@@ -1,12 +1,17 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ApiState } from "../_lib/use-api.ts";
+import Link from "./link.tsx";
 import { Message } from "./message.tsx";
 import { PageTitle } from "./page-title.tsx";
 
-type Props<T> = { result: ApiState<T>; children: (data: T) => ReactNode };
+type Props<T> = {
+  result: ApiState<T>;
+  children: (data: T) => ReactNode;
+  /** Shown when there is nothing at this address. */
+  missing?: ReactNode;
+};
 
-export function LoadResult<T>({ result, children }: Props<T>) {
+export function LoadResult<T>({ result, children, missing = <NotFoundMessage /> }: Props<T>) {
   if (result.status === "ready") return children(result.data);
   if (result.status === "loading") {
     return (
@@ -41,7 +46,7 @@ export function LoadResult<T>({ result, children }: Props<T>) {
         </Message>
       );
     case "not-found":
-      return <NotFoundMessage />;
+      return missing;
     case "unavailable":
       return (
         <Message title="This page didn’t load">

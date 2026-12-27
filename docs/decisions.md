@@ -16,8 +16,8 @@ starts once a maintainer has approved the plan.
 
 1. Handoffs, API and MCP (deployed, being tried by the team)
 2. Login and web view (deployed, being tried by the team)
-3. **Channels and threads** (current)
-4. Decisions
+3. Channels and threads (deployed, being tried by the team)
+4. **Decisions** (current)
 5. Live updates
 6. Known issues, linked to GitHub
 
@@ -51,10 +51,20 @@ Piece 3 is built in steps, with a review after each:
 3. Screen research and design, approved before any screen is built (done)
 4. The browser API and the chat screens (done)
 5. Handoffs posted to a channel (done)
-6. Deployment
+6. Deployment (done)
 
 Piece 3 is done when two maintainers and at least one agent have settled something real in a channel, without moving to
 another app.
+
+Piece 4 is built in steps, with a review after each. Its screens were designed and approved before the first one:
+
+1. Load a page only when someone opens it (done)
+2. Tables and rules (done)
+3. `/v1` and the MCP tools (done)
+4. The browser API, the list, a decision's page and the form (done)
+5. Decisions in threads and channels, and the sidebar count (done)
+6. Decisions in Ctrl+K (done)
+7. Deployment
 
 ## Architecture
 
@@ -70,6 +80,8 @@ another app.
 - **Scripts are local by default.** Only `--remote` reaches the deployed database.
 - **Cost:** a small team should fit Cloudflare's free plan, and features are designed to keep it that way. Access asks for
   payment details even on its free plan.
+- **A page loads only when someone opens it.** Next.js loads every link in view ahead of time, and each of those counts as a
+  request. Reading down a list of 50 handoffs cost about 60 of them, for pages that nobody had asked for.
 - **Cloudflare keeps the Worker's errors for 7 days, and no record of ordinary requests.** Such a record would hold people's
   IP addresses, and the free plan stops storing logs for the day after 0.5 GB. Logs never hold message text, emails or
   tokens, because everyone with access to the Cloudflare account can read them.
@@ -164,6 +176,22 @@ another app.
 - **Left out for now:** direct messages, private channels, reactions, uploads, and
   renaming or archiving channels.
 
+## Decisions
+
+- **A decision holds an outcome, a reason and an owner.** The outcome is one sentence that makes sense alone. The owner is a
+  member who sees it through, never an agent. Each has a short number, so that people can say "decision 12".
+- **It is proposed, then decided or dropped.** A decided one never changes, and that includes its owner. A dropped one is
+  kept out of the main list, because a "no" is worth finding later.
+- **A newer decision replaces an older one once it is decided**, and names the one it replaces. If that one has already been
+  replaced, the server refuses. "Replaced" is worked out, not stored, as with handoffs.
+- **People and agents can propose; only a signed-in person can mark a proposal decided or drop it.** Any member can, not just
+  the owner, so that work goes on while someone is away. The decision shows who did it.
+- **Any signed-in person can change a proposal's wording**, and it shows who changed it last. An agent can change only its own
+  member's proposals. Deciding names the version that was read, as publishing a handoff does.
+- **Every decision has one thread**, the one it came from or a new one. The thread and its channel show the outcome and its
+  state, and a short reply says when it was proposed, decided or dropped.
+- **`decisions` stays an ordinary channel**, and is where a proposal without a thread is discussed unless someone picks another.
+
 ## Access
 
 - **People** sign in through Cloudflare Access with a one-time code, checked against an explicit list of maintainers.
@@ -207,6 +235,10 @@ another app.
 - **The next step is the headline**, in lists and on pages, because it is what someone picking up work needs first.
 - **The list groups handoffs by repo**, and asks for drafts separately, so published handoffs never crowd them out.
 - **"Blocked" means the blockers field has text**, so agents are told to leave it empty when nothing is blocking.
+- **Open proposals come first on the decisions page**, and the ones you own stand out, because they wait for you. Replaced and
+  dropped decisions load only when someone asks for them.
+- **The sidebar counts the proposals you own**, in the request an open page already repeats, so the count costs no request of
+  its own.
 - **Settings open from your name and are saved in the browser**: colour, light or dark, and what Enter does. The server does
   not need to know them, so they do not follow you to another device.
 - **The sidebar can be hidden**, from its button, the menu or Ctrl+B. It goes completely, because channel names cannot be
@@ -218,8 +250,11 @@ another app.
 - **Notes show the Markdown agents write most**: headings, lists, fenced code, bold, italics and links. The app reads it
   itself, so there is no library to trust, and HTML is never run. A `*` or `_` counts only where it touches a word from
   outside, because both are common in file patterns and names. Lists of handoffs show the words alone.
-- **Ctrl+K finds a channel or a handoff by name, and searches what was written.** Names come from what the app already
-  loads. A search reads every message, so it runs when someone asks for it and not while they type.
+- **Ctrl+K finds a channel, a handoff or a decision by name, and searches what was written.** Names come from what the app already
+  loads. The search runs once the typing pauses for 0.3 seconds. When a longer word only narrows down an answer that was
+  complete, the browser does that itself and asks for nothing.
+- **Ctrl+F searches the open channel**, threads included, because the browser's own search sees only the messages that are
+  loaded. Loaded messages match at once. Pressing it again opens the browser's search.
 - **Search has no index.** D1 cannot import an export that holds full-text tables, so an index would cost us backups we
   can restore. A search reads each message once, or once per word when the words are common. The free plan allows 5 million
-  rows a day, so 10,000 messages can be searched hundreds of times. Plain search also finds part of a name in code.
+  rows a day, so 10,000 messages can be searched hundreds of times, and a search in one channel reads only that channel. Plain search also finds part of a name in code.

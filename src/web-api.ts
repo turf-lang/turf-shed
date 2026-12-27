@@ -1,7 +1,18 @@
 import { Hono } from "hono";
 import { type LoggedInEnv, requireLogin } from "./auth.ts";
-import { discardDraft, publishDraft, searchHandoffs } from "./handoffs.ts";
-import { channelRoutes, draftNotFound, handleError, limitBody, readJson, readRoutes } from "./http.ts";
+import { DECISION_STATES, parseSettlement } from "./decision-input.ts";
+import { CHANGE_ERRORS, countProposals, listDecisions, recordDecision, settleProposal } from "./decisions.ts";
+import { discardDraft, listHandoffs, publishDraft, searchHandoffs } from "./handoffs.ts";
+import {
+  answerProposal,
+  channelRoutes,
+  decisionRoutes,
+  draftNotFound,
+  handleError,
+  limitBody,
+  readJson,
+  readRoutes,
+} from "./http.ts";
 import { asObject, InputError } from "./input.ts";
 import { listMembers, listPeople, setAbout } from "./members.ts";
 import { PIN_LIMIT } from "./message.ts";
@@ -10,6 +21,7 @@ import {
   createChannel,
   deleteMessage,
   editMessage,
+  findChannelId,
   listChanges,
   listChannels,
   listPins,
@@ -17,7 +29,7 @@ import {
   searchMessages,
   setPinned,
 } from "./messages.ts";
-import { parseSearch } from "./search.ts";
+import { parseSearch, SEARCH_LIMIT } from "./search.ts";
 
 export const webApi = new Hono<LoggedInEnv>();
 
@@ -41,16 +53,59 @@ webApi.get("/people", async (c) => c.json({ people: await listPeople(c.env.DB) }
 
 webApi.get("/members", async (c) => c.json({ members: (await listMembers(c.env.DB)).map(({ name }) => name) }));
 
+/** What the sidebar shows, for the requests that an open page repeats. */
+async function readSidebar(db: D1Database, memberId: string) {
+  const [channels, toDecide] = await Promise.all([listChannels(db, memberId), countProposals(db, memberId)]);
+  return { channels, toDecide };
+}
+
+// Comes before the shared route of the same name, which has no count.
+webApi.get("/channels", async (c) => c.json(await readSidebar(c.env.DB, c.var.actor.memberId)));
+
 webApi.route("/", readRoutes);
 webApi.route("/", channelRoutes);
+webApi.route("/", decisionRoutes);
+
+webApi.post("/decisions/:id/settle", async (c) => {
+  const { state, revision } = parseSettlement(await readJson(c.req.raw));
+  const result = await settleProposal(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")), state, revision);
+  switch (result.outcome) {
+    case "settled":
+      return c.json({ decision: result.decision });
+    case "conflict":
+      return c.json({ error: "Another decision has replaced the same one", current: result.current }, 409);
+    case "not_found":
+      return c.json({ error: CHANGE_ERRORS.not_found }, 404);
+    default:
+      return c.json({ error: CHANGE_ERRORS[result.outcome], decision: result.decision }, 409);
+  }
+});
+
+webApi.post("/channels/:name/decisions/decided", async (c) =>
+  answerProposal(
+    c,
+    await recordDecision(c.env.DB, c.var.actor.memberId, c.req.param("name"), await readJson(c.req.raw)),
+  ),
+);
 
 webApi.get("/search", async (c) => {
   const words = parseSearch(c.req.query("q"));
-  const [messages, handoffs] = await Promise.all([
+  const [messages, handoffs, decisions] = await Promise.all([
     searchMessages(c.env.DB, words),
     searchHandoffs(c.env.DB, c.var.actor.memberId, words),
+    listDecisions(c.env.DB, DECISION_STATES, words, SEARCH_LIMIT),
   ]);
-  return c.json({ messages, handoffs });
+  return c.json({ messages, handoffs, decisions });
+});
+
+// What someone can go to by name. It is one request because it is asked for each time the switcher opens.
+webApi.get("/places", async (c) => {
+  const [drafts, current, decisions] = await Promise.all([
+    listHandoffs(c.env.DB, c.var.actor.memberId, { state: "draft" }),
+    listHandoffs(c.env.DB, c.var.actor.memberId, { state: "current" }),
+    listDecisions(c.env.DB, ["proposed", "decided"]),
+  ]);
+  return c.json({ handoffs: [...drafts, ...current], decisions });
 });
 
 webApi.post("/handoffs/:id/publish", async (c) => {
@@ -81,11 +136,18 @@ webApi.post("/channels", async (c) => {
 // An open page asks for this every few seconds, so one request covers both its channel and the list beside it.
 webApi.get("/channels/:name/updates", async (c) => {
   const { after = 0 } = parseRange({ after: c.req.query("after") });
-  const [channels, changes] = await Promise.all([
-    listChannels(c.env.DB, c.var.actor.memberId),
+  const [sidebar, changes] = await Promise.all([
+    readSidebar(c.env.DB, c.var.actor.memberId),
     listChanges(c.env.DB, c.req.param("name"), after),
   ]);
-  return changes ? c.json({ channels, ...changes }) : c.json({ error: "There is no such channel" }, 404);
+  return changes ? c.json({ ...sidebar, ...changes }) : c.json({ error: "There is no such channel" }, 404);
+});
+
+webApi.get("/channels/:name/search", async (c) => {
+  const words = parseSearch(c.req.query("q"));
+  const channelId = await findChannelId(c.env.DB, c.req.param("name"));
+  if (!channelId) return c.json({ error: "There is no such channel" }, 404);
+  return c.json({ messages: await searchMessages(c.env.DB, words, channelId) });
 });
 
 webApi.get("/channels/:name/pins", async (c) => {

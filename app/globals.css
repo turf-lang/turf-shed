@@ -697,6 +697,159 @@ h2.next {
   gap: 4px;
 }
 
+.decision-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  color: var(--quiet);
+}
+
+.decision-state[data-state="proposed"] {
+  color: var(--ink);
+}
+
+.decision-state[data-state="decided"] {
+  color: var(--accent);
+}
+
+.decision-state svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.decision-headline {
+  display: grid;
+  gap: 8px;
+}
+
+.decision-headline > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  font-size: 0.875rem;
+}
+
+.thread-link {
+  color: var(--accent);
+  font-weight: 500;
+  text-underline-offset: 3px;
+}
+
+.part > .row {
+  min-height: 56px;
+  margin: -8px -12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-small);
+}
+
+.past-decisions,
+.propose-replacement {
+  justify-self: start;
+}
+
+.decision-form {
+  display: grid;
+  gap: 24px;
+  max-width: 640px;
+}
+
+.decision-source {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+.decision-source p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field .quiet {
+  font-size: 0.875rem;
+}
+
+.field :is(textarea, select) {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--quiet);
+  border-radius: var(--radius-small);
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+}
+
+.field :is(textarea, select):focus {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
+}
+
+.field textarea {
+  min-height: 132px;
+  max-height: 60dvh;
+  resize: vertical;
+  field-sizing: content;
+}
+
+.field textarea.one-line {
+  min-height: 44px;
+  resize: none;
+}
+
+.field-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 24px 16px;
+}
+
+.select {
+  position: relative;
+}
+
+.select select {
+  appearance: none;
+  padding-right: 40px;
+  text-overflow: ellipsis;
+}
+
+/* The arrow's lines end 4px inside its box, so this leaves the 12px that the text has on the left. */
+.select .chevron {
+  position: absolute;
+  top: calc(50% - 10px);
+  right: 8px;
+  color: var(--quiet);
+  rotate: 90deg;
+  pointer-events: none;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 .message {
   justify-self: center;
   display: grid;
@@ -835,8 +988,16 @@ h2.next {
   display: none;
 }
 
+.pane-header .button {
+  min-height: 44px;
+}
+
 .pane-end {
   margin-left: auto;
+}
+
+.pane-end + .pane-end {
+  margin-left: 0;
 }
 
 .pane-empty {
@@ -1141,12 +1302,8 @@ button.sidebar-link {
   font-weight: 400;
 }
 
-.found,
-.found-query {
-  grid-column: 2 / -1;
-}
-
 .found {
+  grid-column: 2 / -1;
   padding-block: 8px;
 }
 
@@ -1442,6 +1599,11 @@ button.sidebar-link {
   padding: 4px var(--gutter);
 }
 
+/* Chosen from the search, so that the eye finds it among the others. */
+.post[data-found] {
+  animation: found 2.5s ease-out;
+}
+
 .post > .profile-link {
   margin-top: 4px;
 }
@@ -1506,6 +1668,59 @@ button.sidebar-link {
 .post a:not(.post-action, .handoff-card) {
   color: var(--accent);
   text-underline-offset: 3px;
+}
+
+/* A thread can have many decisions, and the replies must stay readable below them. */
+.thread-outcomes {
+  flex: none;
+  max-height: 35%;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--line);
+  background: var(--sheet);
+}
+
+.thread-outcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 10px var(--gutter);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.thread-outcomes li + li::before {
+  left: var(--gutter);
+  right: var(--gutter);
+}
+
+.thread-outcome strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  grid-column: 1;
+  line-height: 1.4;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.thread-outcome .chevron {
+  grid-area: 1 / 2 / 3 / 3;
+  color: var(--quiet);
+}
+
+.thread-outcome:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.thread-outcome:focus-visible {
+  outline-offset: -2px;
+}
+
+:is(.handoff-card, .thread-outcome) .decision-state {
+  font-size: 0.875rem;
 }
 
 .handoff-card {
@@ -1947,6 +2162,13 @@ button.sidebar-link {
   }
 }
 
+@keyframes found {
+  from,
+  40% {
+    background: var(--soft);
+  }
+}
+
 @keyframes appear {
   from {
     opacity: 0;
@@ -2018,6 +2240,12 @@ button.sidebar-link {
 
   .button {
     min-height: 40px;
+  }
+
+  .pane-header .button {
+    min-height: 32px;
+    padding-inline: 12px;
+    font-size: 0.9375rem;
   }
 
   .choice {
@@ -2200,6 +2428,14 @@ button.sidebar-link {
   .action-bar strong {
     flex: 1 0 100%;
     padding-top: 6px;
+  }
+
+  .field-pair {
+    grid-template-columns: 1fr;
+  }
+
+  .form-actions .button {
+    flex: 1 0 100%;
   }
 
   .part {

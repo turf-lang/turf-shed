@@ -1,3 +1,4 @@
+import type { ThreadDecision } from "./decision.ts";
 import type { Handoff } from "./handoff.ts";
 
 export const MESSAGE_PAGE = 50;
@@ -27,6 +28,10 @@ export type Message = {
   /** Empty once the message is deleted. */
   body: string;
   handoff: AnnouncedHandoff | null;
+  /** The decision this post is about, when it only says what happened to one. */
+  decisionId: number | null;
+  /** For the message that started a thread, the decisions that came out of it, oldest first. */
+  decisions: ThreadDecision[];
   /** The names of the members it mentions. */
   mentions: string[];
   /** For a reply, the count and time are those of the thread it belongs to. */

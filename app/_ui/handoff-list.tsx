@@ -1,10 +1,10 @@
-import Link from "next/link";
 import type { Handoff } from "../../src/handoff.ts";
 import { plainText } from "../_lib/notes.ts";
 import { formatAge, formatMoment } from "../_lib/time.ts";
 import { Avatar } from "./avatar.tsx";
 import { Chevron } from "./chevron.tsx";
 import { copyLink, openInNewTab, useContextMenu } from "./context-menu.tsx";
+import Link from "./link.tsx";
 
 export function HandoffSection({ title, handoffs }: { title: string; handoffs: Handoff[] }) {
   if (handoffs.length === 0) return null;

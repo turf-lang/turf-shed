@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { type AuthenticatedEnv, requireToken } from "./auth.ts";
 import { createDraft, updateDraft } from "./handoffs.ts";
-import { channelRoutes, draftNotFound, handleError, limitBody, readJson, readRoutes, withReviewUrl } from "./http.ts";
+import { channelRoutes, decisionRoutes, draftNotFound, handleError, limitBody, readJson, readRoutes, withReviewUrl } from "./http.ts";
 
 export const api = new Hono<AuthenticatedEnv>();
 
@@ -11,6 +11,7 @@ api.onError(handleError);
 
 api.route("/", readRoutes);
 api.route("/", channelRoutes);
+api.route("/", decisionRoutes);
 
 api.post("/handoffs", async (c) => {
   const handoff = await createDraft(c.env.DB, c.var.actor, await readJson(c.req.raw));

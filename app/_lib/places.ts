@@ -1,11 +1,19 @@
+import type { Decision } from "../../src/decision.ts";
 import type { Handoff } from "../../src/handoff.ts";
 import type { Channel } from "../../src/message.ts";
 import { plainText } from "./notes.ts";
 
-export type Place = { kind: "channel" | "handoff"; href: string; label: string; detail: string };
+export type Place = {
+  kind: "channel" | "handoff" | "decision";
+  href: string;
+  label: string;
+  detail: string;
+  /** People say "decision 12", so typing the whole number finds that one first. */
+  number?: number;
+};
 
 /** Everywhere the switcher can go. Mentions come first, then other unread channels. */
-export function listPlaces(channels: Channel[], handoffs: Handoff[]): Place[] {
+export function listPlaces(channels: Channel[], handoffs: Handoff[], decisions: Decision[]): Place[] {
   const urgency = ({ unread, mentionId }: Channel) => (mentionId > 0 ? 2 : unread ? 1 : 0);
   const urgentFirst = [...channels].sort((a, b) => urgency(b) - urgency(a));
   return [
@@ -17,6 +25,10 @@ export function listPlaces(channels: Channel[], handoffs: Handoff[]): Place[] {
       const detail = `${repo} on ${branch}, ${state === "draft" ? "your draft" : author}`;
       return { kind: "handoff", href: `/handoffs/${id}`, label: plainText(next).split("\n")[0]!, detail };
     }),
+    ...decisions.map(({ id, outcome, owner, state }): Place => {
+      const detail = `Decision ${id}, ${owner}${state === "proposed" ? ", proposed" : ""}`;
+      return { kind: "decision", href: `/decisions/${id}`, label: outcome, detail, number: id };
+    }),
   ];
 }
 
@@ -24,7 +36,8 @@ export function listPlaces(channels: Channel[], handoffs: Handoff[]): Place[] {
 export function findPlaces(places: Place[], typed: string): Place[] {
   const query = typed.trim().toLowerCase();
   const words = query.replace(/^#/, "").split(/\s+/).filter(Boolean);
-  const rank = ({ label }: Place) => {
+  const rank = ({ label, number }: Place) => {
+    if (number !== undefined && words.includes(`${number}`)) return -1;
     const text = label.toLowerCase();
     if (words.length === 0 || text.startsWith(words[0]!)) return 0;
     return text.split(/[\s-]+/).some((word) => word.startsWith(words[0]!)) ? 1 : 2;

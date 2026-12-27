@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import type { Handoff } from "../../src/handoff.ts";
@@ -7,13 +6,17 @@ import { ApiError, createChannel, getJson } from "../_lib/api.ts";
 import { Avatar } from "./avatar.tsx";
 import { copyLink, type MenuItem, openInNewTab, useContextMenu } from "./context-menu.tsx";
 import { HomeLink } from "./home-link.tsx";
+import Link from "./link.tsx";
 
 type Props = {
   /** Null until the list has loaded. */
   channels: Channel[] | null;
+  /** How many proposals wait for the viewer, who owns them. */
+  toDecide: number;
   open: string | null;
   viewer: string | null;
-  isInHandoffs: boolean;
+  /** The page that is open, when it is not a channel. */
+  section: "handoffs" | "decisions" | null;
   markRead: (channel: Channel) => Promise<void>;
   isAdding: boolean;
   setIsAdding: (isAdding: boolean) => void;
@@ -22,7 +25,7 @@ type Props = {
 };
 
 export function Sidebar(props: Props) {
-  const { channels, open, viewer, isInHandoffs, markRead, isAdding, setIsAdding, openSettings, openSwitcher } = props;
+  const { channels, toDecide, open, viewer, section, markRead, isAdding, setIsAdding, openSettings, openSwitcher } = props;
   const draftCount = useDraftCount();
   const openMenu = useContextMenu();
 
@@ -48,7 +51,7 @@ export function Sidebar(props: Props) {
             className="sidebar-link"
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
-            title="Find a channel, a handoff or words in them (Ctrl+K, or ⌘K on a Mac)"
+            title="Find a channel, a handoff, a decision or words in them (Ctrl+K, or ⌘K on a Mac)"
             onClick={openSwitcher}
           >
             <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
@@ -56,12 +59,19 @@ export function Sidebar(props: Props) {
             </svg>
             Find…
           </button>
-          <Link className="sidebar-link" href="/handoffs" aria-current={isInHandoffs ? "page" : undefined}>
+          <Link className="sidebar-link" href="/handoffs" aria-current={section === "handoffs" ? "page" : undefined}>
             <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
               <path d="M5 3h7l3 3v11H5zM8 9h4M8 12.5h4" />
             </svg>
             Handoffs
             {draftCount > 0 && <span className="count">{draftCount} to review</span>}
+          </Link>
+          <Link className="sidebar-link" href="/decisions" aria-current={section === "decisions" ? "page" : undefined}>
+            <svg className="sidebar-icon" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M4 4h12v12H4zM7 10.2l2.2 2.2L13.2 8" />
+            </svg>
+            Decisions
+            {toDecide > 0 && <span className="count">{toDecide} to decide</span>}
           </Link>
         </div>
         {channels && (

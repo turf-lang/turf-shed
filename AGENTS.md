@@ -31,14 +31,19 @@ maintainer has approved that exact command.
 - `app/`: the web pages (Next.js App Router), with their own `tsconfig.json`. They get data only from `/api`. `_ui/` holds
   shared components, and `_lib/` the data loading and the logic that tests cover.
 - `app/_ui/app-shell.tsx`: the sidebar and chat, which stay in place between all pages.
+- `app/_ui/link.tsx`: the link every page uses, which loads nothing before it is chosen.
+- `app/_ui/viewer.tsx`: who is signed in and the channel names, so that pages do not ask for them again.
+- `app/_lib/use-search.ts`: how every search waits for a pause in the typing and avoids asking twice.
+- `app/_ui/finder.tsx`: the box that Ctrl+K and Ctrl+F open, with its keys and results.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
 - `app/channels/`: chat. `use-chat.ts` loads and polls the channel list and the messages.
 - `app/handoffs/`: the handoff list, and a handoff's page or review.
+- `app/decisions/`: the decision list, a decision's page, and the form that proposes or edits one.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
 - `src/mcp.ts`: the MCP server at `/mcp`: its tools, and the instructions agents receive.
 - `src/web-api.ts`: the browser's API under `/api`, for signed-in people. Publishing, discarding, creating
   channels, and editing, pinning and deleting messages, exist only here.
-- `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel routes, request parsing and error responses.
+- `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel and decision routes, request parsing and error responses.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
 - `src/login.ts`: verifying a Cloudflare Access login. `src/access-keys.ts`: fetching and keeping the keys that sign it. `src/members.ts`: finding the member it belongs to, and everyone's profiles. `src/person.ts`: the shape of a profile, shared with the pages.
 - `src/security.ts`: the security headers on every response, and the nonce that lets a page run its own scripts.
@@ -46,6 +51,7 @@ maintainer has approved that exact command.
 - `src/handoff.ts`: the shape of a handoff, shared with the pages.
 - `src/handoffs.ts`: every handoff rule and query. Doors to the app call these functions and add no rules of their own.
 - `src/message.ts`, `src/messages.ts`, `src/message-input.ts`: the same three parts for channels and messages.
+- `src/decision.ts`, `src/decisions.ts`, `src/decision-input.ts`: the same three parts for decisions.
 - `src/search.ts`: what can be searched for. The queries are in `src/messages.ts` and `src/handoffs.ts`.
 - `src/mentions.ts`: finding `@Name` in a message, shared with the pages.
 - `src/handoff-input.ts`: what a valid handoff looks like. `src/input.ts`: the checks it shares with messages.

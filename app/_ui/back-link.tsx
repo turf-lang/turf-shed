@@ -1,11 +1,11 @@
-import Link from "next/link";
 import { Chevron } from "./chevron.tsx";
+import Link from "./link.tsx";
 
-export function BackLink() {
+export function BackLink({ href = "/handoffs", children = "All handoffs" }: { href?: string; children?: string }) {
   return (
-    <Link className="back" href="/handoffs">
+    <Link className="back" href={href}>
       <Chevron direction="left" />
-      All handoffs
+      {children}
     </Link>
   );
 }

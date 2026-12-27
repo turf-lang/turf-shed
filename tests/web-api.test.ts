@@ -1,8 +1,9 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, test } from "vitest";
 import { createDraft, getHandoff, publishDraft, updateDraft } from "../src/handoffs.ts";
+import { SEARCH_LIMIT } from "../src/search.ts";
 import { app } from "./app.ts";
-import { db, resetDatabase } from "./database.ts";
+import { addToken, db, resetDatabase } from "./database.ts";
 
 const ORIGIN = "http://localhost:8787";
 
@@ -214,4 +215,114 @@ test("another site cannot post, create, edit, pin or delete in channels", async 
   ] as const) {
     expect((await call("alice", method, path, body, "https://evil.example")).status).toBe(403);
   }
+});
+
+const proposal = { outcome: "Error codes are never reused", reason: "People search for them." };
+
+test("a person proposes a decision from a thread, and a teammate settles the version they read", async () => {
+  const { id: thread } = (await call("bob", "POST", "/channels/general/messages", { body: "Reuse codes?" })).body.message;
+  const { decision } = (await call("alice", "POST", "/channels/general/decisions", { ...proposal, thread })).body;
+  expect(await call("bob", "GET", `/decisions/${decision.id}`)).toMatchObject({
+    status: 200,
+    body: { decision: { author: "Alice", agent: null }, thread: { id: thread, body: "Reuse codes?", replyCount: 1 } },
+  });
+
+  const settle = (body: unknown) => call("bob", "POST", `/decisions/${decision.id}/settle`, body);
+  const edited = await call("bob", "PATCH", `/decisions/${decision.id}`, { revision: decision.revision, owner: "Bob" });
+  expect(await settle({ state: "decided", revision: decision.revision })).toMatchObject({
+    status: 409,
+    body: { decision: { owner: "Bob", state: "proposed" } },
+  });
+  for (const body of [{ state: "replaced", revision: 1 }, { state: "decided" }, null]) {
+    expect((await settle(body)).status).toBe(400);
+  }
+  const { revision } = edited.body.decision;
+  expect(await settle({ state: "decided", revision })).toMatchObject({
+    status: 200,
+    body: { decision: { state: "decided", settledBy: "Bob" } },
+  });
+  expect((await settle({ state: "dropped", revision })).status).toBe(409);
+  expect((await call("bob", "POST", "/decisions/999/settle", { state: "decided", revision })).status).toBe(404);
+});
+
+test("a person records what was already agreed, and the older decision moves out of the list", async () => {
+  const record = (body: object) => call("alice", "POST", "/channels/decisions/decisions/decided", { ...proposal, ...body });
+  const older = (await record({})).body.decision;
+  const newer = await record({ replaces: older.id });
+  expect(newer).toMatchObject({ status: 201, body: { decision: { state: "decided", replaces: { id: older.id, owner: "Alice" } } } });
+  const ids = async (query: string) =>
+    (await call("bob", "GET", `/decisions${query}`)).body.decisions.map(({ id }: { id: number }) => id);
+  expect(await ids("")).toEqual([newer.body.decision.id]);
+  expect(await ids("?state=dropped,replaced")).toEqual([older.id]);
+  expect((await call("bob", "GET", "/decisions?state=dropped,open")).status).toBe(400);
+  expect((await record({ replaces: older.id })).status).toBe(400);
+});
+
+test("another site cannot settle, record, propose or change a decision, and neither can a token", async () => {
+  const { decision } = (await call("alice", "POST", "/channels/decisions/decisions", proposal)).body;
+  const token = await addToken("alice");
+  for (const [method, path, body] of [
+    ["POST", `/decisions/${decision.id}/settle`, { state: "decided", revision: decision.revision }],
+    ["POST", "/channels/decisions/decisions/decided", proposal],
+    ["POST", "/channels/decisions/decisions", proposal],
+    ["PATCH", `/decisions/${decision.id}`, { revision: decision.revision, reason: "Forged" }],
+  ] as const) {
+    expect((await call("alice", method, path, body, "https://evil.example")).status).toBe(403);
+    const headers = { Authorization: `Bearer ${token}`, Origin: ORIGIN };
+    const signedOut = { ...env, LOCAL_LOGIN_EMAIL: "" };
+    const answer = await app.request(`${ORIGIN}/api${path}`, { method, headers, body: JSON.stringify(body) }, signedOut);
+    expect(answer.status).toBe(401);
+  }
+  expect((await call("alice", "GET", "/decisions")).body.decisions).toEqual([decision]);
+});
+
+test("the requests a page repeats say how many proposals wait for the person who owns them", async () => {
+  const { decision } = (await call("alice", "POST", "/channels/general/decisions", { ...proposal, owner: "Bob" })).body;
+  const counts = async (member: string) => {
+    const list = await call(member, "GET", "/channels");
+    const updates = await call(member, "GET", "/channels/general/updates?after=0");
+    return [list.body.toDecide, updates.body.toDecide];
+  };
+  expect(await counts("bob")).toEqual([1, 1]);
+  expect(await counts("alice")).toEqual([0, 0]);
+
+  await call("alice", "POST", `/decisions/${decision.id}/settle`, { state: "decided", revision: decision.revision });
+  expect(await counts("bob")).toEqual([0, 0]);
+});
+
+test("one request lists what a person can go to by name, without other people's drafts", async () => {
+  const draft = await createDraft(db, alice, content);
+  const { decision } = (await call("alice", "POST", "/channels/general/decisions", proposal)).body;
+  const dropped = (await call("alice", "POST", "/channels/general/decisions", proposal)).body.decision;
+  await call("alice", "POST", `/decisions/${dropped.id}/settle`, { state: "dropped", revision: dropped.revision });
+
+  expect((await call("alice", "GET", "/places")).body).toEqual({ handoffs: [draft], decisions: [decision] });
+  expect((await call("bob", "GET", "/places")).body).toEqual({ handoffs: [], decisions: [decision] });
+  expect((await call("stranger", "GET", "/places")).status).toBe(403);
+});
+
+test("a search covers the reasons and numbers of decisions, and those that were dropped", async () => {
+  const { decision } = (await call("alice", "POST", "/channels/general/decisions", proposal)).body;
+  await call("alice", "POST", `/decisions/${decision.id}/settle`, { state: "dropped", revision: decision.revision });
+  const found = async (q: string) => (await call("bob", "GET", `/search?${new URLSearchParams({ q })}`)).body.decisions;
+  expect(await found("people SEARCH")).toMatchObject([{ id: decision.id, state: "dropped" }]);
+  expect(await found(`decision ${decision.id}`)).toHaveLength(1);
+  expect(await found("people compiler")).toEqual([]);
+});
+
+test("a search returns only so many decisions", async () => {
+  for (let i = 0; i <= SEARCH_LIMIT; i++) await call("alice", "POST", "/channels/decisions/decisions", proposal);
+  expect((await call("bob", "GET", "/search?q=reused")).body.decisions).toHaveLength(SEARCH_LIMIT);
+});
+
+test("a search in a channel finds its messages and replies, and nothing from another channel", async () => {
+  const start = (await call("alice", "POST", "/channels/general/messages", { body: "Codegen is next" })).body.message;
+  const reply = (await call("bob", "POST", "/channels/general/messages", { body: "codegen, yes", thread: start.id })).body.message;
+  await call("alice", "POST", "/channels/decisions/messages", { body: "Codegen elsewhere" });
+
+  const { body } = await call("bob", "GET", "/channels/general/search?q=CODEGEN");
+  expect(body.messages.map(({ id }: { id: number }) => id)).toEqual([reply.id, start.id]);
+  expect((await call("bob", "GET", "/channels/general/search?q=a")).status).toBe(400);
+  expect((await call("bob", "GET", "/channels/nowhere/search?q=codegen")).status).toBe(404);
+  expect((await call("stranger", "GET", "/channels/general/search?q=codegen")).status).toBe(403);
 });
