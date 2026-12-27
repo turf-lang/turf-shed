@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 import { createDraft, getHandoff, publishDraft } from "../src/handoffs.ts";
-import { deleteMessage, listChannels, listMessages } from "../src/messages.ts";
+import { deleteMessage, editMessage, listChannels, listMessages } from "../src/messages.ts";
 import { db, resetDatabase } from "./database.ts";
 
 const content = {
@@ -59,6 +59,15 @@ test("publishing twice at once posts once", async () => {
   const { id, revision } = await draft();
   await Promise.all([1, 2, 3].map(() => publishDraft(db, "alice", id, null, revision)));
   expect(await posts()).toHaveLength(1);
+});
+
+test("the post cannot be edited, even by the person who published", async () => {
+  await choose("general");
+  const { id, revision } = await draft();
+  await publishDraft(db, "alice", id, null, revision);
+  const [post] = await posts();
+  expect(await editMessage(db, "alice", post!.id, { body: "Something else" })).toBeNull();
+  expect(await posts()).toEqual([post]);
 });
 
 test("deleting the post hides the handoff in chat and leaves the handoff itself", async () => {

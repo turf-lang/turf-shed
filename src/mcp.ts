@@ -136,7 +136,7 @@ function createServer(db: D1Database, actor: Actor, requestUrl: string): McpServ
     {
       title: "Read messages",
       description:
-        "Reads a channel. With only a channel, returns the newest messages, how many replies each has, and a cursor. With after, returns everything posted or deleted since that cursor, replies included, and a new cursor; repeat until it returns no messages. With thread, returns that message and its newest replies.",
+        "Reads a channel. With only a channel, returns the newest messages, how many replies each has, and a cursor. With after, returns everything posted, edited or deleted since that cursor, replies included, and a new cursor; repeat until it returns no messages. With thread, returns that message and its newest replies.",
       inputSchema: schema<{ channel: string } & MessageRange>(
         {
           channel: CHANNEL,

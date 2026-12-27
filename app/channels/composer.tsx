@@ -1,13 +1,13 @@
 import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from "react";
 import { ApiError } from "../_lib/api.ts";
-import { readPreferences } from "../_lib/use-preferences.ts";
+import { isSendKey } from "./send-key.ts";
 
 const unsent = new Map<string, string>();
 
-type Props = { draftKey: string; label: string; send: (body: string) => Promise<void> };
+type Props = { draftKey: string; label: string; send: (body: string) => Promise<void>; editLast: () => void };
 
 /** Text that was not sent survives a visit to another channel, but not a reload. */
-export function Composer({ draftKey, label, send }: Props) {
+export function Composer({ draftKey, label, send, editLast }: Props) {
   const [text, setText] = useState(() => unsent.get(draftKey) ?? "");
   const [isSending, setIsSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -35,13 +35,14 @@ export function Composer({ draftKey, label, send }: Props) {
     setIsSending(false);
   }
 
-  function sendOnEnter(event: KeyboardEvent) {
-    // While an input method is composing, Enter accepts a suggestion.
-    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-    const isForced = event.ctrlKey || event.metaKey;
-    if (!isForced && (!readPreferences().enterSends || matchMedia("(pointer: coarse)").matches)) return;
-    event.preventDefault();
-    form.current?.requestSubmit();
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key === "ArrowUp" && !text && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      editLast();
+    } else if (isSendKey(event)) {
+      event.preventDefault();
+      form.current?.requestSubmit();
+    }
   }
 
   return (
@@ -58,7 +59,7 @@ export function Composer({ draftKey, label, send }: Props) {
           maxLength={4_000}
           readOnly={isSending}
           onChange={(event) => change(event.target.value)}
-          onKeyDown={sendOnEnter}
+          onKeyDown={onKeyDown}
           placeholder={label}
           aria-label={label}
           aria-describedby={problem ? problemId : undefined}

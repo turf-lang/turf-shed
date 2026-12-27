@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef } from "react";
-import { arrangeThread, selectMessages } from "../_lib/chat.ts";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { arrangeThread, lastEditable, selectMessages } from "../_lib/chat.ts";
 import { Chevron } from "../_ui/chevron.tsx";
 import { Composer } from "./composer.tsx";
 import { MessageItem } from "./message-item.tsx";
@@ -23,6 +23,9 @@ export function Thread({ id, conversation, chat, viewer }: Props) {
     () => (start ? arrangeThread(start, selectMessages(messages, id, thread.oldestId ?? 0), viewer, readThrough) : []),
     [start, messages, id, thread.oldestId, viewer, readThrough],
   );
+
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const editing = { id: editingId, set: setEditingId };
 
   useEffect(() => heading.current?.focus(), []);
 
@@ -67,7 +70,8 @@ export function Thread({ id, conversation, chat, viewer }: Props) {
                 <MessageItem
                   entry={{ message: start, startsDay: false, startsNew: false, isGrouped: false }}
                   viewer={viewer}
-                  remove={chat.remove}
+                  chat={chat}
+                  editing={editing}
                   isInThread
                 />
                 <p className="rule">{countReplies(start.replyCount)}</p>
@@ -75,10 +79,22 @@ export function Thread({ id, conversation, chat, viewer }: Props) {
             }
           >
             {entries.map((entry) => (
-              <MessageItem key={entry.message.id} entry={entry} viewer={viewer} remove={chat.remove} isInThread />
+              <MessageItem
+                key={entry.message.id}
+                entry={entry}
+                viewer={viewer}
+                chat={chat}
+                editing={editing}
+                isInThread
+              />
             ))}
           </MessageLog>
-          <Composer draftKey={`${channel}/${id}`} label="Reply" send={(body) => chat.post(channel, body, id)} />
+          <Composer
+            draftKey={`${channel}/${id}`}
+            label="Reply"
+            send={(body) => chat.post(channel, body, id)}
+            editLast={() => editing.set(lastEditable(entries.map((entry) => entry.message), viewer)?.id ?? null)}
+          />
         </>
       )}
     </aside>

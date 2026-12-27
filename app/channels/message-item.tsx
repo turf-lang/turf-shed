@@ -2,22 +2,35 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { AnnouncedHandoff, Message } from "../../src/message.ts";
-import { type Entry, parseBody } from "../_lib/chat.ts";
+import { canEdit, type Entry, parseBody } from "../_lib/chat.ts";
 import { plainText } from "../_lib/notes.ts";
 import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
 import { Avatar } from "../_ui/avatar.tsx";
 import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
 import { Parts } from "../_ui/parts.tsx";
+import { MessageEditor } from "./message-editor.tsx";
 import { countReplies } from "./thread.tsx";
+import type { Chat } from "./use-chat.ts";
 
-type Props = { entry: Entry; viewer: string; remove: (message: Message) => Promise<void>; isInThread?: boolean };
+/** Which message is being edited in this pane, if any. */
+export type Editing = { id: number | null; set: (id: number | null) => void };
 
-export function MessageItem({ entry, viewer, remove, isInThread = false }: Props) {
+type Props = {
+  entry: Entry;
+  viewer: string;
+  chat: Pick<Chat, "edit" | "remove">;
+  editing: Editing;
+  isInThread?: boolean;
+};
+
+export function MessageItem({ entry, viewer, chat, editing, isInThread = false }: Props) {
   const { message, startsDay, startsNew, isGrouped } = entry;
-  const { id, author, agent, body, createdAt, deletedAt } = message;
+  const { id, author, agent, body, createdAt, editedAt, deletedAt } = message;
   const threadHref = `/channels/${message.channel}/${id}`;
   const canReply = !isInThread && !deletedAt && message.replyCount === 0;
   const canDelete = !deletedAt && author === viewer;
+  const isEditable = canEdit(message, viewer);
+  const isEditing = isEditable && editing.id === id;
   const router = useRouter();
   const openMenu = useContextMenu();
 
@@ -52,11 +65,12 @@ export function MessageItem({ entry, viewer, remove, isInThread = false }: Props
         run: () => copyLink(link),
         done: "Link copied",
       },
+      isEditable && { label: "Edit", shortcut: "e", icon: "edit", run: () => editing.set(id) },
       canDelete && {
         label: "Delete",
         shortcut: "d",
         icon: "trash",
-        run: () => remove(message),
+        run: () => chat.remove(message),
         question: "Delete for everyone?",
       },
     ];
@@ -102,7 +116,16 @@ export function MessageItem({ entry, viewer, remove, isInThread = false }: Props
               {formatTime(createdAt)}
             </time>
           </p>
-          {deletedAt ? <p className="quiet">Message deleted</p> : <Body text={body} />}
+          {deletedAt && <p className="quiet">Message deleted</p>}
+          {isEditing && (
+            <MessageEditor body={body} save={(next) => chat.edit(message, next)} close={() => editing.set(null)} />
+          )}
+          {!deletedAt && !isEditing && <Body text={body} />}
+          {!deletedAt && !isEditing && editedAt && (
+            <p className="post-edited quiet" title={formatMoment(editedAt)}>
+              Edited
+            </p>
+          )}
           {message.handoff && <HandoffCard handoff={message.handoff} />}
           {!isInThread && message.replyCount > 0 && (
             <Link className="post-thread" href={threadHref}>
@@ -111,14 +134,19 @@ export function MessageItem({ entry, viewer, remove, isInThread = false }: Props
             </Link>
           )}
         </div>
-        {(canReply || canDelete) && (
+        {(canReply || canDelete) && !isEditing && (
           <div className="post-actions">
             {canReply && (
               <Link className="post-action" href={threadHref}>
                 Reply
               </Link>
             )}
-            {canDelete && <DeleteButton remove={() => remove(message)} />}
+            {isEditable && (
+              <button className="post-action" onClick={() => editing.set(id)}>
+                Edit
+              </button>
+            )}
+            {canDelete && <DeleteButton remove={() => chat.remove(message)} />}
           </div>
         )}
       </article>

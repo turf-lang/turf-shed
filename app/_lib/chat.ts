@@ -13,17 +13,28 @@ export type Entry = {
   isGrouped: boolean;
 };
 
-/** Later news wins, except that a slow answer never brings a deleted message back. */
+/** Later news wins, except that a slow answer never brings back a deleted message or an older text. */
 export function mergeMessages(known: Messages, incoming: Message[]): Messages {
   const merged = new Map(known);
   for (const message of incoming) {
-    if (merged.get(message.id)?.deletedAt && !message.deletedAt) continue;
+    const before = merged.get(message.id);
+    const isOutdated = before?.deletedAt || (before?.editedAt ?? "") > (message.editedAt ?? "");
+    if (isOutdated && !message.deletedAt) continue;
     merged.set(message.id, message);
 
     const start = message.threadId === null ? undefined : merged.get(message.threadId);
     if (start) merged.set(start.id, { ...start, replyCount: message.replyCount, lastReplyAt: message.lastReplyAt });
   }
   return merged;
+}
+
+/** The viewer's newest message that they typed themselves, which is the only kind they can edit. */
+export function lastEditable(messages: Message[], viewer: string): Message | undefined {
+  return messages.findLast((message) => canEdit(message, viewer));
+}
+
+export function canEdit({ author, agent, handoff, deletedAt }: Message, viewer: string): boolean {
+  return author === viewer && agent === null && handoff === null && !deletedAt;
 }
 
 /** The channel's own messages when `thread` is null, or one thread's replies, from `oldestId` on. */

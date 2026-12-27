@@ -119,11 +119,14 @@ another app.
 - **A signed-in person can create a channel; an agent cannot.** A new copy starts with `general`, `decisions` and
   `known-issues`, which are ordinary channels until the later pieces add to them.
 - **Threads have one level**, so a reply cannot have replies of its own.
-- **Messages cannot be edited.** Deleting erases the text and keeps the message's place, so a thread still makes sense.
+- **You can edit what you typed yourself**, in the browser, and the message then says so. Nobody can change an agent's words
+  or a handoff's post, because those would no longer be what was said. The old text is not kept, as with deleting, and an
+  edit does not make a channel unread.
+- **Deleting erases the text and keeps the message's place**, so a thread still makes sense.
   Only the member behind a message can delete it, in the browser. Backups may still hold the text, so a leaked key must
   be rotated.
-- **Every post and every deletion takes the next number in one sequence.** A reader asks for what came after the last
-  number it saw, so it never misses a deletion or depends on clocks.
+- **Every post, edit and deletion takes the next number in one sequence.** A reader asks for what came after the last
+  number it saw, so it never misses a change or depends on clocks.
 - **The open page asks for changes every 5 seconds, and once a minute while its tab is hidden**, so that the tab title can
   count unread channels. Five people for 8 hours make about 29,000 requests, five hidden tabs add at most 7,200 a day, and
   Cloudflare's free plan allows 100,000.

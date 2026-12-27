@@ -31,6 +31,11 @@ export async function postMessage(channel: string, body: string, thread?: number
   return (await response.json()).message;
 }
 
+export async function editMessage(id: number, body: string): Promise<Message> {
+  const response = await request(`/messages/${id}`, { method: "PATCH", body: JSON.stringify({ body }) });
+  return (await response.json()).message;
+}
+
 export async function deleteMessage(id: number): Promise<void> {
   await request(`/messages/${id}`, { method: "DELETE" });
 }

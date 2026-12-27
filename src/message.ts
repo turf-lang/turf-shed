@@ -27,5 +27,6 @@ export type Message = {
   replyCount: number;
   lastReplyAt: string | null;
   createdAt: string;
+  editedAt: string | null;
   deletedAt: string | null;
 };

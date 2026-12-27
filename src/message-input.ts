@@ -6,13 +6,13 @@ const FIELDS = ["body", "thread"];
 
 export type MessageContent = { body: string; thread?: number };
 
-export function parseMessage(input: unknown): MessageContent {
+export function parseMessage(input: unknown, allowed = FIELDS): MessageContent {
   const fields = asObject(input);
   const { body, thread } = fields;
   const problems: string[] = [];
 
-  if (Object.keys(fields).some((name) => !FIELDS.includes(name))) {
-    problems.push(`there is an unknown field; allowed: ${FIELDS.join(", ")}`);
+  if (Object.keys(fields).some((name) => !allowed.includes(name))) {
+    problems.push(`there is an unknown field; allowed: ${allowed.join(", ")}`);
   }
   if (!isText(body) || !body.trim()) problems.push("body must be text and not empty");
   else problems.push(...findTextProblems("body", body, MAX_BODY_LENGTH));
@@ -20,6 +20,10 @@ export function parseMessage(input: unknown): MessageContent {
 
   assertValid(problems);
   return fields as MessageContent;
+}
+
+export function parseEdit(input: unknown): string {
+  return parseMessage(input, ["body"]).body;
 }
 
 /** `after` is a cursor. `before` and `thread` are message ids. */

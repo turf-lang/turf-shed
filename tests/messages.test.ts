@@ -6,6 +6,7 @@ import {
   AGENT_HOURLY_LIMIT,
   createChannel,
   deleteMessage,
+  editMessage,
   listChanges,
   listChannels,
   listMessages,
@@ -200,6 +201,48 @@ describe("deleting", () => {
   });
 });
 
+describe("editing", () => {
+  test("replaces the text, says when, and reaches readers as a change", async () => {
+    const message = await post(alice, "Teh parser");
+    await post(bob, "Later");
+    const cursor = await cursorOf();
+
+    const edited = await editMessage(db, "alice", message.id, { body: "The parser" });
+    expect(edited).toEqual({ ...message, body: "The parser", editedAt: expect.any(String) });
+    expect((await listChanges(db, "general", cursor))!.messages).toEqual([edited]);
+    expect(bodies(await listMessages(db, "general"))).toEqual(["The parser", "Later"]);
+    expect(await db.prepare("SELECT COUNT(*) AS n FROM messages WHERE body = 'Teh parser'").first("n")).toBe(0);
+  });
+
+  test("is only for what the member typed themselves", async () => {
+    const own = await post(alice, "Mine");
+    const agents = await post(await agentOf("alice"), "My agent's");
+    expect(await editMessage(db, "bob", own.id, { body: "Forged" })).toBeNull();
+    expect(await editMessage(db, "alice", agents.id, { body: "Forged" })).toBeNull();
+
+    await deleteMessage(db, "alice", own.id);
+    expect(await editMessage(db, "alice", own.id, { body: "Back again" })).toBeNull();
+    expect(bodies(await listMessages(db, "general"))).toEqual(["", "My agent's"]);
+  });
+
+  test.each([{ body: " " }, { body: "a".repeat(4_001) }, { body: `shed_${"0".repeat(64)}` }, { body: "Moved", thread: 1 }, {}])(
+    "refuses what could not be posted, or more than a new text (%#)",
+    async (input) => {
+      const { id } = await post(alice, "Original");
+      await expect(editMessage(db, "alice", id, input)).rejects.toThrow();
+      expect(bodies(await listMessages(db, "general"))).toEqual(["Original"]);
+    },
+  );
+
+  test("can be followed by deleting, and does not make a channel unread", async () => {
+    const { id } = await post(alice, "One");
+    await markRead(db, "bob", "general", await cursorOf());
+    await editMessage(db, "alice", id, { body: "Two" });
+    expect(await isUnread("bob")).toBe(false);
+    expect(await deleteMessage(db, "alice", id)).toBe(true);
+  });
+});
+
 describe("unread marks", () => {
   test("belong to each member and skip their own messages", async () => {
     await post(alice, "News");
@@ -256,6 +299,16 @@ describe("the database itself", () => {
   ])("refuses %s", async (_, sql, reason) => {
     await post(alice, "Original");
     await expect(db.prepare(sql).run()).rejects.toThrow(reason);
+  });
+
+  test("refuses to edit an agent's words, or without telling readers", async () => {
+    const edit = (id: number, order: string) =>
+      db.prepare(`UPDATE messages SET body = 'changed', edited_at = 'now', change_order = ${order} WHERE id = ?1`).bind(id);
+    const agents = await post(await agentOf("alice"), "From an agent");
+    const own = await post(alice, "Mine");
+    await expect(edit(agents.id, "999").run()).rejects.toThrow("cannot be edited");
+    await expect(edit(own.id, "change_order").run()).rejects.toThrow("cannot be edited");
+    await edit(own.id, "999").run();
   });
 
   test("refuses a reply to a reply", async () => {

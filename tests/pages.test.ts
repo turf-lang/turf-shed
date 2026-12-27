@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { arrange, arrangeThread, mergeMessages, parseBody, selectMessages } from "../app/_lib/chat.ts";
+import { arrange, arrangeThread, lastEditable, mergeMessages, parseBody, selectMessages } from "../app/_lib/chat.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
 import { parseNotes, plainText } from "../app/_lib/notes.ts";
 import { findPlaces, type Place } from "../app/_lib/places.ts";
@@ -97,6 +97,7 @@ function message(id: number, changes: Partial<Message> = {}): Message {
     replyCount: 0,
     lastReplyAt: null,
     createdAt: new Date(2026, 5, 15, 9, id).toISOString(),
+    editedAt: null,
     deletedAt: null,
     ...changes,
   };
@@ -113,6 +114,28 @@ test("a reply updates the count on the message it answers", () => {
 test("a slow answer does not bring a deleted message back", () => {
   const deleted = message(1, { body: "", deletedAt: "now" });
   expect(mergeMessages(new Map([[1, deleted]]), [message(1)]).get(1)).toBe(deleted);
+});
+
+test("a slow answer does not undo an edit, but a later deletion still arrives", () => {
+  const edited = message(1, { body: "new", editedAt: "2026-06-15T10:00:00.000Z" });
+  const known = new Map([[1, edited]]);
+  expect(mergeMessages(known, [message(1)]).get(1)).toBe(edited);
+  const deleted = message(1, { body: "", deletedAt: "now" });
+  expect(mergeMessages(known, [deleted]).get(1)).toBe(deleted);
+});
+
+test("only the viewer's own typed messages can be edited", () => {
+  const announced = { id: "h", repo: "r", branch: "b", next: "n" };
+  const list = [
+    message(1),
+    message(2),
+    message(3, { author: "Bob" }),
+    message(4, { agent: "Claude" }),
+    message(5, { handoff: announced }),
+    message(6, { deletedAt: "now" }),
+  ];
+  expect(lastEditable(list, "Alice")?.id).toBe(2);
+  expect(lastEditable(list.slice(2), "Alice")).toBeUndefined();
 });
 
 test("messages older than the loaded stretch stay out, so no gap is hidden", () => {

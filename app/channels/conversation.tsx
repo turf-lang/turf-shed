@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { useMemo } from "react";
-import { arrange, selectMessages } from "../_lib/chat.ts";
+import { useMemo, useState } from "react";
+import { arrange, lastEditable, selectMessages } from "../_lib/chat.ts";
 import { Chevron } from "../_ui/chevron.tsx";
 import { PageTitle } from "../_ui/page-title.tsx";
 import { Composer } from "./composer.tsx";
@@ -19,6 +19,8 @@ export function Conversation({ channel, conversation, chat, viewer }: Props) {
         : [],
     [conversation, viewer],
   );
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const editing = { id: editingId, set: setEditingId };
   return (
     <main className="pane chat-main">
       <PageTitle>{`#${channel}`}</PageTitle>
@@ -49,7 +51,7 @@ export function Conversation({ channel, conversation, chat, viewer }: Props) {
           >
             {entries.length === 0 && <EmptyChannel channel={channel} />}
             {entries.map((entry) => (
-              <MessageItem key={entry.message.id} entry={entry} viewer={viewer} remove={chat.remove} />
+              <MessageItem key={entry.message.id} entry={entry} viewer={viewer} chat={chat} editing={editing} />
             ))}
           </MessageLog>
           <ConnectionNotice problem={chat.problem} />
@@ -57,6 +59,7 @@ export function Conversation({ channel, conversation, chat, viewer }: Props) {
             draftKey={channel}
             label={`Message #${channel}`}
             send={(body) => chat.post(channel, body)}
+            editLast={() => editing.set(lastEditable(entries.map((entry) => entry.message), viewer)?.id ?? null)}
           />
         </>
       )}

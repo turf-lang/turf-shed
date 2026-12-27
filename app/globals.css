@@ -1426,7 +1426,7 @@ button.sidebar-link {
   border-color: var(--accent);
 }
 
-.composer textarea {
+.composer-box textarea {
   flex: 1;
   height: auto;
   min-height: 44px;
@@ -1441,6 +1441,21 @@ button.sidebar-link {
   resize: none;
   scrollbar-width: thin;
   field-sizing: content;
+}
+
+.post-editor {
+  display: grid;
+  gap: 8px;
+  padding-block: 4px;
+}
+
+.post-editor-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.post-edited {
+  font-size: 0.8125rem;
 }
 
 .composer-send {
@@ -1677,7 +1692,7 @@ button.sidebar-link {
     height: 36px;
   }
 
-  .composer textarea {
+  .composer-box textarea {
     min-height: 36px;
     padding-block: 6px;
   }

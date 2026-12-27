@@ -170,11 +170,20 @@ test("a person deletes only their own messages", async () => {
   expect((await call("alice", "DELETE", "/messages/x")).status).toBe(404);
 });
 
-test("another site cannot post, create or delete in channels", async () => {
+test("a person edits only their own messages", async () => {
+  const { id } = (await call("alice", "POST", "/channels/general/messages", { body: "Teh" })).body.message;
+  const edited = await call("alice", "PATCH", `/messages/${id}`, { body: "The" });
+  expect(edited).toMatchObject({ status: 200, body: { message: { id, body: "The" } } });
+  expect((await call("bob", "PATCH", `/messages/${id}`, { body: "Forged" })).status).toBe(404);
+  expect((await call("alice", "PATCH", `/messages/${id}`, { body: "" })).status).toBe(400);
+});
+
+test("another site cannot post, create, edit or delete in channels", async () => {
   const { id } = (await call("alice", "POST", "/channels/general/messages", { body: "Safe" })).body.message;
   for (const [method, path, body] of [
     ["POST", "/channels/general/messages", { body: "Forged" }],
     ["POST", "/channels", { name: "forged" }],
+    ["PATCH", `/messages/${id}`, { body: "Forged" }],
     ["DELETE", `/messages/${id}`, undefined],
   ] as const) {
     expect((await call("alice", method, path, body, "https://evil.example")).status).toBe(403);

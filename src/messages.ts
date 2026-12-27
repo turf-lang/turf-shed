@@ -1,6 +1,6 @@
 import type { Actor } from "./handoffs.ts";
 import { type AnnouncedHandoff, type Channel, type Message, MESSAGE_PAGE } from "./message.ts";
-import { parseChannelName, parseMessage, parseRange } from "./message-input.ts";
+import { parseChannelName, parseEdit, parseMessage, parseRange } from "./message-input.ts";
 
 export const AGENT_HOURLY_LIMIT = 30;
 
@@ -31,7 +31,7 @@ const SELECT_MESSAGES = `
     (SELECT r.created_at FROM messages r
       WHERE r.thread_id = COALESCE(m.thread_id, m.id) AND r.deleted_at IS NULL
       ORDER BY r.id DESC LIMIT 1) AS lastReplyAt,
-    m.created_at AS createdAt, m.deleted_at AS deletedAt, m.change_order AS changeOrder,
+    m.created_at AS createdAt, m.edited_at AS editedAt, m.deleted_at AS deletedAt, m.change_order AS changeOrder,
     h.id AS handoffId, h.repo, h.branch, h.next
   FROM messages m
   JOIN channels c ON c.id = m.channel_id
@@ -109,7 +109,7 @@ export async function listMessages(db: D1Database, channel: string, before?: num
   return found ? { messages: (page!.results as MessageRow[]).reverse().map(toMessage), cursor: found.cursor } : null;
 }
 
-/** Messages and replies posted or deleted after the cursor, in the order that happened. A full page may have more
+/** Messages and replies posted, edited or deleted after the cursor, in the order that happened. A full page may have more
  * after it. Returns null when there is no such channel. */
 export async function listChanges(db: D1Database, channel: string, after: number): Promise<MessagePage | null> {
   if (!(await findChannelId(db, channel))) return null;
@@ -204,6 +204,21 @@ export function announceHandoff(
         AND NOT EXISTS (SELECT 1 FROM messages WHERE handoff_id = h.id)`,
     )
     .bind(handoffId, memberId, publishedAt);
+}
+
+/** Replaces the text and keeps no copy of the old one. Returns null unless the member typed the message themselves. */
+export async function editMessage(db: D1Database, memberId: string, id: number, input: unknown): Promise<Message | null> {
+  const body = parseEdit(input);
+  const { meta } = await db
+    .prepare(
+      `UPDATE messages SET body = ?3, edited_at = ?4, change_order = ${NEXT_CHANGE}
+      WHERE id = ?1 AND author_id = ?2 AND agent IS NULL AND handoff_id IS NULL AND deleted_at IS NULL`,
+    )
+    .bind(id, memberId, body, new Date().toISOString())
+    .run();
+  if (meta.changes === 0) return null;
+  const message = await db.prepare(`${SELECT_MESSAGES} WHERE m.id = ?1`).bind(id).first<MessageRow>();
+  return toMessage(message!);
 }
 
 /** Erases the text and leaves the message's place. Returns false unless the member or one of their agents wrote it. */

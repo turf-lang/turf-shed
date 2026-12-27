@@ -4,7 +4,7 @@ import { discardDraft, publishDraft } from "./handoffs.ts";
 import { channelRoutes, draftNotFound, handleError, limitBody, readJson, readRoutes } from "./http.ts";
 import { asObject, InputError } from "./input.ts";
 import { parseRange } from "./message-input.ts";
-import { createChannel, deleteMessage, listChanges, listChannels, markRead } from "./messages.ts";
+import { createChannel, deleteMessage, editMessage, listChanges, listChannels, markRead } from "./messages.ts";
 
 export const webApi = new Hono<LoggedInEnv>();
 
@@ -65,6 +65,16 @@ webApi.post("/channels/:name/read", async (c) => {
   if (!Number.isSafeInteger(cursor)) throw new InputError(["cursor must be a cursor from an earlier read"]);
   await markRead(c.env.DB, c.var.actor.memberId, c.req.param("name"), cursor as number);
   return c.body(null, 204);
+});
+
+webApi.patch("/messages/:id", async (c) => {
+  const message = await editMessage(
+    c.env.DB,
+    c.var.actor.memberId,
+    Number(c.req.param("id")),
+    await readJson(c.req.raw),
+  );
+  return message ? c.json({ message }) : c.json({ error: "You wrote no message with this id" }, 404);
 });
 
 webApi.delete("/messages/:id", async (c) => {
