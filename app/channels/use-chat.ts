@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { type Channel, type Message, MESSAGE_PAGE } from "../../src/message.ts";
-import { deleteMessage, editMessage, getJson, markRead, postMessage } from "../_lib/api.ts";
+import { deleteMessage, editMessage, getJson, markRead, postMessage, setPinned } from "../_lib/api.ts";
 import { type Messages, mergeMessages, newestId } from "../_lib/chat.ts";
 import { rememberChannel } from "../_lib/last-channel.ts";
 import { type FailureReason, failureReason } from "../_lib/use-api.ts";
@@ -141,11 +141,17 @@ export function useChat(channel: string | null) {
     [receive],
   );
 
+  const pin = useCallback(
+    async ({ id, channel: name }: Message, isPinned: boolean) => receive(name, [await setPinned(id, isPinned)]),
+    [receive],
+  );
+
   const remove = useCallback(
     async (message: Message) => {
       await deleteMessage(message.id);
       const replyCount = message.threadId === null ? message.replyCount : message.replyCount - 1;
-      receive(message.channel, [{ ...message, body: "", deletedAt: new Date().toISOString(), replyCount }]);
+      const erased = { body: "", pinnedAt: null, pinnedBy: null, deletedAt: new Date().toISOString() };
+      receive(message.channel, [{ ...message, ...erased, replyCount }]);
     },
     [receive],
   );
@@ -156,7 +162,7 @@ export function useChat(channel: string | null) {
   }, []);
 
   const conversation = loaded?.channel === channel ? loaded : null;
-  return { channels, conversation, problem, receive, loadEarlier, post, edit, remove, markChannelRead };
+  return { channels, conversation, problem, receive, loadEarlier, post, edit, pin, remove, markChannelRead };
 }
 
 /** Loads a thread into the conversation. `receive` must keep its identity between renders. */

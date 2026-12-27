@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import type { Actor } from "../src/handoffs.ts";
 import { InputError } from "../src/input.ts";
-import { MESSAGE_PAGE } from "../src/message.ts";
+import { MESSAGE_PAGE, PIN_LIMIT } from "../src/message.ts";
 import {
   AGENT_HOURLY_LIMIT,
   createChannel,
@@ -10,9 +10,11 @@ import {
   listChanges,
   listChannels,
   listMessages,
+  listPins,
   markRead,
   postMessage,
   readThread,
+  setPinned,
 } from "../src/messages.ts";
 import { authenticate } from "../src/tokens.ts";
 import { addToken, db, resetDatabase } from "./database.ts";
@@ -240,6 +242,61 @@ describe("editing", () => {
     await editMessage(db, "alice", id, { body: "Two" });
     expect(await isUnread("bob")).toBe(false);
     expect(await deleteMessage(db, "alice", id)).toBe(true);
+  });
+});
+
+describe("pinning", () => {
+  const pin = (id: number, member = "alice") => setPinned(db, member, id, true);
+
+  test("is open to every member, for any message, and reaches readers as a change", async () => {
+    const own = await post(alice, "Mine");
+    const agents = await post(await agentOf("alice"), "From an agent");
+    const cursor = await cursorOf();
+
+    expect(await pin(own.id, "bob")).toMatchObject({ outcome: "done", message: { body: "Mine", pinnedBy: "Bob" } });
+    await pin(agents.id);
+    expect(bodies({ messages: (await listPins(db, "general"))! })!.sort()).toEqual(["From an agent", "Mine"]);
+    expect((await listChanges(db, "general", cursor))!.messages.map((m) => m.pinnedBy)).toEqual(["Bob", "Alice"]);
+    expect(await listPins(db, "decisions")).toEqual([]);
+    expect(await listPins(db, "nowhere")).toBeNull();
+
+    expect(await setPinned(db, "alice", own.id, false)).toMatchObject({ message: { pinnedAt: null, pinnedBy: null } });
+    expect(bodies({ messages: (await listPins(db, "general"))! })).toEqual(["From an agent"]);
+  });
+
+  test("keeps the first pin when repeated, and leaves the text and unread marks alone", async () => {
+    const { id } = await post(alice, "Rule");
+    await markRead(db, "bob", "general", await cursorOf());
+    const first = await pin(id);
+    const cursor = await cursorOf();
+    expect(await pin(id, "bob")).toEqual(first);
+    expect(await cursorOf()).toBe(cursor);
+    expect(first).toMatchObject({ message: { body: "Rule", editedAt: null } });
+    expect(await isUnread("bob")).toBe(false);
+  });
+
+  test("ends when the message is deleted, and cannot start after", async () => {
+    const { id } = await post(alice, "Regret");
+    await pin(id);
+    await deleteMessage(db, "alice", id);
+    expect(await listPins(db, "general")).toEqual([]);
+    expect(await pin(id)).toEqual({ outcome: "not_found" });
+    expect(await pin(999_999)).toEqual({ outcome: "not_found" });
+  });
+
+  test("stops at the limit in one channel, even when pins arrive together", async () => {
+    const ids: number[] = [];
+    for (let i = 0; i <= PIN_LIMIT; i++) ids.push((await post(alice, `${i}`)).id);
+    const outcomes = (await Promise.all(ids.map((id) => pin(id)))).map((result) => result.outcome);
+    expect(outcomes.filter((outcome) => outcome === "too_many")).toHaveLength(1);
+    expect(await listPins(db, "general")).toHaveLength(PIN_LIMIT);
+    expect((await pin((await post(alice, "Other", { channel: "decisions" })).id)).outcome).toBe("done");
+  });
+
+  test("still allows an edit", async () => {
+    const { id } = await post(alice, "Teh");
+    await pin(id);
+    expect(await editMessage(db, "alice", id, { body: "The" })).toMatchObject({ body: "The", pinnedBy: "Alice" });
   });
 });
 

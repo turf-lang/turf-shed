@@ -178,12 +178,23 @@ test("a person edits only their own messages", async () => {
   expect((await call("alice", "PATCH", `/messages/${id}`, { body: "" })).status).toBe(400);
 });
 
-test("another site cannot post, create, edit or delete in channels", async () => {
+test("a person pins and unpins a teammate's message", async () => {
+  const { id } = (await call("alice", "POST", "/channels/general/messages", { body: "Rule" })).body.message;
+  expect(await call("bob", "PUT", `/messages/${id}/pin`)).toMatchObject({ status: 200, body: { message: { pinnedBy: "Bob" } } });
+  expect((await call("alice", "GET", "/channels/general/pins")).body.messages).toMatchObject([{ id }]);
+  expect((await call("alice", "DELETE", `/messages/${id}/pin`)).status).toBe(200);
+  expect((await call("alice", "GET", "/channels/general/pins")).body.messages).toEqual([]);
+  expect((await call("alice", "PUT", "/messages/x/pin")).status).toBe(404);
+  expect((await call("alice", "GET", "/channels/nowhere/pins")).status).toBe(404);
+});
+
+test("another site cannot post, create, edit, pin or delete in channels", async () => {
   const { id } = (await call("alice", "POST", "/channels/general/messages", { body: "Safe" })).body.message;
   for (const [method, path, body] of [
     ["POST", "/channels/general/messages", { body: "Forged" }],
     ["POST", "/channels", { name: "forged" }],
     ["PATCH", `/messages/${id}`, { body: "Forged" }],
+    ["PUT", `/messages/${id}/pin`, undefined],
     ["DELETE", `/messages/${id}`, undefined],
   ] as const) {
     expect((await call("alice", method, path, body, "https://evil.example")).status).toBe(403);

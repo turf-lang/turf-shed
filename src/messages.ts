@@ -1,5 +1,5 @@
 import type { Actor } from "./handoffs.ts";
-import { type AnnouncedHandoff, type Channel, type Message, MESSAGE_PAGE } from "./message.ts";
+import { type AnnouncedHandoff, type Channel, type Message, MESSAGE_PAGE, PIN_LIMIT } from "./message.ts";
 import { parseChannelName, parseEdit, parseMessage, parseRange } from "./message-input.ts";
 
 export const AGENT_HOURLY_LIMIT = 30;
@@ -31,11 +31,13 @@ const SELECT_MESSAGES = `
     (SELECT r.created_at FROM messages r
       WHERE r.thread_id = COALESCE(m.thread_id, m.id) AND r.deleted_at IS NULL
       ORDER BY r.id DESC LIMIT 1) AS lastReplyAt,
-    m.created_at AS createdAt, m.edited_at AS editedAt, m.deleted_at AS deletedAt, m.change_order AS changeOrder,
+    m.created_at AS createdAt, m.edited_at AS editedAt, m.pinned_at AS pinnedAt, p.name AS pinnedBy,
+    m.deleted_at AS deletedAt, m.change_order AS changeOrder,
     h.id AS handoffId, h.repo, h.branch, h.next
   FROM messages m
   JOIN channels c ON c.id = m.channel_id
   JOIN members a ON a.id = m.author_id
+  LEFT JOIN members p ON p.id = m.pinned_by
   LEFT JOIN handoffs h ON h.id = m.handoff_id AND h.publish_order IS NOT NULL AND m.deleted_at IS NULL`;
 
 const NEXT_CHANGE = "(SELECT COALESCE(MAX(change_order), 0) + 1 FROM messages)";
@@ -109,7 +111,7 @@ export async function listMessages(db: D1Database, channel: string, before?: num
   return found ? { messages: (page!.results as MessageRow[]).reverse().map(toMessage), cursor: found.cursor } : null;
 }
 
-/** Messages and replies posted, edited or deleted after the cursor, in the order that happened. A full page may have more
+/** Messages and replies posted, edited, pinned or deleted after the cursor, in the order that happened. A full page may have more
  * after it. Returns null when there is no such channel. */
 export async function listChanges(db: D1Database, channel: string, after: number): Promise<MessagePage | null> {
   if (!(await findChannelId(db, channel))) return null;
@@ -221,11 +223,52 @@ export async function editMessage(db: D1Database, memberId: string, id: number, 
   return toMessage(message!);
 }
 
+export type PinResult = { outcome: "done"; message: Message } | { outcome: "not_found" } | { outcome: "too_many" };
+
+/** Any member can pin or unpin any message. Repeating either changes nothing, and keeps who pinned it first. */
+export async function setPinned(db: D1Database, memberId: string, id: number, isPinned: boolean): Promise<PinResult> {
+  const change = isPinned
+    ? db
+        .prepare(
+          `UPDATE messages SET pinned_at = ?2, pinned_by = ?3, change_order = ${NEXT_CHANGE}
+          WHERE id = ?1 AND deleted_at IS NULL AND pinned_at IS NULL AND (
+            SELECT COUNT(*) FROM messages other
+            WHERE other.channel_id = messages.channel_id AND other.pinned_at IS NOT NULL
+          ) < ${PIN_LIMIT}`,
+        )
+        .bind(id, new Date().toISOString(), memberId)
+    : db
+        .prepare(
+          `UPDATE messages SET pinned_at = NULL, pinned_by = NULL, change_order = ${NEXT_CHANGE}
+          WHERE id = ?1 AND pinned_at IS NOT NULL`,
+        )
+        .bind(id);
+  await change.run();
+
+  const message = await db
+    .prepare(`${SELECT_MESSAGES} WHERE m.id = ?1 AND m.deleted_at IS NULL`)
+    .bind(id)
+    .first<MessageRow>();
+  if (!message) return { outcome: "not_found" };
+  if (isPinned && message.pinnedAt === null) return { outcome: "too_many" };
+  return { outcome: "done", message: toMessage(message) };
+}
+
+/** The latest pin first. Returns null when there is no such channel. */
+export async function listPins(db: D1Database, channel: string): Promise<Message[] | null> {
+  if (!(await findChannelId(db, channel))) return null;
+  const { results } = await db
+    .prepare(`${SELECT_MESSAGES} WHERE c.name = ?1 AND m.pinned_at IS NOT NULL ORDER BY m.pinned_at DESC, m.id DESC`)
+    .bind(channel)
+    .all<MessageRow>();
+  return results.map(toMessage);
+}
+
 /** Erases the text and leaves the message's place. Returns false unless the member or one of their agents wrote it. */
 export async function deleteMessage(db: D1Database, memberId: string, id: number): Promise<boolean> {
   const { meta } = await db
     .prepare(
-      `UPDATE messages SET body = '', deleted_at = ?3, change_order = ${NEXT_CHANGE}
+      `UPDATE messages SET body = '', deleted_at = ?3, pinned_at = NULL, pinned_by = NULL, change_order = ${NEXT_CHANGE}
       WHERE id = ?1 AND author_id = ?2 AND deleted_at IS NULL`,
     )
     .bind(id, memberId, new Date().toISOString())

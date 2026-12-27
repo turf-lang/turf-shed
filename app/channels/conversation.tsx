@@ -7,6 +7,7 @@ import { Composer } from "./composer.tsx";
 import { MessageItem } from "./message-item.tsx";
 import { MessageLog } from "./message-log.tsx";
 import { MissingPane } from "./missing-pane.tsx";
+import { Pins } from "./pins.tsx";
 import type { Chat, Conversation as Loaded } from "./use-chat.ts";
 
 type Props = { channel: string; conversation: Loaded | null; chat: Chat; viewer: string };
@@ -32,6 +33,7 @@ export function Conversation({ channel, conversation, chat, viewer }: Props) {
           <span aria-hidden="true"># </span>
           {channel}
         </h1>
+        {conversation && <Pins channel={channel} />}
       </header>
       {!conversation && chat.problem === "not-found" && (
         <MissingPane href="/channels">There’s no channel with this name.</MissingPane>

@@ -36,6 +36,11 @@ export async function editMessage(id: number, body: string): Promise<Message> {
   return (await response.json()).message;
 }
 
+export async function setPinned(id: number, isPinned: boolean): Promise<Message> {
+  const response = await request(`/messages/${id}/pin`, { method: isPinned ? "PUT" : "DELETE" });
+  return (await response.json()).message;
+}
+
 export async function deleteMessage(id: number): Promise<void> {
   await request(`/messages/${id}`, { method: "DELETE" });
 }

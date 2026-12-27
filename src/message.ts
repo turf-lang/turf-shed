@@ -1,6 +1,8 @@
 import type { Handoff } from "./handoff.ts";
 
 export const MESSAGE_PAGE = 50;
+/** Per channel, so the list stays short enough to read. */
+export const PIN_LIMIT = 50;
 
 export type Channel = {
   name: string;
@@ -28,5 +30,7 @@ export type Message = {
   lastReplyAt: string | null;
   createdAt: string;
   editedAt: string | null;
+  pinnedAt: string | null;
+  pinnedBy: string | null;
   deletedAt: string | null;
 };

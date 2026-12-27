@@ -3,8 +3,18 @@ import { type LoggedInEnv, requireLogin } from "./auth.ts";
 import { discardDraft, publishDraft } from "./handoffs.ts";
 import { channelRoutes, draftNotFound, handleError, limitBody, readJson, readRoutes } from "./http.ts";
 import { asObject, InputError } from "./input.ts";
+import { PIN_LIMIT } from "./message.ts";
 import { parseRange } from "./message-input.ts";
-import { createChannel, deleteMessage, editMessage, listChanges, listChannels, markRead } from "./messages.ts";
+import {
+  createChannel,
+  deleteMessage,
+  editMessage,
+  listChanges,
+  listChannels,
+  listPins,
+  markRead,
+  setPinned,
+} from "./messages.ts";
 
 export const webApi = new Hono<LoggedInEnv>();
 
@@ -58,6 +68,24 @@ webApi.get("/channels/:name/updates", async (c) => {
     listChanges(c.env.DB, c.req.param("name"), after),
   ]);
   return changes ? c.json({ channels, ...changes }) : c.json({ error: "There is no such channel" }, 404);
+});
+
+webApi.get("/channels/:name/pins", async (c) => {
+  const messages = await listPins(c.env.DB, c.req.param("name"));
+  return messages ? c.json({ messages }) : c.json({ error: "There is no such channel" }, 404);
+});
+
+webApi.on(["PUT", "DELETE"], "/messages/:id/pin", async (c) => {
+  const isPinned = c.req.method === "PUT";
+  const result = await setPinned(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")), isPinned);
+  switch (result.outcome) {
+    case "done":
+      return c.json({ message: result.message });
+    case "too_many":
+      return c.json({ error: `A channel can have ${PIN_LIMIT} pinned messages; unpin one first` }, 409);
+    case "not_found":
+      return c.json({ error: "There is no message with this id" }, 404);
+  }
 });
 
 webApi.post("/channels/:name/read", async (c) => {

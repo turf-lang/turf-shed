@@ -1454,9 +1454,59 @@ button.sidebar-link {
   gap: 8px;
 }
 
-.post-edited {
+.post-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
   font-size: 0.8125rem;
 }
+
+.pins {
+  position: fixed;
+  inset: auto;
+  width: min(420px, calc(100vw - 16px));
+  max-height: min(560px, calc(100dvh - 80px));
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: 0 8px 24px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.5));
+  overflow-y: auto;
+}
+
+.pins li + li::before {
+  left: 16px;
+  right: 16px;
+}
+
+.pins-note {
+  padding: 16px;
+}
+
+.pin {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.pin a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+@media (pointer: coarse) {
+  .pin .post-marks {
+    align-items: center;
+  }
+
+  .pin .post-marks a {
+    padding-block: 12px;
+  }
+}
+
 
 .composer-send {
   color: var(--accent);

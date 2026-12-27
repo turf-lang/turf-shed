@@ -2,12 +2,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { AnnouncedHandoff, Message } from "../../src/message.ts";
-import { canEdit, type Entry, parseBody } from "../_lib/chat.ts";
+import { canEdit, type Entry } from "../_lib/chat.ts";
 import { plainText } from "../_lib/notes.ts";
 import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
 import { Avatar } from "../_ui/avatar.tsx";
 import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
-import { Parts } from "../_ui/parts.tsx";
+import { MessageBody } from "./message-body.tsx";
 import { MessageEditor } from "./message-editor.tsx";
 import { countReplies } from "./thread.tsx";
 import type { Chat } from "./use-chat.ts";
@@ -18,14 +18,14 @@ export type Editing = { id: number | null; set: (id: number | null) => void };
 type Props = {
   entry: Entry;
   viewer: string;
-  chat: Pick<Chat, "edit" | "remove">;
+  chat: Pick<Chat, "edit" | "pin" | "remove">;
   editing: Editing;
   isInThread?: boolean;
 };
 
 export function MessageItem({ entry, viewer, chat, editing, isInThread = false }: Props) {
   const { message, startsDay, startsNew, isGrouped } = entry;
-  const { id, author, agent, body, createdAt, editedAt, deletedAt } = message;
+  const { id, author, agent, body, createdAt, editedAt, pinnedAt, deletedAt } = message;
   const threadHref = `/channels/${message.channel}/${id}`;
   const canReply = !isInThread && !deletedAt && message.replyCount === 0;
   const canDelete = !deletedAt && author === viewer;
@@ -64,6 +64,12 @@ export function MessageItem({ entry, viewer, chat, editing, isInThread = false }
         icon: "link",
         run: () => copyLink(link),
         done: "Link copied",
+      },
+      {
+        label: pinnedAt ? "Unpin" : "Pin to channel",
+        shortcut: "p",
+        icon: "pin",
+        run: () => chat.pin(message, !pinnedAt),
       },
       isEditable && { label: "Edit", shortcut: "e", icon: "edit", run: () => editing.set(id) },
       canDelete && {
@@ -120,10 +126,11 @@ export function MessageItem({ entry, viewer, chat, editing, isInThread = false }
           {isEditing && (
             <MessageEditor body={body} save={(next) => chat.edit(message, next)} close={() => editing.set(null)} />
           )}
-          {!deletedAt && !isEditing && <Body text={body} />}
-          {!deletedAt && !isEditing && editedAt && (
-            <p className="post-edited quiet" title={formatMoment(editedAt)}>
-              Edited
+          {!deletedAt && !isEditing && <MessageBody text={body} />}
+          {!deletedAt && !isEditing && (editedAt || pinnedAt) && (
+            <p className="post-marks quiet">
+              {editedAt && <span title={formatMoment(editedAt)}>Edited</span>}
+              {pinnedAt && <span title={formatMoment(pinnedAt)}>Pinned by {message.pinnedBy}</span>}
             </p>
           )}
           {message.handoff && <HandoffCard handoff={message.handoff} />}
@@ -134,7 +141,7 @@ export function MessageItem({ entry, viewer, chat, editing, isInThread = false }
             </Link>
           )}
         </div>
-        {(canReply || canDelete) && !isEditing && (
+        {!deletedAt && !isEditing && (
           <div className="post-actions">
             {canReply && (
               <Link className="post-action" href={threadHref}>
@@ -146,25 +153,12 @@ export function MessageItem({ entry, viewer, chat, editing, isInThread = false }
                 Edit
               </button>
             )}
+            <PinButton isPinned={pinnedAt !== null} pin={(isPinned) => chat.pin(message, isPinned)} />
             {canDelete && <DeleteButton remove={() => chat.remove(message)} />}
           </div>
         )}
       </article>
     </>
-  );
-}
-
-function Body({ text }: { text: string }) {
-  return parseBody(text).map((block, index) =>
-    block.kind === "code" ? (
-      <pre key={index} className="post-code" tabIndex={0}>
-        <code>{block.text}</code>
-      </pre>
-    ) : (
-      <p key={index} className="post-body">
-        <Parts parts={block.parts} />
-      </p>
-    ),
   );
 }
 
@@ -177,6 +171,25 @@ function HandoffCard({ handoff }: { handoff: AnnouncedHandoff }) {
       </span>
       <span className="handoff-read">Read the handoff</span>
     </Link>
+  );
+}
+
+function PinButton({ isPinned, pin }: { isPinned: boolean; pin: (isPinned: boolean) => Promise<void> }) {
+  const [phase, setPhase] = useState<"idle" | "saving" | "failed">("idle");
+  return (
+    <button
+      className="post-action"
+      disabled={phase === "saving"}
+      onClick={() => {
+        setPhase("saving");
+        pin(!isPinned).then(
+          () => setPhase("idle"),
+          () => setPhase("failed"),
+        );
+      }}
+    >
+      {phase === "failed" ? "Didn’t work. Try again" : isPinned ? "Unpin" : "Pin"}
+    </button>
   );
 }
 

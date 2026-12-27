@@ -98,6 +98,8 @@ function message(id: number, changes: Partial<Message> = {}): Message {
     lastReplyAt: null,
     createdAt: new Date(2026, 5, 15, 9, id).toISOString(),
     editedAt: null,
+    pinnedAt: null,
+    pinnedBy: null,
     deletedAt: null,
     ...changes,
   };
