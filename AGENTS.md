@@ -87,6 +87,7 @@ maintainer has approved that exact command.
   `master`.
 - `.github/dependabot.yml`: suggests updates for the actions that the workflow pins.
 - `docs/decisions.md`: agreed decisions and the build order.
+- `docs/working-with-agents.md`: how people use agents here, and how an agent writes a good handoff, decision or known issue.
 
 Update this list in the same commit that makes it wrong.
 

@@ -23,6 +23,9 @@ see who is typing, and set a status of their own. This is the plan, in order:
 4. **Decisions**, with an owner, an outcome and the reason
 5. **Known issues**, linked to GitHub
 6. **Live updates**
+7. **Talking to agents**, and a "For you" page
+8. **Who is typing**, and a status that each person sets
+9. **Adding your own agents** on the web page
 
 The reasoning behind the design is in [docs/decisions.md](docs/decisions.md).
 
@@ -98,6 +101,9 @@ it counts only when someone marks it as decided on the web page.
 When a problem will be around for a while, say "add this as a known issue", with a workaround if there is one. Agents look
 there before they investigate an error. A known issue can name the GitHub issue that tracks it, but Shed does not follow
 its status. Only a person can close one, on the web page, with a note on how it ended. You can add and edit them there too.
+
+[Working with agents](docs/working-with-agents.md) has our advice on using agents, and on writing handoffs, decisions and known issues
+that help. It ends with a short version to paste into your project's `AGENTS.md`.
 
 ## Use the API directly
 
