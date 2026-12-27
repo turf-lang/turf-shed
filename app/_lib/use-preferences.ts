@@ -29,6 +29,7 @@ function update(next: Preferences) {
   current = next;
   document.documentElement.dataset.palette = next.palette;
   document.documentElement.dataset.appearance = next.appearance;
+  document.documentElement.dataset.sidebar = next.sidebar;
   for (const listener of listeners) listener();
 }
 

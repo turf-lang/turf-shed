@@ -174,7 +174,7 @@ test("fenced code is kept exactly, apart from the text around it", () => {
 
 test("saved preferences are kept, and anything missing or unknown falls back to its default", () => {
   const defaults = parsePreferences(null);
-  const chosen = { palette: "plum", appearance: "dark", enterSends: false };
+  const chosen = { palette: "plum", appearance: "dark", enterSends: false, sidebar: "hidden" };
   expect(parsePreferences(JSON.stringify(chosen))).toEqual(chosen);
   expect(parsePreferences(JSON.stringify({ palette: "neon", appearance: "dark" }))).toEqual({
     ...defaults,

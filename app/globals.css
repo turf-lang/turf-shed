@@ -9,6 +9,8 @@ html {
   --gutter: 16px;
   --post-gap: 16px;
   --header: 48px;
+  --control: 44px;
+  --sidebar: 240px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --text: var(--font-emoji), var(--font-text), system-ui, sans-serif;
   --heading: var(--font-emoji), var(--font-heading), var(--font-text), system-ui, sans-serif;
@@ -21,6 +23,10 @@ html {
 
 :root[data-appearance="dark"] {
   color-scheme: dark;
+}
+
+:root[data-sidebar="hidden"] {
+  --sidebar: 0px;
 }
 
 /* The settings show every palette at once, so each one works out its own colours. */
@@ -563,7 +569,7 @@ h2.next {
 
 .shell {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar) minmax(0, 1fr);
   height: 100dvh;
 }
 
@@ -573,7 +579,7 @@ h2.next {
 }
 
 .shell[data-view="thread"] {
-  grid-template-columns: 240px minmax(0, 1fr) minmax(320px, 400px);
+  grid-template-columns: var(--sidebar) minmax(0, 1fr) minmax(320px, 400px);
 }
 
 .pane {
@@ -663,6 +669,36 @@ h2.next {
   flex-direction: column;
   height: 100dvh;
   background: var(--side);
+}
+
+[data-sidebar="hidden"] .sidebar {
+  visibility: hidden;
+}
+
+/* One button in both states, so it keeps the focus when the sidebar goes. */
+.icon-button.sidebar-toggle {
+  position: fixed;
+  z-index: 2;
+  top: calc((var(--header) - var(--control)) / 2);
+  left: calc(240px - var(--control) - 8px);
+}
+
+[data-sidebar="hidden"] .icon-button.sidebar-toggle {
+  left: 8px;
+}
+
+[data-sidebar="hidden"] :is(.chat-main, .page) > .pane-header {
+  padding-left: calc(var(--control) + 16px);
+}
+
+.toggle-unread {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .sidebar-header {
@@ -1406,6 +1442,10 @@ h2.next {
 
 /* Pointing at a message shows its actions in a corner, so they take no room in the conversation. */
 @media (hover: hover) and (pointer: fine) {
+  :root {
+    --control: 32px;
+  }
+
   .post-actions {
     position: absolute;
     top: -16px;
@@ -1509,11 +1549,15 @@ h2.next {
 
 @media (max-width: 1080px) {
   .shell[data-view="thread"] {
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: var(--sidebar) minmax(0, 1fr);
   }
 
   .shell[data-view="thread"] .chat-main {
     display: none;
+  }
+
+  [data-sidebar="hidden"] .chat-thread > .pane-header {
+    padding-left: calc(var(--control) + 16px);
   }
 }
 
@@ -1532,6 +1576,19 @@ h2.next {
   .shell:not([data-view="channels"]) .sidebar,
   .shell[data-view="channels"] .chat-main {
     display: none;
+  }
+
+  .icon-button.sidebar-toggle {
+    display: none;
+  }
+
+  [data-sidebar="hidden"] .sidebar {
+    visibility: visible;
+  }
+
+  [data-sidebar="hidden"] .shell .pane > .pane-header,
+  [data-sidebar="hidden"] .shell .page > .pane-header {
+    padding-left: var(--gutter);
   }
 
   .pane-back.icon-button {

@@ -174,6 +174,8 @@ another app.
 - **"Blocked" means the blockers field has text**, so agents are told to leave it empty when nothing is blocking.
 - **Settings open from your name and are saved in the browser**: colour, light or dark, and what Enter does. The server does
   not need to know them, so they do not follow you to another device.
+- **The sidebar can be hidden**, from its button or Ctrl+B. It goes completely, because channel names cannot be
+  read in a narrow strip, and its button shows a dot when something is unread. On a phone it is a screen of its own.
 - **Right-clicking a message, a channel or a handoff opens Shed's own menu.** It names what was clicked, and each action
   has a letter. Links, selected text and text fields keep the browser's menu, and so does Shift with a right click. The menu
   is a shortcut: replying and deleting stay reachable without it.

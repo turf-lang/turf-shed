@@ -4,9 +4,9 @@ import { type FormEvent, useEffect, useState } from "react";
 import type { Handoff } from "../../src/handoff.ts";
 import type { Channel } from "../../src/message.ts";
 import { ApiError, createChannel, getJson } from "../_lib/api.ts";
+import { Avatar } from "./avatar.tsx";
 import { copyLink, type MenuItem, openInNewTab, useContextMenu } from "./context-menu.tsx";
 import { HomeLink } from "./home-link.tsx";
-import { Settings } from "./settings.tsx";
 
 type Props = {
   /** Null until the list has loaded. */
@@ -15,10 +15,13 @@ type Props = {
   viewer: string | null;
   isInHandoffs: boolean;
   markRead: (channel: Channel) => Promise<void>;
+  isAdding: boolean;
+  setIsAdding: (isAdding: boolean) => void;
+  openSettings: () => void;
 };
 
-export function Sidebar({ channels, open, viewer, isInHandoffs, markRead }: Props) {
-  const [isAdding, setIsAdding] = useState(false);
+export function Sidebar(props: Props) {
+  const { channels, open, viewer, isInHandoffs, markRead, isAdding, setIsAdding, openSettings } = props;
   const draftCount = useDraftCount();
   const openMenu = useContextMenu();
 
@@ -97,7 +100,16 @@ export function Sidebar({ channels, open, viewer, isInHandoffs, markRead }: Prop
           </div>
         )}
       </div>
-      {viewer !== null && <Settings viewer={viewer} />}
+      {viewer !== null && (
+        <button className="user-card" aria-haspopup="dialog" onClick={openSettings}>
+          <Avatar name={viewer} />
+          <span className="clipped">{viewer}</span>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 6h7M14 6h3M3 14h3M10 14h7M12 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4" />
+          </svg>
+          <span className="visually-hidden">Settings</span>
+        </button>
+      )}
     </nav>
   );
 }
