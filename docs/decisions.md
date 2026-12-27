@@ -165,7 +165,7 @@ another app.
 - **The app is a muted green unless someone picks another colour.** Every shade comes from one hue, so the palettes differ in
   hue and not in contrast. None is orange or red, because those mean a warning or a discard. The strongest colour marks the
   draft waiting for approval. Headings are set in Gabarito, code in Commit Mono and everything else in Albert Sans.
-- **The app calls itself Shed.** The navigation shows only its hut emoji. The project, its repository and the MCP
+- **The app calls itself Shed.** The navigation shows only that word. The project, its repository and the MCP
   server stay `turf-shed`.
 - **Emoji are drawn by Twemoji**, as a font served by the app itself. They look the same on every device and while typing,
   and no other site learns who is reading. The font has no emoji newer than Unicode 15.
