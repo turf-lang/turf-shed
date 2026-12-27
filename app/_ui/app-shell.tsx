@@ -1,14 +1,14 @@
 "use client";
 
-import { useParams, usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useParams, usePathname, useRouter } from "next/navigation";
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { getJson } from "../_lib/api.ts";
 import { useApi } from "../_lib/use-api.ts";
 import { readPreferences, savePreferences, usePreferences } from "../_lib/use-preferences.ts";
 import { Conversation } from "../channels/conversation.tsx";
 import { Thread } from "../channels/thread.tsx";
 import { useChat } from "../channels/use-chat.ts";
-import { ContextMenuProvider } from "./context-menu.tsx";
+import { ContextMenuProvider, copyLink, type MenuItem, usePageMenu } from "./context-menu.tsx";
 import { LoadResult } from "./load-result.tsx";
 import { PageFrame } from "./page-frame.tsx";
 import { Settings } from "./settings.tsx";
@@ -43,6 +43,8 @@ function Shell({ children }: { children: ReactNode }) {
   const isReady = viewer !== null && channels !== null;
   const chatView = channel === null ? "channels" : threadId === null ? "channel" : "thread";
 
+  const router = useRouter();
+  const openMenu = usePageMenu();
   const settings = useRef<HTMLDialogElement>(null);
   const [isAdding, setIsAdding] = useState(false);
   const isHidden = usePreferences().sidebar === "hidden";
@@ -61,11 +63,47 @@ function Shell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  function addChannel() {
+    savePreferences({ sidebar: "shown" });
+    setIsAdding(true);
+    if (isNarrow()) router.push("/channels");
+  }
+
+  function openPageMenu(event: MouseEvent<HTMLElement>) {
+    const place = isChat ? (channel === null ? "Shed" : `# ${channel}`) : "Handoffs";
+    const items: (MenuItem | false)[] = [
+      { label: "Copy link to this page", shortcut: "l", icon: "link", run: () => copyLink(pathname), done: "Link copied" },
+      unread.length > 0 && {
+        label: "Mark all as read",
+        shortcut: "m",
+        icon: "check",
+        run: async () => void (await Promise.all(unread.map(chat.markChannelRead))),
+      },
+      channels !== null && { label: "New channel", shortcut: "n", icon: "plus", run: addChannel },
+      isChat
+        ? { label: "Go to handoffs", shortcut: "h", icon: "handoff", run: () => router.push("/handoffs") }
+        : { label: "Go to channels", shortcut: "h", icon: "thread", run: () => router.push("/") },
+      !isNarrow() && {
+        label: isHidden ? "Show sidebar" : "Hide sidebar",
+        shortcut: "b",
+        icon: "sidebar",
+        run: toggleSidebar,
+        startsGroup: true,
+      },
+      { label: "Settings", shortcut: "s", icon: "settings", run: () => settings.current?.showModal() },
+    ];
+    openMenu(event, {
+      label: "This page",
+      header: <strong className="clipped">{place}</strong>,
+      items: items.filter((item) => item !== false),
+    });
+  }
+
   const hasHiddenUnread = isHidden && unread.length > 0;
   const toggleLabel = isHidden ? "Show sidebar" : "Hide sidebar";
   return (
     <>
-      <div className="shell" data-view={isChat && !failure ? chatView : "page"}>
+      <div className="shell" data-view={isChat && !failure ? chatView : "page"} onContextMenu={openPageMenu}>
         <button
           className="icon-button sidebar-toggle"
           aria-label={hasHiddenUnread ? `${toggleLabel}, unread messages` : toggleLabel}
@@ -123,4 +161,9 @@ function Shell({ children }: { children: ReactNode }) {
 
 function toggleSidebar() {
   savePreferences({ sidebar: readPreferences().sidebar === "hidden" ? "shown" : "hidden" });
+}
+
+/** On a narrow screen the sidebar is a page of its own, so it cannot be hidden. */
+function isNarrow(): boolean {
+  return matchMedia("(max-width: 760px)").matches;
 }

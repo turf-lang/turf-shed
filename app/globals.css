@@ -1352,6 +1352,7 @@ h2.next {
 }
 
 .menu-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1396,6 +1397,18 @@ h2.next {
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.menu-item[data-starts-group] {
+  margin-top: 9px;
+}
+
+.menu-item[data-starts-group]::before {
+  content: "";
+  position: absolute;
+  inset: -5px 0 auto;
+  height: 1px;
+  background: var(--line);
 }
 
 .menu-item kbd {

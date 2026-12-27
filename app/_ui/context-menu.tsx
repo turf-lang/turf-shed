@@ -3,10 +3,10 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
-  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -24,17 +24,25 @@ export type MenuItem = {
   done?: string;
   /** Asked in the menu before a destructive item runs. */
   question?: string;
+  startsGroup?: boolean;
 };
 
 export type MenuContent = { label: string; header: ReactNode; items: MenuItem[] };
 
 type OpenMenu = MenuContent & { x: number; y: number; isFromPointer: boolean; target: HTMLElement };
 
-const MenuContext = createContext<(event: MouseEvent<HTMLElement>, content: MenuContent) => void>(() => {});
+type Open = (event: MouseEvent<HTMLElement>, content: MenuContent) => void;
 
-/** Returns a function for `onContextMenu`, which leaves the browser's menu alone where people need it. */
+const MenuContext = createContext<{ openFor: Open; openAnywhere: Open }>({ openFor: () => {}, openAnywhere: () => {} });
+
+/** Returns a function for `onContextMenu` on one thing. Links and selected text inside it are left to the page's menu. */
 export function useContextMenu() {
-  return useContext(MenuContext);
+  return useContext(MenuContext).openFor;
+}
+
+/** Returns a function for `onContextMenu` on the whole page, which adds what a link or selected text needs. */
+export function usePageMenu() {
+  return useContext(MenuContext).openAnywhere;
 }
 
 export function ContextMenuProvider({ children }: { children: ReactNode }) {
@@ -51,32 +59,77 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("pointerdown", remember, true);
   }, []);
 
-  const open = useCallback((event: MouseEvent<HTMLElement>, content: MenuContent) => {
-    const target = event.currentTarget;
-    if (event.shiftKey || content.items.length === 0 || needsBrowserMenu(event.target as Element, target)) return;
-    if (hadSelection.current && selectionTouches(target)) return;
-    event.preventDefault();
-    if (selectionTouches(target)) getSelection()!.removeAllRanges();
-    openCount.current += 1;
-    setMenu({ ...content, x: event.clientX, y: event.clientY, isFromPointer: event.button === 2, target });
+  const menus = useMemo(() => {
+    function show(event: MouseEvent, content: MenuContent, target: HTMLElement) {
+      event.preventDefault();
+      openCount.current += 1;
+      setMenu({ ...content, x: event.clientX, y: event.clientY, isFromPointer: event.button === 2, target });
+    }
+
+    function openFor(event: MouseEvent<HTMLElement>, content: MenuContent) {
+      const target = event.currentTarget;
+      if (content.items.length === 0 || needsBrowserMenu(event) || isOnInnerControl(event.target as Element, target)) return;
+      if (selectionTouches(target)) {
+        if (hadSelection.current) return;
+        getSelection()!.removeAllRanges();
+      }
+      show(event, content, target);
+    }
+
+    function openAnywhere(event: MouseEvent<HTMLElement>, content: MenuContent) {
+      if (event.defaultPrevented || needsBrowserMenu(event)) return;
+      const clicked = event.target as Element;
+      const link = clicked.closest<HTMLAnchorElement>("a");
+      const selected = hadSelection.current && selectionTouches(clicked) ? getSelection()!.toString() : "";
+      const extra = selected.trim() ? selectionItems(selected) : link ? linkItems(link.href) : [];
+      const letters = new Set(extra.map((item) => item.shortcut));
+      const rest = content.items.filter((item) => !letters.has(item.shortcut));
+      if (extra.length > 0 && rest[0]) rest[0] = { ...rest[0], startsGroup: true };
+      show(event, { ...content, items: [...extra, ...rest] }, link ?? event.currentTarget);
+    }
+
+    return { openFor, openAnywhere };
   }, []);
 
   return (
-    <MenuContext value={open}>
+    <MenuContext value={menus}>
       {children}
       {menu && <Menu key={openCount.current} {...menu} close={() => setMenu(null)} />}
     </MenuContext>
   );
 }
 
-function needsBrowserMenu(clicked: Element, target: HTMLElement): boolean {
-  // On touch screens the same event starts a text selection.
-  if (matchMedia("(pointer: coarse)").matches) return true;
-  const link = clicked.closest("a, button, input, textarea");
-  return link !== null && link !== target && !link.hasAttribute("data-menu-area");
+/** Text fields need the browser's spelling and paste, and on touch screens the same event starts a text selection. */
+function needsBrowserMenu(event: MouseEvent): boolean {
+  const isInField = (event.target as Element).closest("input, textarea") !== null;
+  return event.shiftKey || isInField || matchMedia("(pointer: coarse)").matches;
 }
 
-function selectionTouches(target: HTMLElement): boolean {
+function isOnInnerControl(clicked: Element, target: HTMLElement): boolean {
+  const control = clicked.closest("a, button");
+  return control !== null && control !== target && target.contains(control) && !control.hasAttribute("data-menu-area");
+}
+
+function selectionItems(text: string): MenuItem[] {
+  return [
+    {
+      label: "Copy selected text",
+      shortcut: "c",
+      icon: "copy",
+      run: () => navigator.clipboard.writeText(text),
+      done: "Text copied",
+    },
+  ];
+}
+
+function linkItems(href: string): MenuItem[] {
+  return [
+    { label: "Open in new tab", shortcut: "o", icon: "open", run: () => openInNewTab(href) },
+    { label: "Copy link", shortcut: "l", icon: "link", run: () => copyLink(href), done: "Link copied" },
+  ];
+}
+
+function selectionTouches(target: Element): boolean {
   const selection = getSelection();
   return selection !== null && !selection.isCollapsed && selection.containsNode(target, true);
 }
@@ -253,6 +306,7 @@ function Item({ item, choose, isDanger = false, isBusy = false, hasFocus = false
       tabIndex={-1}
       autoFocus={hasFocus}
       data-danger={isDanger || undefined}
+      data-starts-group={item.startsGroup}
       data-shortcut={item.shortcut}
       aria-keyshortcuts={item.shortcut}
       aria-disabled={isBusy || undefined}
@@ -279,6 +333,9 @@ const ICONS = {
   commit: "M10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6M2.5 10H7M13 10h4.5",
   check: "m4 10.5 4 4 8-9",
   trash: "M3.5 5.5h13M8 5.5v-2h4v2M5 5.5l.7 11h8.6l.7-11M8.5 9v4.5M11.5 9v4.5",
+  plus: "M10 4v12M4 10h12",
+  sidebar: "M3.5 4h13v12h-13zM8 4v12",
+  settings: "M3 6h7M14 6h3M3 14h3M10 14h7M12 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4",
   back: "M5 5l10 10M15 5 5 15",
 };
 
