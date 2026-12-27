@@ -14,6 +14,7 @@ export type PostResult =
   | { outcome: "posted"; message: Message }
   | { outcome: "channel_not_found" }
   | { outcome: "thread_not_found" }
+  | { outcome: "answered_not_found" }
   | { outcome: "too_many" };
 
 export const NO_SUCH_MESSAGES = "There is no such channel, or no such thread in it";
@@ -21,6 +22,8 @@ export const NO_SUCH_MESSAGES = "There is no such channel, or no such thread in 
 export const POST_ERRORS: Record<Exclude<PostResult["outcome"], "posted">, string> = {
   channel_not_found: "There is no such channel",
   thread_not_found: "There is no such thread in this channel; use the id of a message that is not a reply",
+  answered_not_found:
+    "There is no such message to answer here; it must be in the same thread, or in the channel itself when thread is left out",
   too_many: `An agent can post ${AGENT_HOURLY_LIMIT} messages an hour; wait before posting again`,
 };
 
@@ -46,6 +49,8 @@ export const HANDOFF_STATE = `
 const DECISION_JSON = `json_object('id', d.id, 'outcome', d.outcome, 'state', ${DECISION_STATE})`;
 const KNOWN_ISSUE_JSON = `json_object(
   'id', k.id, 'problem', k.problem, 'state', k.state, 'hasWorkaround', json(iif(k.workaround = '', 'false', 'true')))`;
+/** Long enough to fill the one line it is shown in. */
+const START_LENGTH = 200;
 const HANDOFF_JSON = `json_object(
   'id', h.id, 'number', h.publish_order, 'repo', h.repo, 'branch', h.branch, 'next', h.next, 'state', ${HANDOFF_STATE})`;
 
@@ -70,6 +75,8 @@ const SELECT_MESSAGES = `
     (SELECT ${DECISION_JSON} FROM decisions d WHERE d.id = m.mentioned_decision_id) AS mentionedDecision,
     (SELECT ${KNOWN_ISSUE_JSON} FROM known_issues k WHERE k.id = m.mentioned_known_issue_id) AS mentionedKnownIssue,
     (SELECT ${HANDOFF_JSON} FROM handoffs h WHERE h.publish_order = m.mentioned_handoff) AS mentionedHandoff,
+    (SELECT json_object('id', o.id, 'author', n.name, 'agent', o.agent, 'start', substr(o.body, 1, ${START_LENGTH}))
+      FROM messages o JOIN members n ON n.id = o.author_id WHERE o.id = m.reply_to AND m.deleted_at IS NULL) AS replyTo,
     (SELECT json_group_array(n.name) FROM members n
       WHERE n.id IN (SELECT value FROM json_each(m.mentions))) AS mentions,
     (SELECT json_group_array(json_object('name', named.value ->> 'agent', 'owner', n.name))
@@ -90,7 +97,7 @@ const IS_UNREAD = `
 const NEXT_CHANGE = "(SELECT COALESCE(MAX(change_order), 0) + 1 FROM messages)";
 
 type JsonList = "mentions" | "mentionedAgents" | "decisions" | "knownIssues" | "reactions";
-type JsonObject = "handoff" | "mentionedDecision" | "mentionedKnownIssue" | "mentionedHandoff";
+type JsonObject = "replyTo" | "handoff" | "mentionedDecision" | "mentionedKnownIssue" | "mentionedHandoff";
 
 type MessageRow = Omit<Message, JsonList | JsonObject> &
   Record<JsonList, string> &
@@ -111,6 +118,7 @@ const toMessage = ({ changeOrder, ...row }: MessageRow): Message => ({
   decisions: JSON.parse(row.decisions),
   knownIssues: JSON.parse(row.knownIssues),
   reactions: groupReactions(JSON.parse(row.reactions)),
+  replyTo: parseOrNull(row.replyTo),
   handoff: parseOrNull(row.handoff),
   mentionedDecision: parseOrNull(row.mentionedDecision),
   mentionedKnownIssue: parseOrNull(row.mentionedKnownIssue),
@@ -267,13 +275,15 @@ export async function postMessage(
   channel: string,
   input: unknown,
 ): Promise<PostResult> {
-  const { body, thread } = parseMessage(input);
+  const { body, thread, replyTo } = parseMessage(input);
   const channelId = await findChannelId(db, channel);
   if (!channelId) return { outcome: "channel_not_found" };
   if (thread !== undefined && !(await startsThread(db, channelId, thread))) return { outcome: "thread_not_found" };
+  if (replyTo !== undefined && !(await canAnswer(db, channelId, thread ?? null, replyTo))) return { outcome: "answered_not_found" };
 
   const reference = await referenceIn(db, body);
-  const post = { channelId, threadId: thread ?? null, body, ...(await mentionedIn(db, body)), reference, at: new Date() };
+  const mentioned = await mentionedIn(db, body);
+  const post = { channelId, threadId: thread ?? null, replyTo, body, ...mentioned, reference, at: new Date() };
   const insert = insertMessage(db, actor, post);
   const [inserted] = await db.batch<{ id: number }>(
     actor.agent === null ? [insert, skipOwnMessage(db, actor.memberId)] : [insert],
@@ -298,6 +308,7 @@ const REFERENCED: Record<Reference["kind"], { name: string; find: string }> = {
 type NewMessage = {
   channelId: number;
   threadId: number | null;
+  replyTo?: number;
   body: string;
   mentions: string | null;
   mentionedAgents?: string | null;
@@ -319,7 +330,7 @@ const NO_SUBJECT: Subject = { column: "decision_id", id: "?10", condition: "TRUE
 export function insertMessage(
   db: D1Database,
   actor: Actor,
-  { channelId, threadId, body, mentions, mentionedAgents = null, reference = NO_REFERENCE, at }: NewMessage,
+  { channelId, threadId, replyTo, body, mentions, mentionedAgents = null, reference = NO_REFERENCE, at }: NewMessage,
   { column, id, condition, parameter }: Subject = NO_SUBJECT,
 ): D1PreparedStatement {
   // The limit is part of the insert, so messages sent at the same moment cannot all pass it.
@@ -327,8 +338,8 @@ export function insertMessage(
     .prepare(
       `INSERT INTO messages
         (channel_id, thread_id, author_id, agent, token_id, body, created_at, mentions, ${column},
-          mentioned_decision_id, mentioned_known_issue_id, mentioned_handoff, mentioned_agents, change_order)
-      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${id}, ?11, ?12, ?13, ?14, ${NEXT_CHANGE}
+          mentioned_decision_id, mentioned_known_issue_id, mentioned_handoff, mentioned_agents, reply_to, change_order)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${id}, ?11, ?12, ?13, ?14, ?15, ${NEXT_CHANGE}
       WHERE (${condition}) AND (
         ?5 IS NULL OR (SELECT COUNT(*) FROM messages WHERE token_id = ?5 AND created_at > ?8) < ${AGENT_HOURLY_LIMIT}
       )
@@ -349,7 +360,23 @@ export function insertMessage(
       reference.issue,
       reference.handoff,
       mentionedAgents,
+      replyTo ?? null,
     );
+}
+
+/** Belongs in the batch that edits or deletes a message at `at`. It gives the replies to it the next numbers, so that open
+ * pages stop showing the old text above them. It does nothing when that batch did not change the message. */
+function showAnsweredChanged(db: D1Database, id: number, at: string): D1PreparedStatement {
+  return db
+    .prepare(
+      `WITH found AS MATERIALIZED (
+        SELECT id, (SELECT MAX(change_order) FROM messages) + ROW_NUMBER() OVER (ORDER BY id) AS change
+        FROM messages WHERE reply_to = ?1 AND deleted_at IS NULL
+          AND EXISTS (SELECT 1 FROM messages WHERE id = ?1 AND (edited_at = ?2 OR deleted_at = ?2))
+      )
+      UPDATE messages SET change_order = found.change FROM found WHERE found.id = messages.id`,
+    )
+    .bind(id, at);
 }
 
 /** Belongs in the batch that changes a decision or a known issue at `at`. It gives the message that started the thread the
@@ -410,16 +437,17 @@ export async function editMessage(db: D1Database, memberId: string, id: number, 
   const body = parseEdit(input);
   const { decision, issue, handoff } = await referenceIn(db, body);
   const { mentions, mentionedAgents } = await mentionedIn(db, body);
-  const { meta } = await db
+  const at = new Date().toISOString();
+  const edit = db
     .prepare(
       `UPDATE messages SET body = ?3, edited_at = ?4, mentions = ?5, mentioned_decision_id = ?6,
         mentioned_known_issue_id = ?7, mentioned_handoff = ?8, mentioned_agents = ?9, change_order = ${NEXT_CHANGE}
       WHERE id = ?1 AND author_id = ?2 AND agent IS NULL AND handoff_id IS NULL
         AND decision_id IS NULL AND known_issue_id IS NULL AND deleted_at IS NULL`,
     )
-    .bind(id, memberId, body, new Date().toISOString(), mentions, decision, issue, handoff, mentionedAgents)
-    .run();
-  if (meta.changes === 0) return null;
+    .bind(id, memberId, body, at, mentions, decision, issue, handoff, mentionedAgents);
+  const [edited] = await db.batch([edit, showAnsweredChanged(db, id, at)]);
+  if (edited!.meta.changes === 0) return null;
   return getMessage(db, id);
 }
 
@@ -523,16 +551,17 @@ export async function listPins(db: D1Database, channel: string): Promise<Message
 
 /** Erases the text and leaves the message's place. Returns false unless the member or one of their agents wrote it. */
 export async function deleteMessage(db: D1Database, memberId: string, id: number): Promise<boolean> {
-  const { meta } = await db
+  const at = new Date().toISOString();
+  const erase = db
     .prepare(
       `UPDATE messages SET body = '', deleted_at = ?3, pinned_at = NULL, pinned_by = NULL, mentions = NULL,
         mentioned_decision_id = NULL, mentioned_known_issue_id = NULL, mentioned_handoff = NULL, mentioned_agents = NULL,
         change_order = ${NEXT_CHANGE}
       WHERE id = ?1 AND author_id = ?2 AND deleted_at IS NULL`,
     )
-    .bind(id, memberId, new Date().toISOString())
-    .run();
-  return meta.changes > 0;
+    .bind(id, memberId, at);
+  const [erased] = await db.batch([erase, showAnsweredChanged(db, id, at)]);
+  return erased!.meta.changes > 0;
 }
 
 /** Marks everything a reader had seen at `cursor` as read, and never moves the mark back. Returns false when there was
@@ -590,6 +619,18 @@ export async function startsThread(db: D1Database, channelId: number, id: number
   const found = await db
     .prepare("SELECT 1 FROM messages WHERE id = ?1 AND channel_id = ?2 AND thread_id IS NULL")
     .bind(id, channelId)
+    .first();
+  return found !== null;
+}
+
+/** Whether a message in this thread, or in the channel itself when it is null, can answer the message with this id. */
+async function canAnswer(db: D1Database, channelId: number, threadId: number | null, id: number): Promise<boolean> {
+  const found = await db
+    .prepare(
+      `SELECT 1 FROM messages
+      WHERE id = ?1 AND channel_id = ?2 AND deleted_at IS NULL AND (thread_id IS ?3 OR id = ?3)`,
+    )
+    .bind(id, channelId, threadId)
     .first();
   return found !== null;
 }

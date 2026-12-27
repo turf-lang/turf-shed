@@ -21,19 +21,30 @@ export type Channel = {
   unread: boolean;
   /** 0 when the viewer has never read the channel. */
   lastReadId: number;
-  /** The newest unread message that mentions the viewer, or 0. */
+  /** The newest unread message that mentions the viewer or answers them, or 0. */
   mentionId: number;
-  /** How many lines of the viewer's news are new here. It stops counting at 100 mentions and 100 replies. */
+  /** How many lines of the viewer's news are new here. It stops counting at 100 of each kind. */
   newsCount: number;
 };
 
 /** What a message shows of a published handoff. */
 export type MessageHandoff = Pick<Handoff, "id" | "repo" | "branch" | "next" | "state"> & { number: number };
 
+/** What a reply shows of the message it answers, as that message is now. */
+export type Answered = {
+  id: number;
+  author: string;
+  agent: string | null;
+  /** How its text begins. Empty once it is deleted. */
+  start: string;
+};
+
 export type Message = Redaction & {
   id: number;
   channel: string;
   threadId: number | null;
+  /** The message it answers, which is in the same thread, or in the channel too. */
+  replyTo: Answered | null;
   author: string;
   agent: string | null;
   /** Empty once the message is deleted. */
@@ -73,12 +84,12 @@ export type Message = Redaction & {
 
 /** Something that was said to the viewer. */
 export type News = {
-  /** The message that mentions them, or the latest reply in a thread they wrote in. */
+  /** The message that mentions them or answers one of theirs, or the latest reply in a thread they wrote in. */
   message: Message;
   /** What a decision or a known issue says, when the message only tells what happened to it. */
   subject: string | null;
-  /** For replies, the message that started the thread. */
+  /** For replies in a thread, the message that started it. */
   start: Message | null;
-  /** For a mention, 1 or 0. */
+  /** For a mention or an answer, 1 or 0. */
   newCount: number;
 };

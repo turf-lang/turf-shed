@@ -120,6 +120,7 @@ function message(id: number, changes: Partial<Message> = {}): Message {
     id,
     channel: "general",
     threadId: null,
+    replyTo: null,
     author: "Alice",
     agent: null,
     body: `${id}`,

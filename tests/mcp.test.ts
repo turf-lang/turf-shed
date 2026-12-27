@@ -139,6 +139,18 @@ test("two agents talk in a channel and catch up from a cursor", async () => {
   expect(thread.replies).toMatchObject([{ author: "Bob", body: "Until Friday." }]);
 });
 
+test("an agent sees what a message answers, and can answer one message itself", async () => {
+  const { message: asked } = await callOk(alice, "post_message", { channel: "general", body: "Is main frozen?" });
+  const { message } = await callOk(bob, "post_message", { channel: "general", body: "Until Friday.", replyTo: asked.id });
+  const replyTo = { id: asked.id, author: "Alice", agent: "Claude", start: "Is main frozen?" };
+  expect(message).toMatchObject({ replyTo });
+  const { messages } = await callOk(alice, "read_messages", { channel: "general" });
+  expect(messages[1]).toMatchObject({ body: "Until Friday.", replyTo });
+
+  const refused = await call(bob, "post_message", { channel: "general", body: "And?", thread: asked.id, replyTo: 999 });
+  expect(refused).toMatchObject({ failed: true, text: expect.stringContaining("no such message to answer") });
+});
+
 const person = (memberId: string) => ({ memberId, agent: null, tokenId: null });
 
 test("a reader is told who wrote each message, whatever its text says, and nothing empty", async () => {

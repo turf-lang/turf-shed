@@ -77,7 +77,7 @@ maintainer has approved that exact command.
 - `src/decision.ts`, `src/decisions.ts`, `src/decision-input.ts`: the same three parts for decisions.
 - `src/known-issue.ts`, `src/known-issues.ts`, `src/known-issue-input.ts`: the same three parts for known issues.
 - `src/leak.ts`, `src/leaks.ts`: removing a leaked key from everything the team wrote, and the shape of where it was found.
-- `src/news.ts`: what was said to a member: mentions, and replies in threads they wrote in.
+- `src/news.ts`: what was said to a member: mentions, answers to their messages, and replies in threads they wrote in.
 - `src/calls.ts`: which messages call an agent, and which session listens for them.
 - `src/notifications.ts`: who is notified, when, and in what words. `src/devices.ts`: the browsers that members turned
   notifications on in. `src/push.ts`: encrypting, signing and sending one.

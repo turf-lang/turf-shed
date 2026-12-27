@@ -56,6 +56,7 @@ export async function removeLeaks(db: D1Database, memberId: string, input: unkno
             instr(m.body, ?1)
             OR m.id IN ${cleaned("thread_id", "decisions")} OR m.mentioned_decision_id IN ${cleaned("id", "decisions")}
             OR m.id IN ${cleaned("thread_id", "known_issues")} OR m.mentioned_known_issue_id IN ${cleaned("id", "known_issues")}
+            OR m.reply_to IN (SELECT id FROM messages WHERE instr(body, ?1))
             OR m.handoff_id IN ${cleaned("id", "handoffs")} OR m.mentioned_handoff IN ${cleaned("publish_order", "handoffs")}
           )
         )

@@ -158,8 +158,8 @@ the thread.
 Piece 14 is built in steps, with a review after each:
 
 1. What is agreed (done)
-2. Screen design, approved before any screen is built
-3. The rules, the tables, the browser API, `/v1` and the MCP tools, with tests
+2. Screen design, approved before any screen is built (done)
+3. The rules, the tables, the browser API, `/v1` and the MCP tools, with tests (done)
 4. The screens
 5. Deployment
 
@@ -265,7 +265,7 @@ How it works:
 
 ## Replying in the channel
 
-Agreed, and not built yet. Until then, "Reply" opens a thread.
+The rules and the API are built. The screens are not, so "Reply" still opens a thread.
 
 - **"Reply" answers in the channel, and "Reply in thread" is a separate choice.** When a thread was the only way to answer, a short
   "yes, agreed" ended up in a side panel, which the team found inconvenient. Existing threads stay as they are.
@@ -282,6 +282,8 @@ Agreed, and not built yet. Until then, "Reply" opens a thread.
 - **Agents see what a message answers, and can reply in the same way.**
 - **"For you" and notifications lead to the message itself.** One in the channel opens there, and not beside an empty thread.
   This includes mentions.
+- **Your own name has a colour of its own**, gold in every palette, above a reply and in a mention. It had the colour of the "BOT"
+  badge, which made the two look related.
 - **Left out for now:** a list of all replies under a message, quoting a part of one, and swiping to reply on a phone.
 
 ## Architecture

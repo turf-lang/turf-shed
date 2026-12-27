@@ -20,7 +20,10 @@ type NewsRow = {
   /** What the post says happened to a decision or a known issue. Null for what someone wrote themselves. */
   event: string | null;
   isRead: number;
+  /** Whether it mentions the member or answers one of their messages. */
+  isDirect: number;
   isMention: number;
+  isInThread: number;
   /** Whether the member started the thread. */
   isTheirs: number;
   /** The unread replies in the thread. */
@@ -77,7 +80,7 @@ async function findNews(db: D1Database): Promise<NewsRow[]> {
       `WITH reachable AS (
         SELECT id, name, told_through FROM members WHERE EXISTS (SELECT 1 FROM devices WHERE member_id = members.id)
       ), news AS (
-        SELECT x.member_id, x.message_id, 1 AS is_mention
+        SELECT x.member_id, x.message_id, 1 AS is_direct
         FROM reachable t JOIN message_mentions x ON x.member_id = t.id AND x.message_id > t.told_through
         UNION ALL
         SELECT n.member_id, n.message_id, 0
@@ -90,7 +93,8 @@ async function findNews(db: D1Database): Promise<NewsRow[]> {
       SELECT t.id AS memberId, t.name AS member, t.told_through AS toldThrough, m.id AS message, start.id AS thread,
         c.name AS channel, a.name AS author, m.agent, m.created_at AS createdAt,
         iif(m.decision_id IS NULL AND m.known_issue_id IS NULL, NULL, m.body) AS event,
-        m.id <= COALESCE(r.last_read_id, 0) AS isRead, news.is_mention AS isMention,
+        m.id <= COALESCE(r.last_read_id, 0) AS isRead, news.is_direct AS isDirect,
+        EXISTS (SELECT 1 FROM json_each(m.mentions) WHERE value = t.id) AS isMention, m.thread_id IS NOT NULL AS isInThread,
         start.author_id = t.id AND start.agent IS NULL AS isTheirs,
         (SELECT COUNT(*) FROM thread_news reply
           WHERE reply.member_id = t.id AND reply.channel_id = m.channel_id AND reply.thread_id = m.thread_id
@@ -118,13 +122,14 @@ function markTold(db: D1Database, memberId: string, before: number, through: num
 /** One notification for each thread. It says who and where, and never what was written. */
 function describeNews(rows: NewsRow[], shedUrl: string): Notification[] {
   return [...Map.groupBy(rows, ({ thread }) => thread).values()].map((inThread) => {
-    // Being named matters more than how many others replied.
-    const row = inThread.findLast(({ isMention }) => isMention === 1) ?? inThread.at(-1)!;
-    const isCounted = row.isMention === 0 && row.replies > 1;
+    // Being spoken to matters more than how many others replied.
+    const row = inThread.findLast(({ isDirect }) => isDirect === 1) ?? inThread.at(-1)!;
+    const isCounted = row.isDirect === 0 && row.replies > 1;
+    const place = `/channels/${row.channel}${row.isInThread === 1 ? `/${row.thread}` : ""}`;
     return {
       title: isCounted ? `${row.replies} new replies in ${threadOf(row)}` : `${writerOf(row)} ${whatHappened(row)}`,
       body: isCounted ? `#${row.channel}, the latest from ${writerOf(row)}` : `#${row.channel}`,
-      navigate: new URL(`/channels/${row.channel}/${row.thread}`, shedUrl).href,
+      navigate: new URL(`${place}?message=${row.message}`, shedUrl).href,
       tag: `thread-${row.thread}`,
     };
   });
@@ -135,7 +140,10 @@ const writerOf = ({ author, agent }: NewsRow) => (agent === null ? author : agen
 const threadOf = ({ isTheirs }: NewsRow) => (isTheirs === 1 ? "your thread" : "a thread you’re in");
 
 function whatHappened(row: NewsRow): string {
-  if (row.event === null) return row.isMention === 1 ? "mentioned you" : `replied in ${threadOf(row)}`;
+  if (row.event === null) {
+    if (row.isMention === 1) return "mentioned you";
+    return row.isDirect === 1 ? "replied to you" : `replied in ${threadOf(row)}`;
+  }
   // What follows the colon is how a known issue ended, in someone's own words.
   const [event] = row.event.split(":") as [string];
   const words = `${event[0]!.toLowerCase()}${event.slice(1)}`.replace("this as", "a proposal as").replace("this ", "a ");
