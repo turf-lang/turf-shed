@@ -1,3 +1,5 @@
+import type { Topic } from "./signal.ts";
+
 /** Takes the place of a leaked key. The database looks for the same word. */
 export const REMOVED = "[removed]";
 /** A shorter text could match ordinary words. */
@@ -20,3 +22,11 @@ export type LeakPlace = { count: number } & (
   | { kind: "decision" | "known-issue"; id: number; title: string; fields: string[] }
   | { kind: "message"; id: number; channel: string; threadId: number | null; author: string; agent: string | null }
 );
+
+/** The kind of signal that makes a page show each kind of place again. */
+export const LEAK_TOPICS: Record<LeakPlace["kind"], Topic> = {
+  handoff: "handoffs",
+  decision: "decisions",
+  "known-issue": "known-issues",
+  message: "messages",
+};

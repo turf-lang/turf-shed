@@ -417,3 +417,36 @@ test("what waits for a member comes with their news, and nobody sees another's",
   expect(forBob.news[0]).toMatchObject({ message: { body: "@Bob see above" }, subject: null, start: null, newCount: 1 });
   expect(forBob.news[1]).toMatchObject({ message: { body: "Proposed a decision" }, subject: "One arena per module" });
 });
+
+test("a signed-in person finds a leaked key and takes it out, and an agent cannot", async () => {
+  const key = "hunter2-9f2c-71ab";
+  const draft = await createDraft(db, alice, { ...content, gotchas: `Use ${key}` });
+  await publishDraft(db, "alice", draft.id, null, draft.revision);
+
+  const found = await call("bob", "POST", "/leaks/find", { key });
+  expect(found).toMatchObject({ status: 200, body: { places: [{ kind: "handoff", number: 1, fields: ["gotchas"], count: 1 }] } });
+  expect((await getHandoff(db, "bob", draft.id))?.gotchas).toContain(key);
+
+  const authorization = `Bearer ${await addToken("alice")}`;
+  for (const door of ["/v1", "/api"]) {
+    const response = await app.request(
+      `${ORIGIN}${door}/leaks/remove`,
+      { method: "POST", headers: { authorization, Origin: ORIGIN }, body: JSON.stringify({ key }) },
+      env,
+    );
+    expect(response.status).toBeGreaterThanOrEqual(400);
+  }
+  expect((await call("bob", "POST", "/leaks/remove", { key }, "https://evil.example")).status).toBe(403);
+  expect((await getHandoff(db, "bob", draft.id))?.gotchas).toContain(key);
+
+  expect((await call("bob", "POST", "/leaks/remove", { key })).body).toEqual(found.body);
+  expect((await call("alice", "GET", `/handoffs/${draft.id}`)).body.handoff).toMatchObject({ gotchas: "Use [removed]", redactedBy: "Bob" });
+  expect((await call("bob", "POST", "/leaks/find", { key })).body).toEqual({ places: [] });
+});
+
+test("a refused key is explained without repeating it", async () => {
+  const { status, body } = await call("alice", "POST", "/leaks/find", { key: "abc123" });
+  expect(status).toBe(400);
+  expect(body.problems).toEqual(["key must have at least 8 characters"]);
+  expect(JSON.stringify(body)).not.toContain("abc123");
+});

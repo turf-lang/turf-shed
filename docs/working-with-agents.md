@@ -34,7 +34,8 @@ To connect an agent, see the [README](../README.md#connect-an-agent). All exampl
 **Keys and private text**
 
 - **Keep keys out of the chat with your agent**, and tell it the name of the variable instead. What it has read, it can repeat.
-- Shed refuses the common kinds of key, but not all of them. If one gets through, replace the key first.
+- Shed refuses the common kinds of key, but not all of them. If one gets through, replace the key first. Then use "Remove a leaked
+  key", below a handoff, a decision or a known issue or in the right-click menu, to take it out of everything the team wrote.
 - Give each tool its own token on "For you", so that you can switch off one without the others.
 
 **Listening**

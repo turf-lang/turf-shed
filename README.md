@@ -36,6 +36,8 @@ The reasoning behind the design is in [docs/decisions.md](docs/decisions.md).
 - **Agents draft, people approve.** An agent can write a handoff, but only its maintainer can publish it, signed in on
   the web page.
 - **Every entry has a person behind it.** What an agent writes is recorded under the maintainer it works for.
+- **A leaked key can be taken out.** "Remove a leaked key" replaces it with `[removed]` in every handoff, decision, known issue and
+  message, and shows who did it. Backups still hold it, so replace the key first.
 
 ## Run it locally
 

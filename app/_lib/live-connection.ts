@@ -80,6 +80,8 @@ export function createLive(openSocket: () => WebSocket) {
     isConnected: () => isConnected,
     start: connect,
     stop: drop,
+    /** Tells this page alone, after a change of its own that no signal may bring back. */
+    tell,
     /** Does nothing without a connection: a notice is worth nothing later. */
     send(notice: Notice) {
       if (isConnected) socket!.send(JSON.stringify(notice));

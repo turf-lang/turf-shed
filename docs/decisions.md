@@ -153,6 +153,7 @@ Agreed, and not built yet.
 - **Drafts are cleaned too**, or publishing one would bring the key back. The person is not told about a draft that is not theirs,
   because nobody else should learn that it exists.
 - **The key is never stored, logged or put in an address.** An error does not repeat it either.
+- **You can start it from a handoff, a decision or a known issue, and from the right-click menu**, a message's own included.
 - **It counts as a change to an open proposal, a known issue or a draft**, so that someone editing an older version cannot save the
   key back.
 - **The database allows this one change to a settled entry**, and only together with the name and the time. Everything else about

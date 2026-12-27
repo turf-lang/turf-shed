@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Decision } from "../../../src/decision.ts";
 import type { Message } from "../../../src/message.ts";
 import { ApiError, changeProposal } from "../../_lib/api.ts";
+import { lastChangedBy } from "../../_lib/leaks.ts";
 import type { LoadedDecision } from "../../_lib/load-decisions.ts";
 import { writerOf } from "../../_lib/threads.ts";
 import { formatAge, formatDate, formatMoment } from "../../_lib/time.ts";
@@ -9,6 +10,7 @@ import { Avatar } from "../../_ui/avatar.tsx";
 import { BackLink } from "../../_ui/back-link.tsx";
 import { DecisionRow } from "../../_ui/decision-list.tsx";
 import { DecisionState } from "../../_ui/decision-state.tsx";
+import { KeyRemoved, KeyRemovedWhileWriting, RemoveKeyButton } from "../../_ui/leak-box.tsx";
 import Link from "../../_ui/link.tsx";
 import { Notes } from "../../_ui/notes.tsx";
 import { PageTitle } from "../../_ui/page-title.tsx";
@@ -65,6 +67,7 @@ export function DecisionView({ loaded }: { loaded: LoadedDecision }) {
           </p>
         )}
         <DecisionSheet decision={decision} thread={thread} headingLevel={isOpen ? "h2" : "h1"} />
+        <RemoveKeyButton />
       </div>
       {isOpen && <ActionBar proposal={proposal} edit={() => setIsEditing(true)} />}
       {settledHere && (
@@ -112,6 +115,7 @@ function DecisionSheet({ decision, thread, headingLevel: Heading }: SheetProps) 
           </p>
           <Heading className="next">{outcome}</Heading>
         </div>
+        <KeyRemoved from={decision} />
       </div>
       <section className="part">
         <h2>Why</h2>
@@ -162,9 +166,9 @@ const PROBLEMS: Record<Exclude<Problem, "changed" | "already-replaced">, { title
 };
 
 function Notice({ problem, decision }: { problem: Problem; decision: Decision }) {
-  const { state, editedBy, settledBy, replaces } = decision;
+  const { state, settledBy, replaces } = decision;
   if (problem === "changed") {
-    const what = { proposed: `${editedBy} changed this`, dropped: `${settledBy} dropped this`, decided: "", replaced: "" };
+    const what = { proposed: `${lastChangedBy(decision)} changed this`, dropped: `${settledBy} dropped this`, decided: "", replaced: "" };
     return (
       <div className="note warning" role="alert">
         <strong>{what[state] || `${settledBy} marked this as decided`} while you were reading</strong>
@@ -262,8 +266,14 @@ function EditProposal({ decision, reload, close }: EditProps) {
       )}
       {state === "proposed" && hasChanged && (
         <div className="note warning" role="alert">
-          <strong>{editedBy} changed this while you were writing</strong>
-          <p>Your text is still here. If you save it, it takes the place of theirs:</p>
+          {decision.redactedAt === started.redactedAt ? (
+            <>
+              <strong>{editedBy} changed this while you were writing</strong>
+              <p>Your text is still here. If you save it, it takes the place of theirs:</p>
+            </>
+          ) : (
+            <KeyRemovedWhileWriting by={decision.redactedBy} />
+          )}
           <p>{outcome}</p>
           <Notes text={reason} />
         </div>

@@ -4,6 +4,7 @@ import { changedFields } from "../_lib/history.ts";
 import { parseNotes } from "../_lib/notes.ts";
 import { formatAge, formatMoment } from "../_lib/time.ts";
 import { Avatar } from "./avatar.tsx";
+import { KeyRemoved } from "./leak-box.tsx";
 import { Notes } from "./notes.tsx";
 import { Profile } from "./people.tsx";
 import { PageTitle } from "./page-title.tsx";
@@ -68,6 +69,7 @@ export function HandoffSheet({ handoff, before = handoff, headingLevel: Heading 
             {changed.has("next") && <Change before={before.next} />}
           </div>
         </div>
+        <KeyRemoved from={handoff} />
       </div>
       <Part title="Blocked" text={handoff.blockers} before={previous("blockers")} isWarning />
       <Part title="In progress" text={handoff.inProgress} before={previous("inProgress")} />

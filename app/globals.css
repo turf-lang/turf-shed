@@ -2179,6 +2179,88 @@ button.sidebar-link {
   gap: 8px;
 }
 
+.leak-first {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-small);
+  background: var(--warning-soft);
+  font-size: 0.9375rem;
+}
+
+.leak-first strong {
+  color: var(--warning);
+}
+
+.leak-key.field textarea {
+  max-height: 30dvh;
+  font-family: var(--mono);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.leak-count {
+  font: 600 1.125rem / 1.4 var(--heading);
+}
+
+.leak-places {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+}
+
+.leak-places li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.leak-places li + li {
+  border-top: 1px solid var(--line);
+}
+
+.leak-places li + li::before {
+  content: none;
+}
+
+.leak-places svg {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  color: var(--quiet);
+}
+
+.leak-places strong {
+  font-weight: 500;
+}
+
+.remove-key {
+  justify-self: start;
+}
+
+.removed {
+  padding: 1px 6px;
+  border-radius: var(--radius-small);
+  background: var(--soft);
+  color: var(--quiet);
+  font-size: 0.9em;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+code .removed {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.key-removed {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
 .agent-tools {
   display: grid;
   grid-template-columns: 1fr 1fr;

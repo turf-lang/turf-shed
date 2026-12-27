@@ -17,6 +17,7 @@ import { useChat } from "../channels/use-chat.ts";
 import { CrashGuard } from "./crash.tsx";
 import { ContextMenuProvider, copyLink, type MenuItem, usePageMenu } from "./context-menu.tsx";
 import { Icon } from "./icon.tsx";
+import { LeakBoxProvider, useLeakBox } from "./leak-box.tsx";
 import { LoadResult } from "./load-result.tsx";
 import { LoadingMessages } from "./loading.tsx";
 import { PageFrame } from "./page-frame.tsx";
@@ -37,7 +38,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <ContextMenuProvider>
       <PeopleProvider>
-        <Shell>{children}</Shell>
+        <LeakBoxProvider>
+          <Shell>{children}</Shell>
+        </LeakBoxProvider>
       </PeopleProvider>
     </ContextMenuProvider>
   );
@@ -88,6 +91,7 @@ function Shell({ children }: { children: ReactNode }) {
   useMentionAlerts(channels);
   const router = useRouter();
   const openMenu = usePageMenu();
+  const openLeakBox = useLeakBox();
   const settings = useRef<HTMLDialogElement>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [isFinding, setIsFinding] = useState(false);
@@ -138,6 +142,7 @@ function Shell({ children }: { children: ReactNode }) {
     const place = isChat ? (channel === null ? "Shed" : `# ${channel}`) : SECTION_TITLES[section ?? "handoffs"];
     const items: (MenuItem | false)[] = [
       { label: "Copy link to this page", shortcut: "l", icon: "link", run: () => copyLink(pathname), done: "Link copied" },
+      { label: "Remove a leaked key", shortcut: "k", icon: "key", run: openLeakBox },
       unread.length > 0 && {
         label: "Mark all as read",
         shortcut: "m",

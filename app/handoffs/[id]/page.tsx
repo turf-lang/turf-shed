@@ -9,6 +9,7 @@ import { useNews } from "../../_lib/use-news.ts";
 import { BackLink } from "../../_ui/back-link.tsx";
 import { HandoffSection } from "../../_ui/handoff-list.tsx";
 import { HandoffSheet } from "../../_ui/handoff-sheet.tsx";
+import { RemoveKeyButton } from "../../_ui/leak-box.tsx";
 import Link from "../../_ui/link.tsx";
 import { LoadResult } from "../../_ui/load-result.tsx";
 import { DraftReview } from "./draft-review.tsx";
@@ -48,6 +49,7 @@ function PublishedHandoff({ loaded }: { loaded: LoadedHandoff }) {
           </p>
         )}
         <HandoffSheet handoff={handoff} />
+        <RemoveKeyButton />
       </div>
       <HandoffSection title="Earlier on this branch" handoffs={earlier} />
     </>
