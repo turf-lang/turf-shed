@@ -78,9 +78,8 @@ export async function listChannels(db: D1Database, memberId: string): Promise<Ch
         EXISTS (SELECT 1 FROM messages m WHERE ${IS_UNREAD}) AS unread,
         COALESCE(r.last_read_id, 0) AS lastReadId,
         COALESCE((
-          SELECT MAX(m.id) FROM messages m
-          WHERE ${IS_UNREAD} AND m.mentions IS NOT NULL
-            AND EXISTS (SELECT 1 FROM json_each(m.mentions) WHERE value = ?1)
+          SELECT MAX(message_id) FROM message_mentions
+          WHERE member_id = ?1 AND channel_id = c.id AND message_id > COALESCE(r.last_read_id, 0)
         ), 0) AS mentionId
       FROM channels c
       LEFT JOIN channel_reads r ON r.channel_id = c.id AND r.member_id = ?1

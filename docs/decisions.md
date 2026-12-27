@@ -143,6 +143,8 @@ another app.
   deleting the post leaves the handoff alone.
 - **`@Name` mentions a member**, from a person or an agent, and marks the channel for them more strongly than unread does.
   The server decides who was mentioned and saves it with the message. An agent is not mentioned, because nothing wakes one.
+  A table with one row per mentioned member, which the database keeps in step, lets an open page find its own mentions
+  without reading anyone else's.
 - **Notifications are off until someone turns them on**, and need Shed open in a tab. They name the channel and not the text,
   because they can show on a locked or shared screen. Reaching someone without an open tab would need a push service.
 - **Left out for now:** direct messages, private channels, reactions, uploads, and

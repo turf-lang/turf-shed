@@ -321,6 +321,16 @@ describe("mentions", () => {
     expect(await mentionOf("alice")).toBe(asked.id);
   });
 
+  test("move to another member with an edit", async () => {
+    const { id } = await post(alice, "@Bob, look");
+    await post(bob, "Which one?");
+    await editMessage(db, "alice", id, { body: "@Alice and @Bob, look" });
+    expect([await mentionOf("alice"), await mentionOf("bob")]).toEqual([0, id]);
+    const asked = await post(bob, "@Bob here");
+    await editMessage(db, "bob", asked.id, { body: "@Alice, here" });
+    expect([await mentionOf("alice"), await mentionOf("bob")]).toEqual([asked.id, id]);
+  });
+
   test("follow an edit, and go with the message", async () => {
     const { id } = await post(alice, "Can @Bob look?");
     expect((await editMessage(db, "alice", id, { body: "Never mind" }))!.mentions).toEqual([]);
@@ -416,15 +426,15 @@ describe("listing channels, which every open page does every few seconds", () =>
     return rows;
   }
 
-  const fill = (count: number) =>
+  const fill = (count: number, mentions: string | null = null) =>
     db
       .prepare(
         `WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
-        INSERT INTO messages (channel_id, author_id, body, created_at, change_order)
-        SELECT c.id, 'alice', 'Old news', 'now', i + (SELECT COALESCE(MAX(change_order), 0) FROM messages)
+        INSERT INTO messages (channel_id, author_id, body, created_at, mentions, change_order)
+        SELECT c.id, 'alice', 'Old news', 'now', ?2, i + (SELECT COALESCE(MAX(change_order), 0) FROM messages)
         FROM n JOIN channels c ON c.name = 'general'`,
       )
-      .bind(count)
+      .bind(count, mentions)
       .run();
 
   test("costs the same however many messages are unread, with or without a mention", async () => {
@@ -438,6 +448,15 @@ describe("listing channels, which every open page does every few seconds", () =>
     await fill(1_000);
     expect(await rowsRead("bob")).toBe(mentioned);
     expect(mentioned - few).toBeLessThan(10);
+  });
+
+  test("costs the same however many unread messages mention someone else", async () => {
+    await db.prepare("INSERT INTO members (id, name, created_at) VALUES ('carol', 'Carol', '2026-01-01')").run();
+    await fill(10, '["carol"]');
+    const few = await rowsRead("bob");
+    await fill(1_000, '["carol"]');
+    expect(await rowsRead("bob")).toBe(few);
+    expect((await listChannels(db, "bob"))[0]!.mentionId).toBe(0);
   });
 
   test("costs the same however many messages the viewer has posted", async () => {

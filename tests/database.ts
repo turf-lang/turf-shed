@@ -11,6 +11,7 @@ export async function resetDatabase() {
     ...guards.map(({ name }) => db.prepare(`DROP TRIGGER ${name}`)),
     db.prepare("DELETE FROM handoff_channel"),
     db.prepare("DELETE FROM channel_reads"),
+    db.prepare("DELETE FROM message_mentions"),
     db.prepare("DELETE FROM messages WHERE thread_id IS NOT NULL"),
     db.prepare("DELETE FROM messages"),
     db.prepare("DELETE FROM channels WHERE name NOT IN ('general', 'decisions', 'known-issues')"),
