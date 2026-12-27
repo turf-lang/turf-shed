@@ -32,10 +32,12 @@ export async function discard(id: string): Promise<void> {
   await request(`/handoffs/${id}`, { method: "DELETE" });
 }
 
-export async function postMessage(channel: string, body: string, thread?: number): Promise<Message> {
+export type Place = { thread?: number; replyTo?: number };
+
+export async function postMessage(channel: string, body: string, place: Place): Promise<Message> {
   const response = await request(`/channels/${encodeURIComponent(channel)}/messages`, {
     method: "POST",
-    body: JSON.stringify({ body, thread }),
+    body: JSON.stringify({ body, ...place }),
     // The text has left the box already, so closing the page must not stop it.
     keepalive: true,
   });

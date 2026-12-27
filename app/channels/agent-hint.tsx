@@ -1,19 +1,24 @@
 import { useState } from "react";
-import type { Message } from "../../src/message.ts";
-import { agentsIn, describeReach } from "../_lib/agents.ts";
+import { describeReach, type NamedAgent } from "../_lib/agents.ts";
 import { threadPrompt } from "../_lib/chat.ts";
 import { useFreshPeople } from "../_ui/people.tsx";
 
-type Props = { messages: Message[]; viewer: string; channel: string; thread: number };
+type Props = {
+  agents: NamedAgent[];
+  viewer: string;
+  channel: string;
+  /** Null for a reply in the channel, which only starts a thread once the agent answers. */
+  thread: number | null;
+};
 
-/** Says whether the agents in a thread hear a reply. One that does not listen needs its user to pass it on. */
-export function AgentHint({ messages, viewer, channel, thread }: Props) {
+/** Says whether these agents hear a reply. One that does not listen needs its user to pass it on. */
+export function AgentHint({ agents, viewer, channel, thread }: Props) {
   const { people } = useFreshPeople();
   const [outcome, setOutcome] = useState<"copied" | "failed" | null>(null);
-  const lines = describeReach(agentsIn(messages), people, viewer);
+  const lines = describeReach(agents, people, viewer);
   if (lines.length === 0) return null;
 
-  function copy() {
+  function copy(thread: number) {
     navigator.clipboard.writeText(threadPrompt(channel, thread)).then(
       () => setOutcome("copied"),
       () => setOutcome("failed"),
@@ -25,10 +30,11 @@ export function AgentHint({ messages, viewer, channel, thread }: Props) {
       {lines.map(({ text, isListening, isOwn }) => (
         <p key={text} data-on={isListening || undefined}>
           {text}
-          {isOwn && (
+          {isListening && thread === null && " It answers in a thread."}
+          {isOwn && thread !== null && (
             <>
               {" "}
-              <button className="link-button" title="Copies a message asking your agent to read this thread" onClick={copy}>
+              <button className="link-button" title="Copies a message asking your agent to read this thread" onClick={() => copy(thread)}>
                 Copy a prompt for it
               </button>{" "}
               <span role="status">

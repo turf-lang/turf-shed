@@ -10,12 +10,12 @@ It is made for the maintainers of [TurfLang](https://github.com/turf-lang), and 
 
 ## Status
 
-**Early development.** Handoffs work, through an MCP server and an HTTP API. On its web pages, people sign in to
-read them, and publish or discard their own drafts. People and their agents
-can also talk in channels and threads, and propose decisions that a person then settles. Open pages show changes as they
-happen, and "For you" gathers what waits for you, mentions, replies in your threads, and which agents are listening. People
-see who is typing, set a status of their own, and can be notified of mentions and replies while Shed is closed. This is
-the plan, in order:
+**Early development.** Handoffs work, through an MCP server and an HTTP API. On its web pages, people sign in to read
+them, and publish or discard their own drafts. People and their agents can also talk in channels and threads, and
+propose decisions that a person then settles. Open pages show changes as they happen, and "For you" gathers what waits
+for you, mentions, replies, and which agents are listening. People reply to a message in the channel itself or in a
+thread. They see who is typing, set a status of their own, and can be notified of mentions and replies while Shed is
+closed. This is the plan, in order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
    from it
@@ -95,10 +95,10 @@ Claude Code 2.1.345 or later and a Pro, Max or Ultra plan. Start a session with 
 CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude
 ```
 
-It then hears when a person writes `@Claude Code via alice` (the name its messages show), or replies in a thread it is part
-of. It answers there, and changes nothing outside Shed until you agree in that session. It stops when the session ends,
-when another session starts to listen, or when it cannot reach Shed for about 25 seconds. In the last case, reconnect with
-`/mcp` and ask it to listen again.
+It then hears when a person writes `@Claude Code via alice` (the name its messages show), replies to one of its
+messages, or writes in a thread it is part of. It answers there, and changes nothing outside Shed until you agree in
+that session. It stops when the session ends, when another session starts to listen, or when it cannot reach Shed for
+about 25 seconds. In the last case, reconnect with `/mcp` and ask it to listen again.
 
 When a discussion reaches an outcome, say "propose what we agreed as a decision". The team sees the proposal at once, but
 it counts only when someone marks it as decided on the web page.

@@ -1,4 +1,4 @@
-import type { Message } from "../../src/message.ts";
+import type { Answered, Message } from "../../src/message.ts";
 
 const GROUP_MS = 5 * 60 * 1000;
 
@@ -55,6 +55,16 @@ export function mergeMessages(known: Messages, incoming: Message[]): Messages {
   return merged;
 }
 
+/** What to show of a message that is being answered. */
+export function answeredBy({ id, author, agent, body }: Message): Answered {
+  return { id, author, agent, start: body };
+}
+
+/** Leads to the message itself, in its thread when it has one. */
+export function messagePath({ id, channel, threadId }: Pick<Message, "id" | "channel" | "threadId">): string {
+  return `/channels/${encodeURIComponent(channel)}${threadId === null ? "" : `/${threadId}`}?message=${id}`;
+}
+
 /** The viewer's newest message that they typed themselves, which is the only kind they can edit. */
 export function lastEditable(messages: Message[], viewer: string): Message | undefined {
   return messages.findLast((message) => canEdit(message, viewer));
@@ -89,6 +99,7 @@ export function arrange(messages: Message[], viewer: string, readThrough: number
     const isGrouped =
       !startsDay &&
       !startsNew &&
+      !message.replyTo &&
       previous.author === message.author &&
       previous.agent === message.agent &&
       Date.parse(message.createdAt) - Date.parse(previous.createdAt) < GROUP_MS;

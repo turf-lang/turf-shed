@@ -5,7 +5,7 @@ export function ListeningHelp() {
   return (
     <div className="listening-help">
       <p>
-        An agent that listens hears when someone mentions it, or replies in a thread it’s part of. This works with Claude
+        An agent that listens hears when someone mentions it, replies to it, or writes in a thread it’s part of. This works with Claude
         Code in a terminal. Start it like this, say “Listen to Shed”, and allow it when it asks.
       </p>
       <Command text={LISTEN_COMMAND} />

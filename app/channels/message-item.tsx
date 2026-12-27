@@ -2,7 +2,7 @@ import { useRouter } from "next/navigation";
 import { type ComponentProps, useEffect, useRef, useState } from "react";
 import type { ThreadDecision } from "../../src/decision.ts";
 import type { ThreadKnownIssue } from "../../src/known-issue.ts";
-import { type Message, type MessageHandoff, REACTIONS } from "../../src/message.ts";
+import { type Answered, type Message, type MessageHandoff, REACTIONS } from "../../src/message.ts";
 import { ApiError } from "../_lib/api.ts";
 import { canEdit, type Entry } from "../_lib/chat.ts";
 import { plainText } from "../_lib/notes.ts";
@@ -22,12 +22,13 @@ import { MessageEditor } from "./message-editor.tsx";
 import { ReactionChoices, ReactionPanel, Reactions, useReacting } from "./reactions.tsx";
 import { countReplies } from "./thread.tsx";
 import type { Chat } from "./use-chat.ts";
+import type { Target } from "./use-target.ts";
 
 /** Which message is being edited in this pane, if any. */
 export type Editing = { id: number | null; set: (id: number | null) => void };
 
-/** The message someone chose from the search. `reached` is called once it is in view. */
-export type Target = { id: number; reached: () => void };
+/** Brings a message into view, wherever it is. */
+export type GoTo = (message: Pick<Message, "id" | "channel" | "threadId">) => void;
 
 type Props = {
   entry: Entry;
@@ -35,14 +36,19 @@ type Props = {
   chat: Pick<Chat, "edit" | "pin" | "react" | "remove">;
   editing: Editing;
   target: Target | null;
+  goTo: GoTo;
+  /** Makes the next message from this pane answer this one. */
+  answer: (message: Message) => void;
   isInThread?: boolean;
 };
 
-export function MessageItem({ entry, viewer, chat, editing, target, isInThread = false }: Props) {
+export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer, isInThread = false }: Props) {
   const { message, startsDay, startsNew, isGrouped } = entry;
   const { id, author, agent, body, createdAt, editedAt, pinnedAt, deletedAt, redactedAt } = message;
   const threadHref = `/channels/${message.channel}/${id}`;
-  const canReply = !isInThread && !deletedAt && message.replyCount === 0;
+  const canStartThread = !isInThread && !deletedAt && message.replyCount === 0;
+  // In a thread, the box below already answers the message that started it.
+  const canAnswer = !deletedAt && !(isInThread && message.threadId === null);
   const canDelete = !deletedAt && author === viewer;
   const isEditable = canEdit(message, viewer);
   const isEditing = isEditable && editing.id === id;
@@ -73,10 +79,11 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
     const knownIssueId = message.knownIssueId ?? message.knownIssues.at(-1)?.id ?? message.mentionedKnownIssue?.id;
     const link = `/channels/${message.channel}/${message.threadId ?? id}`;
     const items: (MenuItem | false)[] = [
+      canAnswer && { label: "Reply", shortcut: "r", icon: "reply", run: () => answer(message) },
       !isInThread && {
-        label: message.replyCount > 0 ? "Open thread" : "Reply",
-        shortcut: "r",
-        icon: message.replyCount > 0 ? "thread" : "reply",
+        label: message.replyCount > 0 ? "Open thread" : "Reply in thread",
+        shortcut: "t",
+        icon: "thread",
         run: () => router.push(threadHref),
       },
       handoff !== null && {
@@ -170,6 +177,9 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
           })
         }
       >
+        {message.replyTo && (
+          <AnsweredLine answered={message.replyTo} viewer={viewer} go={(id) => goTo({ ...message, id })} />
+        )}
         {!isGrouped && (
           <Profile who={{ name: author, agent }} isRepeated>
             <Avatar name={author} agent={agent} showsStatus />
@@ -219,7 +229,8 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
               aria-haspopup="dialog"
               onClick={() => setIsPanelOpen(true)}
             />
-            {canReply && <ReplyLink href={threadHref} />}
+            {canAnswer && <Action icon="reply" label="Reply" onClick={() => answer(message)} />}
+            {canStartThread && <ThreadLink href={threadHref} />}
             {isEditable && <Action icon="edit" label="Edit" onClick={() => editing.set(id)} />}
             <PinButton isPinned={pinnedAt !== null} pin={(isPinned) => chat.pin(message, isPinned)} />
             {canDelete && <DeleteButton remove={() => chat.remove(message)} />}
@@ -230,6 +241,33 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
         )}
       </article>
     </>
+  );
+}
+
+/** What a message answers, in one line that leads there. */
+function AnsweredLine({ answered, viewer, go }: { answered: Answered; viewer: string; go: (id: number) => void }) {
+  const { id, author, agent, start } = answered;
+  if (!start) {
+    return (
+      <p className="answered">
+        <span className="answered-start">Message deleted</span>
+      </p>
+    );
+  }
+  const isViewer = author === viewer && agent === null;
+  return (
+    <button type="button" className="answered" onClick={() => go(id)}>
+      <span className="visually-hidden">In reply to </span>
+      <Avatar name={author} agent={agent} />
+      {isViewer ? (
+        <span className="mention" data-viewer>
+          {author}
+        </span>
+      ) : (
+        <strong>{agent ?? author}</strong>
+      )}
+      <span className="answered-start">{plainText(start)}</span>
+    </button>
   );
 }
 
@@ -294,12 +332,12 @@ function Action({ icon, label, className = "", onClick, ...button }: ActionProps
   );
 }
 
-function ReplyLink({ href }: { href: string }) {
-  const { target, hint, hide } = useHint("Reply");
+function ThreadLink({ href }: { href: string }) {
+  const { target, hint, hide } = useHint("Reply in thread");
   return (
     <>
-      <Link className="post-action as-icon" href={href} aria-label="Reply" onClick={hide} {...target}>
-        <Icon name="reply" />
+      <Link className="post-action as-icon" href={href} aria-label="Reply in thread" onClick={hide} {...target}>
+        <Icon name="thread" />
       </Link>
       {hint}
     </>

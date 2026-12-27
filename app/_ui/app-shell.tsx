@@ -1,26 +1,28 @@
 "use client";
 
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson } from "../_lib/api.ts";
+import { messagePath } from "../_lib/chat.ts";
 import { live } from "../_lib/live.ts";
 import { useDraftCount } from "../_lib/use-draft-count.ts";
 import { useApi } from "../_lib/use-api.ts";
 import { device } from "../_lib/use-device.ts";
 import { useInUse } from "../_lib/use-in-use.ts";
 import { readPreferences, savePreferences, usePreferences } from "../_lib/use-preferences.ts";
-import type { Message } from "../../src/message.ts";
 import { ChannelFinder } from "../channels/channel-finder.tsx";
 import { Conversation } from "../channels/conversation.tsx";
-import type { Target } from "../channels/message-item.tsx";
+import type { GoTo } from "../channels/message-item.tsx";
 import { Thread } from "../channels/thread.tsx";
 import { useChat } from "../channels/use-chat.ts";
+import type { Target } from "../channels/use-target.ts";
 import { CrashGuard } from "./crash.tsx";
 import { ContextMenuProvider, copyLink, type MenuItem, usePageMenu } from "./context-menu.tsx";
 import { Icon } from "./icon.tsx";
 import { LeakBoxProvider, useLeakBox } from "./leak-box.tsx";
 import { LoadResult } from "./load-result.tsx";
 import { LoadingMessages } from "./loading.tsx";
+import { MessageLink } from "./message-link.tsx";
 import { PageFrame } from "./page-frame.tsx";
 import { PageTitle, UnreadContext } from "./page-title.tsx";
 import { PeopleProvider, usePeople } from "./people.tsx";
@@ -130,13 +132,18 @@ function Shell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [canFindHere]);
 
-  function goToMessage({ id, channel, threadId: thread }: Message) {
-    setTarget({ id, reached: () => setTarget(null) });
-    const isLoadedHere = thread === null && conversation !== null && id >= conversation.oldestId;
+  const showMessage = useCallback(
+    (id: number, thread: number | null) => setTarget({ id, thread, reached: () => setTarget(null) }),
+    [],
+  );
+  const openNamed = useCallback((id: number) => showMessage(id, threadId), [showMessage, threadId]);
+
+  const goTo: GoTo = (message) => {
     // On a narrow screen an open thread covers the channel.
-    if (isLoadedHere && (threadId === null || !isNarrow())) return;
-    router.push(`/channels/${encodeURIComponent(channel)}/${thread ?? id}`);
-  }
+    const isHere = message.threadId === threadId || (message.threadId === null && !isNarrow());
+    if (isHere && message.channel === channel) showMessage(message.id, message.threadId);
+    else router.push(messagePath(message));
+  };
 
   function addChannel() {
     savePreferences({ sidebar: "shown" });
@@ -252,21 +259,32 @@ function Shell({ children }: { children: ReactNode }) {
               conversation={conversation}
               chat={chat}
               viewer={viewer}
-              target={target}
+              target={target?.thread === null ? target : null}
+              goTo={goTo}
               openFinder={() => setIsFindingHere(true)}
             />
           </CrashGuard>
         )}
         {isReady && conversation && threadId !== null && (
           <CrashGuard key={`${channel}/${threadId}`} className="chat-thread" title="Thread">
-            <Thread id={threadId} conversation={conversation} chat={chat} viewer={viewer} target={target} />
+            <Thread
+              id={threadId}
+              conversation={conversation}
+              chat={chat}
+              viewer={viewer}
+              target={target?.thread === threadId ? target : null}
+              goTo={goTo}
+            />
           </CrashGuard>
         )}
+        <Suspense>
+          <MessageLink open={openNamed} />
+        </Suspense>
         <ViewerContext value={viewerContext}>{children}</ViewerContext>
       </div>
       <Settings dialog={settings} viewer={viewer} />
       {isFindingHere && conversation && (
-        <ChannelFinder conversation={conversation} go={goToMessage} close={() => setIsFindingHere(false)} />
+        <ChannelFinder conversation={conversation} go={goTo} close={() => setIsFindingHere(false)} />
       )}
       {isFinding && <Switcher channels={channels ?? []} close={() => setIsFinding(false)} />}
     </UnreadContext>

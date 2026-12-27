@@ -1,3 +1,4 @@
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { arrange, lastEditable, selectMessages } from "../_lib/chat.ts";
 import { Chevron } from "../_ui/chevron.tsx";
@@ -5,16 +6,27 @@ import { Icon } from "../_ui/icon.tsx";
 import Link from "../_ui/link.tsx";
 import { LoadingMessages } from "../_ui/loading.tsx";
 import { PageTitle } from "../_ui/page-title.tsx";
-import { Composer } from "./composer.tsx";
-import { MessageItem, type Target } from "./message-item.tsx";
+import { AgentHint } from "./agent-hint.tsx";
+import { Composer, draftKeyOf } from "./composer.tsx";
+import { type GoTo, MessageItem } from "./message-item.tsx";
 import { MessageLog } from "./message-log.tsx";
 import { MissingPane } from "./missing-pane.tsx";
 import { Pins } from "./pins.tsx";
+import { useAnswering } from "./use-answering.ts";
 import type { Chat, Conversation as Loaded } from "./use-chat.ts";
+import { type Target, useTarget } from "./use-target.ts";
 
-type Props = { channel: string; conversation: Loaded | null; chat: Chat; viewer: string; target: Target | null; openFinder: () => void };
+type Props = {
+  channel: string;
+  conversation: Loaded | null;
+  chat: Chat;
+  viewer: string;
+  target: Target | null;
+  goTo: GoTo;
+  openFinder: () => void;
+};
 
-export function Conversation({ channel, conversation, chat, viewer, target, openFinder }: Props) {
+export function Conversation({ channel, conversation, chat, viewer, target, goTo, openFinder }: Props) {
   const entries = useMemo(
     () =>
       conversation
@@ -24,6 +36,18 @@ export function Conversation({ channel, conversation, chat, viewer, target, open
   );
   const [editingId, setEditingId] = useState<number | null>(null);
   const editing = { id: editingId, set: setEditingId };
+  const answering = useAnswering(draftKeyOf(channel), conversation?.messages);
+  const router = useRouter();
+  useTarget(
+    target,
+    conversation?.oldestId ?? null,
+    (before) => chat.loadEarlier(channel, before),
+    ({ id, reached }) => {
+      reached();
+      // Its thread can show it without everything in between.
+      router.push(`/channels/${encodeURIComponent(channel)}/${id}`);
+    },
+  );
   return (
     <main className="pane chat-main">
       <PageTitle>{`#${channel}`}</PageTitle>
@@ -75,14 +99,25 @@ export function Conversation({ channel, conversation, chat, viewer, target, open
                 chat={chat}
                 editing={editing}
                 target={target}
+                goTo={goTo}
+                answer={answering.choose}
               />
             ))}
           </MessageLog>
           <ConnectionNotice problem={chat.problem} />
+          {answering.to?.agent && (
+            <AgentHint
+              agents={[{ name: answering.to.agent, owner: answering.to.author }]}
+              viewer={viewer}
+              channel={channel}
+              thread={null}
+            />
+          )}
           <Composer
             channel={channel}
-            label={`Message #${channel}`}
-            send={(body) => chat.post(channel, body)}
+            label={answering.to ? `Reply in #${channel}` : `Message #${channel}`}
+            answering={answering}
+            send={(body, replyTo) => chat.post(channel, body, { replyTo })}
             editLast={() => editing.set(lastEditable(entries.map((entry) => entry.message), viewer)?.id ?? null)}
           />
         </>

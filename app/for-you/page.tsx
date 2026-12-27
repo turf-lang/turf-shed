@@ -6,6 +6,7 @@ import type { Handoff } from "../../src/handoff.ts";
 import type { News } from "../../src/message.ts";
 import { listAgents, type TeamAgent } from "../_lib/agents.ts";
 import { getJson } from "../_lib/api.ts";
+import { messagePath } from "../_lib/chat.ts";
 import { describeNews } from "../_lib/news.ts";
 import { plainText } from "../_lib/notes.ts";
 import { findPerson } from "../_lib/people.ts";
@@ -126,7 +127,7 @@ function Content({ drafts, proposals, news, viewer, agents, hasAgent, offer, sta
   );
 }
 
-const WHAT_COMES_HERE = "Mentions, replies in your threads, drafts to review and proposals to decide show up here.";
+const WHAT_COMES_HERE = "Mentions, replies, drafts to review and proposals to decide show up here.";
 
 function Section({ title, isFirst = false, children }: { title: string; isFirst?: boolean; children: ReactNode }) {
   return (
@@ -188,14 +189,10 @@ function NewsSection({ title, isFirst, news, viewer }: NewsProps) {
   return (
     <Section title={title} isFirst={isFirst}>
       {news.map((line) => {
-        const { id, threadId, channel, author, agent, body } = line.message;
+        const { id, author, agent, body } = line.message;
         return (
           <li key={id}>
-            <Link
-              className="row news-row"
-              href={`/channels/${encodeURIComponent(channel)}/${threadId ?? id}`}
-              data-new={line.newCount > 0 || undefined}
-            >
+            <Link className="row news-row" href={messagePath(line.message)} data-new={line.newCount > 0 || undefined}>
               <Avatar name={author} agent={agent} />
               <span className="row-text">
                 <span className="row-next">{line.subject ?? plainText(body)}</span>

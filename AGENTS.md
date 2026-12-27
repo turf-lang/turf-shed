@@ -50,6 +50,8 @@ maintainer has approved that exact command.
   in those steps.
 - `app/channels/`: chat. `use-chat.ts` loads the channel list and the messages, and asks again when a signal
   arrives or time has passed.
+- `app/channels/use-answering.ts`: which message the box answers. `app/channels/use-target.ts`: bringing one message into view,
+  however far back. `app/_ui/message-link.tsx`: the address that names it.
 - `app/channels/reactions.tsx`: the reactions on a message, and the ways to choose one. `app/_lib/reactions.ts`: how they look
   and who is named.
 - `app/_lib/device.ts`: turning notifications on and off in this browser, and signing out, which turns them off.
