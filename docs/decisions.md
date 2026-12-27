@@ -19,7 +19,7 @@ starts once a maintainer has approved the plan.
 3. Channels and threads (deployed, being tried by the team)
 4. Decisions (deployed, being tried by the team)
 5. Known issues, linked to GitHub (deployed, being tried by the team)
-6. Live updates
+6. Live updates (being built)
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
 decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
@@ -85,10 +85,18 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
 2. The picker, the links, the cards and the numbers in the browser (done)
 3. Deployment (done)
 
+Piece 6 is built in steps, with a review after each. It needs no new screens:
+
+1. What is agreed (done)
+2. The server: the connection, and the signal after each change
+3. Chat and the sidebar
+4. The decision, known issue and handoff pages
+5. Deployment, then measuring what it really uses
+
 ## Architecture
 
-- **One Worker, plain Hono, D1 as the only source of truth.** The API comes before any UI. Live updates will be a layer
-  on top of D1.
+- **One Worker, plain Hono, D1 as the only source of truth.** The API comes before any UI. Live updates are a layer
+  on top of D1 and store nothing.
 - **The MCP server is part of the Worker**, so members add a URL and a token and install nothing. It uses the official
   `@modelcontextprotocol/server` package and keeps no sessions.
 - **Wrangler for tooling**, the same as TurfLang's other Workers.
@@ -112,6 +120,27 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
   built pages.
 - **The browser has its own API at `/api`.** `/v1` and `/mcp` accept only tokens, `/api` accepts only logins, and all of
   them call the same functions.
+
+## Live updates
+
+- **An open page keeps one WebSocket, and all of them end in one Durable Object.** The object sleeps while nothing happens and
+  keeps its connections, so waiting costs almost nothing. One is enough, because the sidebar covers every channel.
+- **It says that something changed, and never what was written.** The page then asks `/api` for the changes, as it does when
+  it polls. So the rules for unread and mentions stay in one place, and a connection that outlives someone's access shows
+  them no text. Sending the messages themselves would save that request and lose both.
+- **A signal names the kind of thing that changed**, so that a page showing decisions, known issues or handoffs loads again only
+  when it has to. It never replaces text that someone is editing.
+- **A signal is sent after the change is saved, and may fail.** It never slows or breaks a post. Marking a channel as read sends
+  none, or open pages would keep setting each other off, so your other tabs can show it as unread for up to 5 minutes.
+- **Polling stays as the safety net.** A connected page asks every 5 minutes. One without a connection polls as described under
+  Channels, and reconnects after growing, random delays, so that pages do not all come back at once.
+- **Signals that arrive during a request lead to one more request, not one each.** A hidden page waits up to 15 seconds and
+  answers them together.
+- **Opening the connection needs a login and an `Origin` from Shed itself**, because a browser can send the login along when
+  another website opens a WebSocket.
+- **Slower polling and server-sent events were turned down.** The first is cheaper only by being less live. The second keeps the
+  object awake, and one held open all day would use most of the free plan's daily allowance.
+- **Left out for now:** showing who is typing or online, because both would keep waking the object.
 
 ## Handoffs
 
@@ -171,10 +200,11 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
   at most 50 pins, so the list stays worth reading, and deleting a message unpins it.
 - **Every post, edit, pin and deletion takes the next number in one sequence.** A reader asks for what came after the last
   number it saw, so it never misses a change or depends on clocks.
-- **The open page asks for changes every 5 seconds, every 30 after two quiet minutes, and once a minute while its tab is
-  hidden.** Touching the page or a new message in its channel makes it quick again. A hidden page still asks, so that the
-  tab title can count unread channels and mentions can notify. A page left open for 8 hours makes about 1,000 requests, or
-  5,800 if it is busy all day, and Cloudflare's free plan allows 100,000 a day.
+- **Without a live connection, the open page asks for changes every 5 seconds, every 30 after two quiet minutes, and once a
+  minute while its tab is hidden.** Touching the page or a new message in its channel makes it quick again. A hidden page
+  still asks, so that the tab title can count unread channels and mentions can notify. Asking like this for 8 hours takes
+  about 1,000 requests, or 5,800 if it is busy all day, and Cloudflare's free plan allows 100,000 a day. With a connection
+  we expect about 100, and one more for each change.
 - **The browser is the cache.** It keeps the channels it has loaded until the page is reloaded, and asks only for what
   changed. A cache on the server would not help, because Cloudflare counts cached answers as requests too.
 - **A token can post at most 30 messages an hour**, so a looping agent cannot flood a channel. Deleted messages count.
@@ -183,7 +213,7 @@ Piece 5 is built in steps, with a review after each. Its screens were designed a
   reply box, and copies a prompt that asks the agent to read it.
 - **Unread marks are kept per member.** Your own messages are never unread to you, but your agents' messages are.
   Posting moves your mark past your own message when nothing before it is unread, because every open page looks through
-  what comes after the mark every 5 seconds.
+  what comes after the mark each time it asks for changes.
 - **Publishing a handoff posts it to one channel**, which an admin chooses; until then nothing is posted. Both are saved
   together, so there is never one without the other. The post points to the handoff instead of copying its notes, and
   deleting the post leaves the handoff alone.
