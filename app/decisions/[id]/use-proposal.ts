@@ -2,14 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Decision } from "../../../src/decision.ts";
 import { ApiError, settleProposal } from "../../_lib/api.ts";
 import { type LoadedDecision, loadDecision } from "../../_lib/load-decisions.ts";
+import { useNews } from "../../_lib/use-news.ts";
 import { useViewer } from "../../_ui/viewer.tsx";
 
 const PAUSE_AFTER_CHANGE_MS = 1500;
 
 export type Problem = "changed" | "already-replaced" | "failed" | "unknown" | "signed-out";
 
-/** Keeps a proposal current while it is read, and settles it. A settled decision never changes, so it is only shown. */
-export function useProposal(loaded: LoadedDecision) {
+/** Keeps a decision current while it is read, and settles a proposal. A page that is being edited is left alone. */
+export function useProposal(loaded: LoadedDecision, isEditing: boolean) {
   const { id } = loaded.decision;
   const { refresh } = useViewer();
   const [shown, setShown] = useState(loaded);
@@ -32,27 +33,20 @@ export function useProposal(loaded: LoadedDecision) {
       const latest = await loadDecision(id, signal);
       if (signal?.aborted || isSameVersion(latest.decision, shown.decision)) return false;
       setShown(latest);
-      setIsPaused(true);
-      setProblem("changed");
+      if (isOpen) {
+        setIsPaused(true);
+        setProblem("changed");
+      } else {
+        // Only being replaced is left to happen, and the page says that itself.
+        setSettledHere(false);
+      }
       return true;
     },
-    [id, shown],
+    [id, shown, isOpen],
   );
+  useNews("decisions", async (signal) => void (await reload(signal)), isBusy || isEditing);
 
   const busy = useRef(false);
-  useEffect(() => {
-    if (!isOpen) return;
-    const controller = new AbortController();
-    function check() {
-      if (document.visibilityState === "visible" && !busy.current) reload(controller.signal).catch(() => {});
-    }
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      controller.abort();
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [isOpen, reload]);
-
   async function settle(state: "decided" | "dropped") {
     if (busy.current) return;
     busy.current = true;

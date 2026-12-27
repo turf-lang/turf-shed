@@ -6,7 +6,7 @@ import { groupByMonth } from "../_lib/decisions.ts";
 import { loadDecisions, loadPastDecisions } from "../_lib/load-decisions.ts";
 import { writerOf } from "../_lib/threads.ts";
 import { formatAge } from "../_lib/time.ts";
-import { useApi } from "../_lib/use-api.ts";
+import { useLiveApi } from "../_lib/use-news.ts";
 import { DecisionList } from "../_ui/decision-list.tsx";
 import Link from "../_ui/link.tsx";
 import { LoadResult } from "../_ui/load-result.tsx";
@@ -16,7 +16,7 @@ import { PageTitle } from "../_ui/page-title.tsx";
 import { useViewer } from "../_ui/viewer.tsx";
 
 export default function DecisionsPage() {
-  const decisions = useApi(loadDecisions);
+  const decisions = useLiveApi("decisions", loadDecisions);
   const { name, isLoading } = useViewer();
   return (
     <LoadResult result={isLoading && decisions.status === "ready" ? { status: "loading" } : decisions}>
@@ -100,7 +100,7 @@ function PastDecisions() {
 }
 
 function LoadedPast() {
-  const past = useApi(loadPastDecisions);
+  const past = useLiveApi("decisions", loadPastDecisions);
   return (
     <section className="stack">
       <h2>Replaced and dropped</h2>

@@ -3,6 +3,7 @@
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { getJson } from "../_lib/api.ts";
+import { live } from "../_lib/live.ts";
 import { useApi } from "../_lib/use-api.ts";
 import { useMentionAlerts } from "../_lib/use-mention-alerts.ts";
 import { readPreferences, savePreferences, usePreferences } from "../_lib/use-preferences.ts";
@@ -53,7 +54,7 @@ function Shell({ children }: { children: ReactNode }) {
   const viewer = me.status === "ready" ? me.data.name : null;
   const section = SECTIONS.find((name) => pathname.startsWith(`/${name}`)) ?? null;
   const channelNames = channels?.map(({ name }) => name).join(" ") ?? "";
-  // The list is loaded again every few seconds, and the pages only need to know when a name is added.
+  // The list is loaded again with every change, and the pages only need to know when a name is added.
   const viewerContext = useMemo(
     () => ({
       name: viewer,
@@ -70,6 +71,13 @@ function Shell({ children }: { children: ReactNode }) {
   const { isLoaded: arePeopleLoaded } = usePeople();
   const isReady = viewer !== null && channels !== null && arePeopleLoaded;
   const chatView = channel === null ? "channels" : threadId === null ? "channel" : "thread";
+
+  const isRefused = problem === "signed-out" || problem === "not-linked";
+  useEffect(() => {
+    if (isRefused) return;
+    live.start();
+    return live.stop;
+  }, [isRefused]);
 
   useMentionAlerts(channels);
   const router = useRouter();

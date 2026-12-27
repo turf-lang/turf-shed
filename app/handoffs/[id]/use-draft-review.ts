@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, discard, publish } from "../../_lib/api.ts";
 import { branchHistory } from "../../_lib/history.ts";
 import { type LoadedHandoff, loadHandoff } from "../../_lib/load-handoff.ts";
+import { listenFor } from "../../_lib/live.ts";
 
 const PAUSE_AFTER_CHANGE_MS = 1500;
 
@@ -37,6 +38,7 @@ export function useDraftReview(loaded: LoadedHandoff) {
   }, []);
 
   useEffect(() => {
+    if (shown.handoff.state !== "draft") return;
     async function checkForChanges() {
       if (document.visibilityState !== "visible" || isBusy.current) return;
       recheck.current?.abort();
@@ -48,9 +50,12 @@ export function useDraftReview(loaded: LoadedHandoff) {
         if (!signal.aborted && error instanceof ApiError && error.status === 404) setPhase("gone");
       }
     }
+    // Only a newer handoff on the branch is announced. A change to the draft is private, so this looks for it on return.
+    const stopListening = listenFor("handoffs", checkForChanges);
     window.addEventListener("focus", checkForChanges);
     document.addEventListener("visibilitychange", checkForChanges);
     return () => {
+      stopListening();
       window.removeEventListener("focus", checkForChanges);
       document.removeEventListener("visibilitychange", checkForChanges);
       recheck.current?.abort();

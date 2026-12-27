@@ -1,5 +1,7 @@
 import { createApp } from "./index.ts";
 
+export { LiveUpdates } from "./live.ts";
+
 const NEXT_DEV_SERVER = "http://localhost:3000";
 
 export default createApp(
