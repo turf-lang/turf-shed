@@ -57,6 +57,7 @@ maintainer has approved that exact command.
 - `scripts/dev.ts`: starts both local servers.
 - `scripts/wrangler.ts`: runs Wrangler for the other scripts, and builds the deployment config from `.env.deploy`.
 - `.github/workflows/check.yml`: runs `pnpm check` on pull requests and on pushes to `main`.
+- `.github/dependabot.yml`: suggests updates for the actions that the workflow pins.
 - `docs/decisions.md`: agreed decisions and the build order.
 
 Update this list in the same commit that makes it wrong.
