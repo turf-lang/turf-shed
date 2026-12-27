@@ -3,6 +3,9 @@ node_modules/
 .next/
 .open-next/
 next-env.d.ts
+.agents/
+.claude/
+skills-lock.json
 worker-configuration.d.ts
 wrangler.deploy.jsonc
 backups/
