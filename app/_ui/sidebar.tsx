@@ -1,12 +1,16 @@
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import type { Channel } from "../../src/message.ts";
 import { ApiError, createChannel } from "../_lib/api.ts";
+import { findPerson } from "../_lib/people.ts";
 import { Avatar } from "./avatar.tsx";
 import { copyLink, type MenuItem, openInNewTab, useContextMenu } from "./context-menu.tsx";
 import { HomeLink } from "./home-link.tsx";
 import { Icon } from "./icon.tsx";
 import Link from "./link.tsx";
+import { usePeople } from "./people.tsx";
+import { STATUS_LABELS } from "./status.tsx";
+import { StatusMenu } from "./status-menu.tsx";
 
 type Props = {
   /** Null until the list has loaded. */
@@ -138,15 +142,43 @@ export function Sidebar(props: Props) {
           </div>
         )}
       </div>
-      {viewer !== null && (
-        <button className="user-card" aria-haspopup="dialog" onClick={openSettings}>
-          <Avatar name={viewer} />
-          <span className="clipped">{viewer}</span>
-          <Icon name="settings" />
-          <span className="visually-hidden">Settings</span>
-        </button>
-      )}
+      {viewer !== null && <UserCard viewer={viewer} openSettings={openSettings} />}
     </nav>
+  );
+}
+
+function UserCard({ viewer, openSettings }: { viewer: string; openSettings: () => void }) {
+  const { people } = usePeople();
+  const button = useRef<HTMLButtonElement>(null);
+  const [isChoosing, setIsChoosing] = useState(false);
+  const status = findPerson(people, viewer)?.status ?? null;
+  return (
+    <div className="user-card">
+      <button
+        ref={button}
+        className="user-status"
+        aria-haspopup="menu"
+        aria-expanded={isChoosing}
+        title="Set your status"
+        onClick={() => setIsChoosing(!isChoosing)}
+      >
+        <Avatar name={viewer} showsStatus />
+        <span className="user-name">
+          <span className="clipped">{viewer}</span>
+          <span className="quiet">{status === null ? "Set your status" : STATUS_LABELS[status]}</span>
+        </span>
+      </button>
+      <button
+        className="icon-button"
+        aria-label="Settings"
+        title="Settings"
+        aria-haspopup="dialog"
+        onClick={openSettings}
+      >
+        <Icon name="settings" />
+      </button>
+      {isChoosing && <StatusMenu anchor={button} viewer={viewer} close={() => setIsChoosing(false)} />}
+    </div>
   );
 }
 

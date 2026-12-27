@@ -5,6 +5,7 @@ import { formatAge, formatDate } from "../_lib/time.ts";
 import { Avatar } from "./avatar.tsx";
 import { Floating } from "./floating.tsx";
 import { Listening } from "./listening.tsx";
+import { STATUS_LABELS, StatusMark } from "./status.tsx";
 
 /** A member, or one of their agents. */
 export type Who = { name: string; agent: string | null };
@@ -73,7 +74,7 @@ export function ProfileCard({ anchor, who, people, isPinned, stay, leave, close 
         onPointerLeave={leave}
       >
         <div className="profile-banner" />
-        <Avatar name={who.name} agent={who.agent} />
+        <Avatar name={who.name} agent={who.agent} showsStatus />
         {who.agent === null ? <PersonFacts name={who.name} person={person} /> : <AgentFacts who={who} person={person} />}
       </div>
     </Floating>
@@ -85,6 +86,15 @@ function PersonFacts({ name, person }: { name: string; person: Person | undefine
   return (
     <div className="profile-facts">
       <h2>{person?.name ?? name}</h2>
+      {person?.status && (
+        <p className="status">
+          <StatusMark status={person.status} />
+          <span>
+            {STATUS_LABELS[person.status]}
+            <span className="quiet">, set {formatAge(person.statusAt!)}</span>
+          </span>
+        </p>
+      )}
       {person?.about && <p>{person.about}</p>}
       {person && <p className="quiet">Joined {formatDate(person.joinedAt)}</p>}
       {agents.length > 0 && (

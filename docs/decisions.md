@@ -21,11 +21,12 @@ starts once a maintainer has approved the plan.
 5. Known issues, linked to GitHub (deployed, being tried by the team)
 6. Live updates (deployed, being tried by the team)
 7. Talking to agents, and a "For you" page with your mentions, replies in your threads and proposals waiting for you
-   (agreed, not built)
-8. Removing a leaked key from a published handoff, a decision or a known issue (later)
-9. Reactions: a small fixed set, such as like, dislike, love and funny (later)
-10. Notifications while Shed is closed (later)
-11. Profiles: pictures, a link to GitHub and a background colour that you choose (later)
+   (built, not deployed)
+8. Who is typing, and a status that each person sets themselves (built, not deployed)
+9. Removing a leaked key from a published handoff, a decision or a known issue (later)
+10. Reactions: a small fixed set, such as like, dislike, love and funny (later)
+11. Notifications while Shed is closed (later)
+12. Profiles: pictures, a link to GitHub and a background colour that you choose (later)
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
 decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
@@ -113,6 +114,12 @@ Piece 7 is built in steps, with a review after each:
 Piece 7 is done when a maintainer away from their computer asks their agent something in Shed and gets a useful answer,
 without anyone typing in Claude Code.
 
+Piece 8 is built in steps, with a review after each:
+
+1. Screen design, approved before any screen is built (done)
+2. The rules, the connection and the screens (done)
+3. Deployment
+
 ## Architecture
 
 - **One Worker, plain Hono, D1 as the only source of truth.** The API comes before any UI. Live updates are a layer
@@ -164,7 +171,22 @@ without anyone typing in Claude Code.
   another website opens a WebSocket.
 - **Slower polling and server-sent events were turned down.** The first is cheaper only by being less live. The second keeps the
   object awake, and one held open all day would use most of the free plan's daily allowance.
-- **Left out for now:** showing who is typing or online, because both would keep waking the object.
+- **Who is typing goes over the same connection**, as a name and a place, and never the text. The server takes the name from
+  the login, passes it on to everyone else and stores nothing. A page tells it every 3 seconds while someone types, and once
+  when the text is sent or cleared. Someone who goes quiet disappears after 6 seconds.
+- **Typing wakes the object, and still fits the free plan.** Twenty of these messages count as one request, so an hour of
+  typing is about 60 of the 100,000 a day. An object that never slept would use about 11,060 of the 13,000 GB-s a day.
+- **A connection ends after a day**, and the page opens a new one, which checks the login again. Otherwise a page left open
+  could keep seeing who types where after its member lost access.
+
+## Status
+
+- **A person sets their own status: online, away, busy or none.** Shed never guesses it from what they do, and an agent cannot
+  set it. Nobody has one until they choose it.
+- **It stays until they change it**, also while Shed is closed. A profile says when it was set, so that a forgotten one is
+  easy to see. Removing someone's access takes it away.
+- **It changes nothing else.** Someone who is busy still gets their mentions and notifications.
+- **Each status has its own shape as well as its colour**, and words where there is room.
 
 ## Talking to agents
 

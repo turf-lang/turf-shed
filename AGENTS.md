@@ -40,10 +40,12 @@ maintainer has approved that exact command.
 - `app/_lib/use-news.ts`: how a page other than chat loads again after a signal. `app/_lib/follow.ts`: when it does.
 - `app/_lib/use-search.ts`: how every search waits for a pause in the typing and avoids asking twice.
 - `app/_ui/finder.tsx`: the box that Ctrl+K and Ctrl+F open, with its keys and results.
+- `app/_ui/status.tsx`: how a status looks. `app/_ui/status-menu.tsx`: where a member sets their own.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
 - `app/for-you/`: what waits for the viewer, what was said to them, and the agents.
 - `app/channels/`: chat. `use-chat.ts` loads the channel list and the messages, and asks again when a signal
   arrives or time has passed.
+- `app/_lib/typing.ts`: when a page tells others that someone types, and how long it shows them.
 - `app/handoffs/`: the handoff list, and a handoff's page or review.
 - `app/decisions/`: the decision list, a decision's page, and the form that proposes or edits one.
 - `app/known-issues/`: the known issue list, a known issue's page, and the form that adds or edits one.
@@ -63,8 +65,8 @@ maintainer has approved that exact command.
 - `src/known-issue.ts`, `src/known-issues.ts`, `src/known-issue-input.ts`: the same three parts for known issues.
 - `src/news.ts`: what was said to a member: mentions, and replies in threads they wrote in.
 - `src/calls.ts`: which messages call an agent, and which session listens for them.
-- `src/live.ts`: the connection every open page keeps, and telling those pages that something changed. A route that changes
-  what others can see uses `announces`.
+- `src/live.ts`: the connection every open page keeps, telling those pages that something changed, and passing on who
+  types. A route that changes what others can see uses `announces`.
 - `src/signal.ts`: the shape of a signal, shared with the pages.
 - `src/search.ts`: what can be searched for. The queries are in `src/messages.ts` and `src/handoffs.ts`.
 - `src/mentions.ts`: finding `@Name` in a message, shared with the pages.

@@ -1,14 +1,17 @@
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useState } from "react";
 import { flushSync } from "react-dom";
-import { labelOf, listAgents, suggestAgents, type TeamAgent } from "../_lib/agents.ts";
+import { labelOf, listAgents, suggestAgents } from "../_lib/agents.ts";
 import { getJson } from "../_lib/api.ts";
 import { loadChoices } from "../_lib/load-choices.ts";
+import { findPerson } from "../_lib/people.ts";
 import { mentionBefore, suggestNames } from "../_lib/mentions.ts";
 import { type Choice, narrowChoices, referenceTyped } from "../_lib/references.ts";
 import { Avatar } from "../_ui/avatar.tsx";
 import { Icon, type IconName } from "../_ui/icon.tsx";
 import { Listening } from "../_ui/listening.tsx";
 import { usePeople } from "../_ui/people.tsx";
+import { STATUS_LABELS, StatusMark } from "../_ui/status.tsx";
+import type { Person, Status } from "../../src/person.ts";
 
 const MOST_SHOWN = 5;
 const MOST_AGENTS_SHOWN = 4;
@@ -51,7 +54,7 @@ export function useMentionPicker(
   const isWanted = mention !== null && mention.start !== dismissedAt;
   const reference = isWanted ? referenceTyped(mention.typed) : null;
   const kind = reference?.kind ?? null;
-  const found = !isWanted ? [] : reference ? offerChoices(choices, kind!, reference.rest) : offerNames(names, listAgents(people, null), mention.typed);
+  const found = !isWanted ? [] : reference ? offerChoices(choices, kind!, reference.rest) : offerNames(names, people, mention.typed);
   const chosen = Math.min(at, found.length - 1);
 
   useEffect(() => {
@@ -134,21 +137,22 @@ export function useMentionPicker(
   return { field, list, takeKey, track };
 }
 
-function offerNames(names: string[], agents: TeamAgent[], typed: string): Option[] {
-  const people = suggestNames(names, typed).slice(0, MOST_SHOWN);
+function offerNames(names: string[], people: Person[], typed: string): Option[] {
+  const members = suggestNames(names, typed).slice(0, MOST_SHOWN);
   const kinds = KINDS.filter(({ word }) => word.startsWith(typed.toLowerCase()));
   return [
-    ...people.map((name) => ({
+    ...members.map((name) => ({
       text: name,
       isFinished: true,
       row: (
         <>
           <Avatar name={name} />
           <span className="clipped">{name}</span>
+          <PersonStatus status={findPerson(people, name)?.status ?? null} />
         </>
       ),
     })),
-    ...suggestAgents(agents, typed).slice(0, MOST_AGENTS_SHOWN).map((agent) => ({
+    ...suggestAgents(listAgents(people, null), typed).slice(0, MOST_AGENTS_SHOWN).map((agent) => ({
       text: labelOf(agent),
       isFinished: true,
       row: (
@@ -167,6 +171,16 @@ function offerNames(names: string[], agents: TeamAgent[], typed: string): Option
       row: <ReferenceRow icon={icon} title={word} note={about} />,
     })),
   ];
+}
+
+function PersonStatus({ status }: { status: Status | null }) {
+  if (status === null) return null;
+  return (
+    <span className="status quiet">
+      <StatusMark status={status} />
+      {STATUS_LABELS[status]}
+    </span>
+  );
 }
 
 function offerChoices(choices: Choice[], kind: Choice["kind"], typed: string): Option[] {

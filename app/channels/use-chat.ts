@@ -163,6 +163,7 @@ export function useChat(channel: string | null) {
     }
 
     function onLive(change: Topic | "connection") {
+      if (change === "people") return;
       if (change === "connection" && !live.isConnected()) return runWithin(nextPoll(false));
       if (isRunning) hasMissedNews = true;
       else runWithin(newsDelay(isVisible()));

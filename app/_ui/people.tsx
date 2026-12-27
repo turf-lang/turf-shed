@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Person } from "../../src/person.ts";
 import { getJson } from "../_lib/api.ts";
+import { useNews } from "../_lib/use-news.ts";
 import { ProfileCard, type Who } from "./profile-card.tsx";
 
 const OPEN_MS = 400;
@@ -18,7 +19,8 @@ type People = {
   isLoaded: boolean;
   /** Loads everyone again if that was longer ago than `maxAgeMs`. */
   refresh: (maxAgeMs?: number) => void;
-  setAbout: (name: string, about: string) => void;
+  /** Shows what the viewer just saved, before everyone is loaded again. */
+  update: (name: string, saved: Partial<Person>) => void;
   open: (anchor: HTMLElement, who: Who) => void;
   hover: (anchor: HTMLElement, who: Who) => void;
   leave: () => void;
@@ -28,7 +30,7 @@ const PeopleContext = createContext<People>({
   people: [],
   isLoaded: false,
   refresh: () => {},
-  setAbout: () => {},
+  update: () => {},
   open: () => {},
   hover: () => {},
   leave: () => {},
@@ -78,14 +80,24 @@ export function PeopleProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer.current);
   }, [refresh]);
 
+  useNews(
+    "people",
+    useCallback(async (signal) => {
+      const found = await getJson<{ people: Person[] }>("/people", signal);
+      if (signal.aborted) return;
+      loadedAt.current = Date.now();
+      setPeople(found.people);
+    }, []),
+  );
+
   const actions = useMemo(() => {
     function show(anchor: HTMLElement, who: Who, isPinned: boolean) {
       refresh();
       setCard({ anchor, who, isPinned });
     }
     return {
-      setAbout: (name: string, about: string) =>
-        setPeople((known) => known && known.map((person) => (person.name === name ? { ...person, about } : person))),
+      update: (name: string, saved: Partial<Person>) =>
+        setPeople((known) => known && known.map((person) => (person.name === name ? { ...person, ...saved } : person))),
       open(anchor: HTMLElement, who: Who) {
         clearTimeout(timer.current);
         show(anchor, who, true);

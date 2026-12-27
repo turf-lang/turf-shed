@@ -1,4 +1,4 @@
-import { PING, PONG, type Signal, type Topic } from "../../src/signal.ts";
+import { type Notice, PING, PONG, type Signal, type Topic, type Typing } from "../../src/signal.ts";
 
 const PING_MS = 60_000;
 const FIRST_RETRY_MS = 1_000;
@@ -6,6 +6,7 @@ const LONGEST_RETRY_MS = 5 * 60 * 1000;
 
 /** Hears what changed, or "connection" when it opened or was lost. News may have been missed before it opened. */
 type Listener = (change: Topic | "connection") => void;
+type TypingListener = (typing: Typing & { name: string }) => void;
 
 /** How long to wait before connecting again. `random` is from 0 to 1, so that pages do not all come back at once. */
 export function retryDelay(failures: number, random: number): number {
@@ -15,6 +16,7 @@ export function retryDelay(failures: number, random: number): number {
 /** Keeps one connection open between `start` and `stop`, and opens it again when it is lost. */
 export function createLive(openSocket: () => WebSocket) {
   const listeners = new Set<Listener>();
+  const typingListeners = new Set<TypingListener>();
   let socket: WebSocket | null = null;
   let isConnected = false;
   let isAnswered = true;
@@ -24,6 +26,11 @@ export function createLive(openSocket: () => WebSocket) {
 
   function tell(change: Topic | "connection") {
     for (const listener of listeners) listener(change);
+  }
+
+  function receive(signal: Signal) {
+    if ("changed" in signal) return tell(signal.changed);
+    for (const listener of typingListeners) listener(signal.typing);
   }
 
   function connect() {
@@ -40,7 +47,7 @@ export function createLive(openSocket: () => WebSocket) {
       isAnswered = true;
       // Opening is not enough to count as working, or one that closes at once would be tried every second.
       failures = 0;
-      if (data !== PONG) tell((JSON.parse(data) as Signal).changed);
+      if (data !== PONG) receive(JSON.parse(data));
     };
     opening.onclose = lose;
   }
@@ -73,6 +80,14 @@ export function createLive(openSocket: () => WebSocket) {
     isConnected: () => isConnected,
     start: connect,
     stop: drop,
+    /** Does nothing without a connection: a notice is worth nothing later. */
+    send(notice: Notice) {
+      if (isConnected) socket!.send(JSON.stringify(notice));
+    },
+    listenToTyping(listener: TypingListener) {
+      typingListeners.add(listener);
+      return () => void typingListeners.delete(listener);
+    },
     /** Returns how to stop listening. */
     listen(listener: Listener) {
       listeners.add(listener);

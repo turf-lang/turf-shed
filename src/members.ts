@@ -1,6 +1,6 @@
 import { asObject, assertValid, findTextProblems, InputError, isText } from "./input.ts";
 import { LISTENING_MS } from "./calls.ts";
-import { ABOUT_LIMIT, type AgentProfile, type Person } from "./person.ts";
+import { ABOUT_LIMIT, type AgentProfile, type ChosenStatus, type Person, STATUSES } from "./person.ts";
 
 export type Member = { id: string; name: string };
 
@@ -30,7 +30,7 @@ export async function findMemberByEmail(db: D1Database, email: string): Promise<
 /** Every member's profile, in the order they joined, so that a member keeps their place when others join. */
 export async function listPeople(db: D1Database, now = new Date()): Promise<Person[]> {
   const [members, agents] = await db.batch([
-    db.prepare("SELECT id, name, about, created_at AS joinedAt FROM members ORDER BY created_at, id"),
+    db.prepare("SELECT id, name, about, created_at AS joinedAt, status, status_at AS statusAt FROM members ORDER BY created_at, id"),
     db
       .prepare(
         `SELECT t.member_id AS memberId, t.agent AS name,
@@ -67,4 +67,14 @@ export async function setAbout(db: D1Database, memberId: string, input: unknown)
   assertValid(findTextProblems("about", line, ABOUT_LIMIT));
   await db.prepare("UPDATE members SET about = ?2 WHERE id = ?1").bind(memberId, line).run();
   return line;
+}
+
+/** Null takes the status away. */
+export async function setStatus(db: D1Database, memberId: string, input: unknown, now = new Date()): Promise<ChosenStatus> {
+  const { status: wanted } = asObject(input);
+  const status = wanted === null ? null : STATUSES.find((name) => name === wanted);
+  if (status === undefined) throw new InputError([`status must be ${STATUSES.join(", ")} or null`]);
+  const statusAt = status === null ? null : now.toISOString();
+  await db.prepare("UPDATE members SET status = ?2, status_at = ?3 WHERE id = ?1").bind(memberId, status, statusAt).run();
+  return { status, statusAt };
 }

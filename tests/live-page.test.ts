@@ -97,3 +97,20 @@ test("the wait stays between half a second and five minutes", () => {
   expect(retryDelay(0, 0)).toBe(500);
   expect([retryDelay(50, 0), retryDelay(50, 1)]).toEqual([150_000, 300_000]);
 });
+
+test("typing is told apart from a change, and is not sent without a connection", () => {
+  const typing = { channel: "general", thread: null, isTyping: true };
+  const typists: string[] = [];
+  const stop = live.listenToTyping(({ name }) => typists.push(name));
+  live.send({ typing });
+  expect(last().send).not.toHaveBeenCalled();
+
+  last().onopen();
+  live.send({ typing });
+  expect(last().send).toHaveBeenLastCalledWith(JSON.stringify({ typing }));
+  last().onmessage({ data: JSON.stringify({ typing: { ...typing, name: "Bob" } }) });
+  stop();
+  last().onmessage({ data: JSON.stringify({ typing: { ...typing, name: "Carol" } }) });
+  expect(typists).toEqual(["Bob"]);
+  expect(heard).toEqual(["connection"]);
+});

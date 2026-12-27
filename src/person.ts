@@ -1,7 +1,13 @@
 export const ABOUT_LIMIT = 190;
 
+export const STATUSES = ["online", "away", "busy"] as const;
+export type Status = (typeof STATUSES)[number];
+
+/** What a member set themselves, and when. Both are null until they set one. */
+export type ChosenStatus = { status: Status | null; statusAt: string | null };
+
 /** What a profile shows of a member. Their email is never part of it. */
-export type Person = {
+export type Person = ChosenStatus & {
   name: string;
   about: string;
   joinedAt: string;

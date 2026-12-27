@@ -3,23 +3,34 @@ import { ApiError } from "../_lib/api.ts";
 import { keepUnsent, readUnsent } from "../_lib/unsent.ts";
 import { useMentionPicker } from "./mention-picker.tsx";
 import { isSendKey } from "./send-key.ts";
+import { TypingLine, useTypingNotice } from "./typing-line.tsx";
 import { Icon } from "../_ui/icon.tsx";
 
-type Props = { draftKey: string; label: string; send: (body: string) => Promise<void>; editLast: () => void };
+type Props = {
+  channel: string;
+  thread?: number;
+  label: string;
+  send: (body: string) => Promise<void>;
+  editLast: () => void;
+};
 
-export function Composer({ draftKey, label, send, editLast }: Props) {
+export function Composer({ channel, thread, label, send, editLast }: Props) {
+  const draftKey = thread === undefined ? channel : `${channel}/${thread}`;
+  const place = { channel, thread: thread ?? null };
   const [text, setText] = useState(() => readUnsent(draftKey));
   const [isSending, setIsSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const problemId = useId();
+  const notice = useTypingNotice(place);
   const picker = useMentionPicker(textarea, text, change);
 
   function change(next: string) {
     setText(next);
     setProblem(null);
     keepUnsent(draftKey, next);
+    notice.typed(next);
   }
 
   async function submit(event: FormEvent) {
@@ -80,6 +91,7 @@ export function Composer({ draftKey, label, send, editLast }: Props) {
           <Icon name="send" />
         </button>
       </div>
+      <TypingLine {...place} />
     </form>
   );
 }

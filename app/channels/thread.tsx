@@ -129,7 +129,8 @@ export function Thread({ id, conversation, chat, viewer, target }: Props) {
             thread={id}
           />
           <Composer
-            draftKey={`${channel}/${id}`}
+            channel={channel}
+            thread={id}
             label="Reply"
             send={(body) => chat.post(channel, body, id)}
             editLast={() => editing.set(lastEditable(entries.map((entry) => entry.message), viewer)?.id ?? null)}

@@ -80,7 +80,7 @@ export function Conversation({ channel, conversation, chat, viewer, target, open
           </MessageLog>
           <ConnectionNotice problem={chat.problem} />
           <Composer
-            draftKey={channel}
+            channel={channel}
             label={`Message #${channel}`}
             send={(body) => chat.post(channel, body)}
             editLast={() => editing.set(lastEditable(entries.map((entry) => entry.message), viewer)?.id ?? null)}

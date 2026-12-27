@@ -18,7 +18,7 @@ import { asObject, InputError } from "./input.ts";
 import { KNOWN_ISSUE_STATES } from "./known-issue-input.ts";
 import { closeKnownIssue, listKnownIssues, reopenKnownIssue, type TurnResult } from "./known-issues.ts";
 import { announces, connect } from "./live.ts";
-import { listMembers, listPeople, setAbout } from "./members.ts";
+import { listMembers, listPeople, setAbout, setStatus } from "./members.ts";
 import { PIN_LIMIT } from "./message.ts";
 import { parseRange } from "./message-input.ts";
 import {
@@ -55,9 +55,13 @@ webApi.get("/me", (c) => c.json({ name: c.var.memberName }));
 
 webApi.patch("/me", async (c) => c.json({ about: await setAbout(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw)) }));
 
+webApi.put("/me/status", announces("people"), async (c) =>
+  c.json(await setStatus(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw))),
+);
+
 webApi.get("/live", (c) =>
   c.req.header("Upgrade")?.toLowerCase() === "websocket"
-    ? connect(c.env, c.req.raw)
+    ? connect(c.env, c.req.raw, c.var.memberName)
     : c.json({ error: "Open this address as a WebSocket" }, 426),
 );
 

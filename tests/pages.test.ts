@@ -23,6 +23,15 @@ import { findMentions } from "../src/mentions.ts";
 import type { Channel, Message } from "../src/message.ts";
 import type { Person } from "../src/person.ts";
 
+const person = (name: string, ...agents: Person["agents"]): Person => ({
+  name,
+  about: "",
+  joinedAt: "2026-01-01",
+  status: null,
+  statusAt: null,
+  agents,
+});
+
 function handoff(id: string, state: HandoffState, repo = "example/compiler"): Handoff {
   return {
     id,
@@ -329,7 +338,7 @@ test("a connected page rarely asks on its own, and gathers news while it is hidd
 });
 
 test("everyone has their own colour, and keeps it when others join", () => {
-  const people = Array.from({ length: 12 }, (_, i) => ({ name: `Person ${i}`, about: "", joinedAt: "", agents: [] }));
+  const people = Array.from({ length: 12 }, (_, i) => person(`Person ${i}`));
   const hues = people.map(({ name }) => hueOf(people, name));
   const gaps = hues.flatMap((a, i) => hues.slice(i + 1).map((b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))));
   expect(Math.min(...gaps)).toBeGreaterThanOrEqual(19);
@@ -339,7 +348,7 @@ test("everyone has their own colour, and keeps it when others join", () => {
 });
 
 test("the agents of each member have their own colour, away from those of the people in a small team", () => {
-  const people = Array.from({ length: 5 }, (_, i) => ({ name: `Person ${i}`, about: "", joinedAt: "", agents: [] }));
+  const people = Array.from({ length: 5 }, (_, i) => person(`Person ${i}`));
   const distance = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
   const agents = people.map(({ name }) => agentHueOf(people, name));
   const others = people.map(({ name }) => hueOf(people, name));
@@ -597,7 +606,6 @@ test("a message leads to the decision or the known issue it points to", () => {
 });
 
 const agent = (name: string, isListening = false, isActive = true) => ({ name, isListening, isActive, lastPostAt: null });
-const person = (name: string, ...agents: Person["agents"]): Person => ({ name, about: "", joinedAt: "2026-01-01", agents });
 
 const team = [
   person("Alice", agent("Claude", true)),
