@@ -4,6 +4,7 @@ import { findPerson, hueOf } from "../_lib/people.ts";
 import { formatAge, formatDate } from "../_lib/time.ts";
 import { Avatar } from "./avatar.tsx";
 import { Floating } from "./floating.tsx";
+import { Icon } from "./icon.tsx";
 import { Listening } from "./listening.tsx";
 import { STATUS_LABELS, StatusMark } from "./status.tsx";
 
@@ -97,6 +98,12 @@ function PersonFacts({ name, person }: { name: string; person: Person | undefine
         </p>
       )}
       {person?.about && <p>{person.about}</p>}
+      {person?.github && (
+        <a className="profile-github" href={`https://github.com/${person.github}`} target="_blank" rel="noreferrer">
+          <Icon name="github" />
+          {person.github}
+        </a>
+      )}
       {person && <p className="quiet">Joined {formatDate(person.joinedAt)}</p>}
       {agents.length > 0 && (
         <ul className="profile-agents" aria-label="Agents">

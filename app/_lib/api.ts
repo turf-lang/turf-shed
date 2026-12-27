@@ -3,7 +3,7 @@ import type { Device, DeviceState } from "../../src/device.ts";
 import type { KnownIssue } from "../../src/known-issue.ts";
 import type { LeakPlace } from "../../src/leak.ts";
 import type { Message, ReactionKind } from "../../src/message.ts";
-import type { ChosenStatus, Status } from "../../src/person.ts";
+import type { ChosenStatus, Profile, Status } from "../../src/person.ts";
 import type { NewToken } from "../../src/token.ts";
 
 export class ApiError extends Error {
@@ -72,9 +72,19 @@ export async function removeLeaks(key: string): Promise<LeakPlace[]> {
   return (await (await request("/leaks/remove", { method: "POST", body: JSON.stringify({ key }) })).json()).places;
 }
 
-export async function saveAbout(about: string): Promise<string> {
-  const response = await request("/me", { method: "PATCH", body: JSON.stringify({ about }) });
-  return (await response.json()).about;
+export async function saveProfile(changes: Partial<Profile>): Promise<Profile> {
+  return (await request("/me", { method: "PATCH", body: JSON.stringify(changes) })).json();
+}
+
+export const picturePath = (id: string) => `/api/pictures/${id}`;
+
+export async function savePicture(jpeg: Blob): Promise<string> {
+  return (await (await request("/me/picture", { method: "PUT", body: jpeg })).json()).picture;
+}
+
+export async function removePicture(): Promise<null> {
+  await request("/me/picture", { method: "DELETE" });
+  return null;
 }
 
 export async function saveStatus(status: Status | null): Promise<ChosenStatus> {

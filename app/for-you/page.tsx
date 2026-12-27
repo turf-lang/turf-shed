@@ -42,7 +42,7 @@ export default function ForYouPage() {
     // The first render does not know the preferences yet.
     if (isLooking && !readPreferences().hidesOffer) void device.load();
   }, [isLooking]);
-  const offer = hidesOffer ? null : <NotificationOffer view={view} openSettings={openSettings} />;
+  const offer = hidesOffer ? null : <NotificationOffer view={view} openSettings={() => openSettings("notifications")} />;
   // The offer sits between the lists, so it would push one of them down if it came later.
   const isWaiting = found.status === "ready" && (isLoading || !isLoaded || isLooking);
   return (

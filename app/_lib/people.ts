@@ -41,7 +41,7 @@ export function hueOf(people: Person[], name: string): number {
 
 /** The colour that follows from when someone joined. Steps of the golden angle never land on a hue twice and keep
  * members who joined near each other far apart. A name that is not in the list gets a hue from its letters. */
-function placeHueOf(people: Person[], name: string): number {
+export function placeHueOf(people: Person[], name: string): number {
   const place = people.findIndex((person) => person.name.toLowerCase() === name.toLowerCase());
   const letters = Array.from(name.toLowerCase());
   const step = place >= 0 ? place : letters.reduce((hash, letter) => (hash * 31 + letter.codePointAt(0)!) % 9973, 0);
