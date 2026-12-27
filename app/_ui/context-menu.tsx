@@ -14,6 +14,8 @@ import {
 const EDGE_PX = 8;
 const DONE_MS = 700;
 
+const FAILED = "That didn’t work.";
+
 export type MenuItem = {
   label: string;
   /** The letter that chooses the item while the menu is open. */
@@ -22,6 +24,8 @@ export type MenuItem = {
   run: () => void | Promise<void>;
   /** Shown for a moment before the menu closes, when nothing else on the page shows that it worked. */
   done?: string;
+  /** Says why it failed, when the reason is worth more than "That didn’t work." */
+  explain?: (error: unknown) => string | null;
   /** Asked in the menu before a destructive item runs. */
   question?: string;
   startsGroup?: boolean;
@@ -140,6 +144,7 @@ function Menu({ label, header, items, x, y, isFromPointer, target, close }: Open
   const element = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("choosing");
   const [chosen, setChosen] = useState<MenuItem | null>(null);
+  const [problem, setProblem] = useState(FAILED);
   const isAsking = chosen?.question !== undefined;
 
   const closeRef = useRef(close);
@@ -208,7 +213,8 @@ function Menu({ label, header, items, x, y, isFromPointer, target, close }: Open
       }
       if (item.done) setPhase("done");
       else close();
-    } catch {
+    } catch (error) {
+      setProblem(item.explain?.(error) ?? FAILED);
       setPhase("failed");
     }
   }
@@ -242,7 +248,7 @@ function Menu({ label, header, items, x, y, isFromPointer, target, close }: Open
       <span className="visually-hidden" role="status">
         {phase === "asking" && chosen?.question}
         {phase === "done" && chosen?.done}
-        {phase === "failed" && "That didn’t work."}
+        {phase === "failed" && problem}
       </span>
       <div
         ref={element}
@@ -261,7 +267,7 @@ function Menu({ label, header, items, x, y, isFromPointer, target, close }: Open
         {isAsking ? (
           <>
             <p className="menu-question" role="presentation">
-              {phase === "failed" ? "That didn’t work." : chosen.question}
+              {phase === "failed" ? problem : chosen.question}
             </p>
             <Item
               item={{ ...chosen, label: phase === "failed" ? "Try again" : chosen.label }}
@@ -278,7 +284,7 @@ function Menu({ label, header, items, x, y, isFromPointer, target, close }: Open
               outcome === "done" && item.done
                 ? { ...item, label: item.done, icon: "check" as const }
                 : outcome === "failed"
-                  ? { ...item, label: "That didn’t work. Try again" }
+                  ? { ...item, label: problem === FAILED ? `${FAILED} Try again` : problem }
                   : item;
             return (
               <Item key={item.shortcut} item={shown} isDanger={item.question !== undefined} choose={() => choose(item)} />

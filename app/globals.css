@@ -1727,6 +1727,7 @@ button.sidebar-link {
 }
 
 .menu-item kbd {
+  flex: none;
   margin-left: auto;
   font: 0.8125rem / 1 var(--mono);
   opacity: 0.75;

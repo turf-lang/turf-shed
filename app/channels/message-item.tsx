@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AnnouncedHandoff, Message } from "../../src/message.ts";
+import { ApiError } from "../_lib/api.ts";
 import { canEdit, type Entry } from "../_lib/chat.ts";
 import { plainText } from "../_lib/notes.ts";
 import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
@@ -70,6 +71,7 @@ export function MessageItem({ entry, viewer, chat, editing, isInThread = false }
         shortcut: "p",
         icon: "pin",
         run: () => chat.pin(message, !pinnedAt),
+        explain: explainPin,
       },
       isEditable && { label: "Edit", shortcut: "e", icon: "edit", run: () => editing.set(id) },
       canDelete && {
@@ -176,21 +178,38 @@ function HandoffCard({ handoff }: { handoff: AnnouncedHandoff }) {
 
 function PinButton({ isPinned, pin }: { isPinned: boolean; pin: (isPinned: boolean) => Promise<void> }) {
   const [phase, setPhase] = useState<"idle" | "saving" | "failed">("idle");
+  const [problem, setProblem] = useState("");
+  const button = useRef<HTMLButtonElement>(null);
+
+  // The longer text can wrap to a line below the edge.
+  useEffect(() => {
+    if (phase === "failed") button.current!.scrollIntoView({ block: "nearest" });
+  }, [phase]);
+
   return (
     <button
+      ref={button}
       className="post-action"
       disabled={phase === "saving"}
       onClick={() => {
         setPhase("saving");
         pin(!isPinned).then(
           () => setPhase("idle"),
-          () => setPhase("failed"),
+          (error) => {
+            setProblem(explainPin(error) ?? "Didn’t work. Try again");
+            setPhase("failed");
+          },
         );
       }}
     >
-      {phase === "failed" ? "Didn’t work. Try again" : isPinned ? "Unpin" : "Pin"}
+      {phase === "failed" ? problem : isPinned ? "Unpin" : "Pin"}
     </button>
   );
+}
+
+function explainPin(error: unknown): string | null {
+  const isFull = error instanceof ApiError && error.status === 409;
+  return isFull ? "Channel full. Unpin something first" : null;
 }
 
 function DeleteButton({ remove }: { remove: () => Promise<void> }) {
