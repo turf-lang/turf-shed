@@ -16,7 +16,7 @@ export function Parts({ parts, viewer }: { parts: NotePart[]; viewer?: string })
     if (part.kind === "strong") {
       return (
         <strong key={index}>
-          <Parts parts={part.parts} />
+          <Parts parts={part.parts} viewer={viewer} />
         </strong>
       );
     }

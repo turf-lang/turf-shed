@@ -1,5 +1,6 @@
-import { type Part, splitText } from "./chat.ts";
+import { findMentions } from "../../src/mentions.ts";
 
+export type Part = { kind: "text" | "code" | "link" | "mention"; text: string };
 export type NotePart = Part | { kind: "strong"; parts: Part[] } | { kind: "named-link"; text: string; href: string };
 
 export type NoteBlock =
@@ -7,18 +8,22 @@ export type NoteBlock =
   | { kind: "code"; text: string }
   | { kind: "list"; start: number | null; items: NoteBlock[][] };
 
-const FENCE = /^ {0,3}```/;
+/** Lists inside lists stop here, or one message of only dashes could freeze the page for everyone. */
+const MAX_DEPTH = 6;
+
+const FENCE = /^ {0,3}```[^`]*$/;
 const HEADING = /^#{1,6} +(.+)$/;
 const ITEM = /^( {0,3})([-*+]|\d{1,9}[.)]) +(\S.*)$/;
 
-/** Reads the Markdown that agents write most: headings, lists, fenced code, bold and links. The rest stays as typed. */
-export function parseNotes(text: string): NoteBlock[] {
+/** Reads the Markdown that people and agents write most: headings, lists, fenced code, bold and links, and finds mentions
+ * of `names`. The rest stays as typed. */
+export function parseNotes(text: string, names: string[] = [], depth = 0): NoteBlock[] {
   const lines = text.split(/\r?\n/);
   const blocks: NoteBlock[] = [];
   let paragraph: string[] = [];
 
   function endParagraph() {
-    if (paragraph.length > 0) blocks.push({ kind: "text", parts: splitNote(paragraph.join("\n")) });
+    if (paragraph.length > 0) blocks.push({ kind: "text", parts: splitNote(paragraph.join("\n"), names) });
     paragraph = [];
   }
 
@@ -26,20 +31,21 @@ export function parseNotes(text: string): NoteBlock[] {
     const line = lines[at]!;
     const fenceEnd = FENCE.test(line) ? lines.findIndex((other, i) => i > at && /^ {0,3}```\s*$/.test(other)) : -1;
     const heading = HEADING.exec(line);
-    const item = ITEM.exec(line);
+    const item = depth < MAX_DEPTH ? ITEM.exec(line) : null;
     if (fenceEnd > at) {
       endParagraph();
       blocks.push({ kind: "code", text: lines.slice(at + 1, fenceEnd).join("\n") });
       at = fenceEnd;
     } else if (heading) {
       endParagraph();
-      blocks.push({ kind: "heading", parts: splitNote(heading[1]!) });
+      blocks.push({ kind: "heading", parts: splitNote(heading[1]!, names) });
     } else if (item) {
       endParagraph();
       const [, indent, marker, first] = item;
       const end = endOfItem(lines, at + 1, indent!.length + 2);
       const inner = lines.slice(at + 1, end).map((other) => dedent(other, indent!.length + marker!.length + 1));
-      addItem(blocks, /^\d/.test(marker!) ? parseInt(marker!, 10) : null, parseNotes([first, ...inner].join("\n")));
+      const content = parseNotes([first, ...inner].join("\n"), names, depth + 1);
+      addItem(blocks, /^\d/.test(marker!) ? parseInt(marker!, 10) : null, content);
       at = end - 1;
     } else if (line.trim() === "") {
       endParagraph();
@@ -87,16 +93,50 @@ function addItem(blocks: NoteBlock[], number: number | null, item: NoteBlock[]) 
 const MARKS =
   /`[^`\n]+`|(?<![\w/*])\*\*(?=[^\s*/])([^\n]+?)(?<=[^\s*/])\*\*(?![\w/*])|\[([^\]\n]+)\]\((https?:\/\/[^\s()<>]+)\)/g;
 
-function splitNote(text: string): NotePart[] {
+function splitNote(text: string, names: string[]): NotePart[] {
+  const split = (piece: string) => splitText(piece).flatMap((part) => markMentions(part, names));
   const parts: NotePart[] = [];
   let end = 0;
   for (const match of text.matchAll(MARKS)) {
     const [whole, strong, name, href] = match;
     if (strong === undefined && name === undefined) continue;
-    parts.push(...splitText(text.slice(end, match.index)));
-    if (strong !== undefined) parts.push({ kind: "strong", parts: splitText(strong) });
+    parts.push(...split(text.slice(end, match.index)));
+    if (strong !== undefined) parts.push({ kind: "strong", parts: split(strong) });
     else parts.push({ kind: "named-link", text: name!, href: href! });
     end = match.index + whole.length;
   }
-  return [...parts, ...splitText(text.slice(end))];
+  return [...parts, ...split(text.slice(end))];
+}
+
+function splitText(text: string): Part[] {
+  const parts: Part[] = [];
+  let end = 0;
+  for (const match of text.matchAll(/`([^`\n]+)`|https?:\/\/[^\s<>"`]+/g)) {
+    const code = match[1];
+    const shown = code ?? withoutTrailingPunctuation(match[0]);
+    if (match.index > end) parts.push({ kind: "text", text: text.slice(end, match.index) });
+    parts.push({ kind: code === undefined ? "link" : "code", text: shown });
+    end = match.index + (code === undefined ? shown.length : match[0].length);
+  }
+  if (end < text.length) parts.push({ kind: "text", text: text.slice(end) });
+  return parts;
+}
+
+function markMentions(part: Part, names: string[]): Part[] {
+  if (part.kind !== "text") return [part];
+  const parts: Part[] = [];
+  let at = 0;
+  for (const { start, end } of findMentions(part.text, names)) {
+    if (start > at) parts.push({ kind: "text", text: part.text.slice(at, start) });
+    parts.push({ kind: "mention", text: part.text.slice(start, end) });
+    at = end;
+  }
+  if (at < part.text.length) parts.push({ kind: "text", text: part.text.slice(at) });
+  return parts;
+}
+
+function withoutTrailingPunctuation(link: string): string {
+  const trimmed = link.replace(/[.,;:!?'*]+$/, "");
+  const hasStrayBracket = trimmed.endsWith(")") && !trimmed.includes("(");
+  return hasStrayBracket ? withoutTrailingPunctuation(trimmed.slice(0, -1)) : trimmed;
 }

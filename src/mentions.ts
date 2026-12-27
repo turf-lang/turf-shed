@@ -1,4 +1,4 @@
-const CODE = /^```[^`\n]*\n[\s\S]*?\n?```[ \t]*$|`[^`\n]+`/gm;
+const CODE = /^ *```[^`\n]*\n[\s\S]*?\n? *```[ \t]*$|`[^`\n]+`/gm;
 
 export type Mention = { start: number; end: number; name: string };
 

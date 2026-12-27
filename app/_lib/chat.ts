@@ -1,4 +1,3 @@
-import { findMentions } from "../../src/mentions.ts";
 import type { Message } from "../../src/message.ts";
 
 const GROUP_MS = 5 * 60 * 1000;
@@ -74,57 +73,6 @@ export function arrangeThread(start: Message, replies: Message[], viewer: string
   return arrange([start, ...replies], viewer, readThrough)
     .slice(1)
     .map((entry, index) => (index === 0 ? { ...entry, isGrouped: false } : entry));
-}
-
-export type Part = { kind: "text" | "code" | "link" | "mention"; text: string };
-export type Block = { kind: "code"; text: string } | { kind: "text"; parts: Part[] };
-
-/** Finds fenced code, inline code, links and mentions of `names`. Everything else stays as it was typed. */
-export function parseBody(body: string, names: string[] = []): Block[] {
-  const blocks: Block[] = [];
-  const addText = (text: string) => text.trim() && blocks.push({ kind: "text", parts: splitText(text).flatMap((part) => markMentions(part, names)) });
-  let end = 0;
-  for (const match of body.matchAll(/^```[^`\n]*\n([\s\S]*?)\n?```[ \t]*$/gm)) {
-    addText(body.slice(end, match.index).replace(/\n$/, ""));
-    blocks.push({ kind: "code", text: match[1]! });
-    end = match.index + match[0].length;
-  }
-  const rest = body.slice(end);
-  addText(end > 0 ? rest.replace(/^\n/, "") : rest);
-  return blocks;
-}
-
-export function splitText(text: string): Part[] {
-  const parts: Part[] = [];
-  let end = 0;
-  for (const match of text.matchAll(/`([^`\n]+)`|https?:\/\/[^\s<>"`]+/g)) {
-    const code = match[1];
-    const shown = code ?? withoutTrailingPunctuation(match[0]);
-    if (match.index > end) parts.push({ kind: "text", text: text.slice(end, match.index) });
-    parts.push({ kind: code === undefined ? "link" : "code", text: shown });
-    end = match.index + (code === undefined ? shown.length : match[0].length);
-  }
-  if (end < text.length) parts.push({ kind: "text", text: text.slice(end) });
-  return parts;
-}
-
-function markMentions(part: Part, names: string[]): Part[] {
-  if (part.kind !== "text") return [part];
-  const parts: Part[] = [];
-  let at = 0;
-  for (const { start, end } of findMentions(part.text, names)) {
-    if (start > at) parts.push({ kind: "text", text: part.text.slice(at, start) });
-    parts.push({ kind: "mention", text: part.text.slice(start, end) });
-    at = end;
-  }
-  if (at < part.text.length) parts.push({ kind: "text", text: part.text.slice(at) });
-  return parts;
-}
-
-function withoutTrailingPunctuation(link: string): string {
-  const trimmed = link.replace(/[.,;:!?'*]+$/, "");
-  const hasStrayBracket = trimmed.endsWith(")") && !trimmed.includes("(");
-  return hasStrayBracket ? withoutTrailingPunctuation(trimmed.slice(0, -1)) : trimmed;
 }
 
 function isSameDay(a: string, b: string): boolean {

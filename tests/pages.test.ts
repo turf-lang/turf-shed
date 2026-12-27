@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import { arrange, arrangeThread, lastEditable, mergeMessages, parseBody, selectMessages } from "../app/_lib/chat.ts";
+import { arrange, arrangeThread, lastEditable, mergeMessages, selectMessages } from "../app/_lib/chat.ts";
 import { excerpt } from "../app/_lib/excerpt.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
 import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.ts";
-import { parseNotes, plainText } from "../app/_lib/notes.ts";
+import { type NoteBlock, parseNotes, plainText } from "../app/_lib/notes.ts";
 import { findPlaces, type Place } from "../app/_lib/places.ts";
 import { parsePreferences } from "../app/_lib/preferences.ts";
 import { formatAge, formatDay } from "../app/_lib/time.ts";
@@ -177,7 +177,7 @@ test("the new line comes before the first unseen message that the viewer did not
 });
 
 const textOf = (body: string) =>
-  parseBody(body).flatMap((block) => (block.kind === "text" ? block.parts.map((part) => [part.kind, part.text]) : []));
+  parseNotes(body).flatMap((block) => (block.kind === "text" ? block.parts.map((part) => [part.kind, "text" in part ? part.text : ""]) : []));
 
 test.each([
   ["no links", [["text", "no links"]]],
@@ -193,12 +193,12 @@ test.each([
 });
 
 test("fenced code is kept exactly, apart from the text around it", () => {
-  expect(parseBody("Before\n```rust\nlet a = 1;\n\n  b\n```\nAfter")).toEqual([
+  expect(parseNotes("Before\n```rust\nlet a = 1;\n\n  b\n```\nAfter")).toEqual([
     { kind: "text", parts: [{ kind: "text", text: "Before" }] },
     { kind: "code", text: "let a = 1;\n\n  b" },
     { kind: "text", parts: [{ kind: "text", text: "After" }] },
   ]);
-  expect(parseBody("```\nnever closed")).toEqual([
+  expect(parseNotes("```\nnever closed")).toEqual([
     { kind: "text", parts: [{ kind: "text", text: "```\nnever closed" }] },
   ]);
 });
@@ -269,6 +269,26 @@ test("code in notes is not read as Markdown", () => {
   });
 });
 
+test("mentions are found in bold, headings and lists, but not in code", () => {
+  const alice = { kind: "mention", text: "@Alice" };
+  const mentioned = (body: string) => JSON.stringify(parseNotes(body, ["Alice"])).split(JSON.stringify(alice)).length - 1;
+  expect(mentioned("# For @Alice\n- **@Alice** first\n  1. then @alice")).toBe(2);
+  expect(mentioned("`@Alice`\n```\n@Alice\n```\n- see\n  ```\n  @Alice\n  ```")).toBe(0);
+  expect(findMentions("- see\n  ```\n  @Alice\n  ```", ["Alice"])).toEqual([]);
+});
+
+test("line breaks stay, and a blank line starts a new paragraph", () => {
+  expect(parseNotes("one\n  two\n\nthree")).toEqual([plain("one\n  two"), plain("three")]);
+});
+
+test("lists stop nesting, so a message of dashes cannot freeze the page", () => {
+  const depthOf = (blocks: NoteBlock[]): number =>
+    Math.max(0, ...blocks.map((block) => (block.kind === "list" ? 1 + Math.max(...block.items.map(depthOf)) : 0)));
+  const dashes = "- ".repeat(2_000) + "x";
+  expect(depthOf(parseNotes(dashes))).toBe(6);
+  expect(plainText(dashes)).toContain("- - x");
+});
+
 test("the plain text of notes drops the marks and keeps the words", () => {
   expect(plainText("- **Fix** `spans`\n- See [the PR](https://a.example)")).toBe("Fix spans\nSee the PR");
 });
@@ -301,7 +321,7 @@ test.each([
 });
 
 test("a mention is set apart in the text, and only for the names it was saved with", () => {
-  expect(parseBody("hi @Alice!", ["Alice"])).toEqual([
+  expect(parseNotes("hi @Alice!", ["Alice"])).toEqual([
     {
       kind: "text",
       parts: [

@@ -90,7 +90,7 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
     return [
       ...found.messages.map(({ id, threadId, channel, author, agent, createdAt, body }) => {
         const source = `#${channel}, ${agent ? `${agent} via ${author}` : author}, ${formatMoment(createdAt)}`;
-        return { ...result(`/channels/${channel}/${threadId ?? id}`, "channel", source, body), key: `message-${id}` };
+        return { ...result(`/channels/${channel}/${threadId ?? id}`, "channel", source, plainText(body)), key: `message-${id}` };
       }),
       ...found.handoffs.map((handoff) => {
         const { id, repo, branch, author, state, next, inProgress, blockers, gotchas, done } = handoff;

@@ -150,8 +150,10 @@ another app.
   without reading anyone else's.
 - **Notifications are off until someone turns them on**, and need Shed open in a tab. They name the channel and not the text,
   because they can show on a locked or shared screen. Reaching someone without an open tab would need a push service.
+- **Messages show the same Markdown as handoff notes**, because agents write it anyway and people paste it. Headings stay the
+  size of the text, so that one message cannot shout over the others. You still type plain text, with no toolbar or preview.
 - **Left out for now:** direct messages, private channels, reactions, uploads, and
-  renaming or archiving channels. Of Markdown, only `code` and fenced code are shown, because maintainers paste code.
+  renaming or archiving channels.
 
 ## Access
 

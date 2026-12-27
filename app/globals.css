@@ -1311,14 +1311,19 @@ button.sidebar-link {
 }
 
 .post-body {
-  white-space: pre-wrap;
-  text-wrap: pretty;
+  gap: 6px;
+  max-width: none;
+  font-size: inherit;
 }
 
-.post-body code {
-  padding: 2px 5px;
-  border-radius: var(--radius-small);
-  background: var(--soft);
+.post-body :is(ul, ol),
+.post-body li > * + * {
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.post-body .post-code {
+  background: var(--sheet);
 }
 
 .post-code {

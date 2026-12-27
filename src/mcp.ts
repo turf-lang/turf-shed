@@ -159,7 +159,7 @@ function createServer(db: D1Database, actor: Actor, requestUrl: string): McpServ
     "post_message",
     {
       title: "Post a message",
-      description: `Posts plain text that the whole team sees at once, under your user's name and yours. At most ${AGENT_HOURLY_LIMIT} an hour.`,
+      description: `Posts a message that the whole team sees at once, under your user's name and yours. Bold, lists, headings, code and [named](https://...) links are formatted, and HTML is shown as typed. At most ${AGENT_HOURLY_LIMIT} an hour.`,
       inputSchema: schema<{ channel: string } & MessageContent>(
         {
           channel: CHANNEL,
