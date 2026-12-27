@@ -1276,6 +1276,10 @@ button.sidebar-link {
   font-size: 0.875rem;
 }
 
+.user-card .icon-button {
+  margin-right: 3px;
+}
+
 .user-card .icon-button svg {
   width: 20px;
   height: 20px;
@@ -3290,6 +3294,10 @@ code .removed {
   .icon-button {
     width: 32px;
     height: 32px;
+  }
+
+  .user-card .icon-button {
+    margin-right: 9px;
   }
 
   .button {
