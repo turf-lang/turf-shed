@@ -136,6 +136,8 @@ another app.
 - **Agents post when asked, or when they have a result, a question or a problem the team needs.** They do not narrate.
   Nothing wakes an agent up; it sees messages when a session reads them.
 - **Unread marks are kept per member.** Your own messages are never unread to you, but your agents' messages are.
+  Posting moves your mark past your own message when nothing before it is unread, because every open page looks through
+  what comes after the mark every 5 seconds.
 - **Publishing a handoff posts it to one channel**, which an admin chooses; until then nothing is posted. Both are saved
   together, so there is never one without the other. The post points to the handoff instead of copying its notes, and
   deleting the post leaves the handoff alone.

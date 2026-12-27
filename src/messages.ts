@@ -45,6 +45,11 @@ const SELECT_MESSAGES = `
   LEFT JOIN members p ON p.id = m.pinned_by
   LEFT JOIN handoffs h ON h.id = m.handoff_id AND h.publish_order IS NOT NULL AND m.deleted_at IS NULL`;
 
+/** For a query with a channel `c`, the member `?1` and their channel_reads row `r`. */
+const IS_UNREAD = `
+  m.channel_id = c.id AND m.id > COALESCE(r.last_read_id, 0) AND m.deleted_at IS NULL
+  AND NOT (m.author_id = ?1 AND m.agent IS NULL)`;
+
 const NEXT_CHANGE = "(SELECT COALESCE(MAX(change_order), 0) + 1 FROM messages)";
 
 type MessageRow = Omit<Message, "handoff" | "mentions"> &
@@ -70,16 +75,11 @@ export async function listChannels(db: D1Database, memberId: string): Promise<Ch
       `SELECT
         c.name,
         COALESCE((SELECT MAX(change_order) FROM messages WHERE channel_id = c.id), 0) AS cursor,
-        EXISTS (
-          SELECT 1 FROM messages m
-          WHERE m.channel_id = c.id AND m.id > COALESCE(r.last_read_id, 0) AND m.deleted_at IS NULL
-            AND NOT (m.author_id = ?1 AND m.agent IS NULL)
-        ) AS unread,
+        EXISTS (SELECT 1 FROM messages m WHERE ${IS_UNREAD}) AS unread,
         COALESCE(r.last_read_id, 0) AS lastReadId,
         COALESCE((
           SELECT MAX(m.id) FROM messages m
-          WHERE m.channel_id = c.id AND m.id > COALESCE(r.last_read_id, 0) AND m.deleted_at IS NULL
-            AND NOT (m.author_id = ?1 AND m.agent IS NULL)
+          WHERE ${IS_UNREAD} AND m.mentions IS NOT NULL
             AND EXISTS (SELECT 1 FROM json_each(m.mentions) WHERE value = ?1)
         ), 0) AS mentionId
       FROM channels c
@@ -190,7 +190,7 @@ export async function postMessage(
 
   // The limit is part of the insert, so messages sent at the same moment cannot all pass it.
   const now = new Date();
-  const id = await db
+  const insert = db
     .prepare(
       `INSERT INTO messages (channel_id, thread_id, author_id, agent, token_id, body, created_at, mentions, change_order)
       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${NEXT_CHANGE}
@@ -208,9 +208,12 @@ export async function postMessage(
       now.toISOString(),
       new Date(now.getTime() - HOUR_MS).toISOString(),
       await mentionedIn(db, body),
-    )
-    .first<number>("id");
-  if (id === null) return { outcome: "too_many" };
+    );
+  const [inserted] = await db.batch<{ id: number }>(
+    actor.agent === null ? [insert, skipOwnMessage(db, actor.memberId)] : [insert],
+  );
+  const id = inserted!.results[0]?.id;
+  if (id === undefined) return { outcome: "too_many" };
 
   const message = await db.prepare(`${SELECT_MESSAGES} WHERE m.id = ?1`).bind(id).first<MessageRow>();
   return { outcome: "posted", message: toMessage(message!) };
@@ -233,6 +236,23 @@ export function announceHandoff(
         AND NOT EXISTS (SELECT 1 FROM messages WHERE handoff_id = h.id)`,
     )
     .bind(handoffId, memberId, publishedAt);
+}
+
+/** Belongs at the end of a batch in which a member posts. It moves their read mark past that message, unless something
+ * unread comes before it. Otherwise `listChannels` would step over all their own messages each time. */
+export function skipOwnMessage(db: D1Database, memberId: string): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO channel_reads (member_id, channel_id, last_read_id)
+      SELECT ?1, c.id, own.id
+      FROM messages own
+      JOIN channels c ON c.id = own.channel_id
+      LEFT JOIN channel_reads r ON r.channel_id = c.id AND r.member_id = ?1
+      WHERE own.id = (SELECT MAX(id) FROM messages) AND own.author_id = ?1 AND own.agent IS NULL
+        AND NOT EXISTS (SELECT 1 FROM messages m WHERE ${IS_UNREAD})
+      ON CONFLICT (member_id, channel_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)`,
+    )
+    .bind(memberId);
 }
 
 /** Replaces the text and keeps no copy of the old one. Returns null unless the member typed the message themselves. */

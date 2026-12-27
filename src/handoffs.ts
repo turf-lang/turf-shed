@@ -1,6 +1,6 @@
 import { type Handoff, type HandoffContent, type HandoffState, LIST_LIMIT } from "./handoff.ts";
 import { parseHandoff, parseHandoffChanges } from "./handoff-input.ts";
-import { announceHandoff } from "./messages.ts";
+import { announceHandoff, skipOwnMessage } from "./messages.ts";
 import { hasEveryWord, SEARCH_LIMIT } from "./search.ts";
 
 /** A signed-in person has no agent and no token. */
@@ -142,7 +142,11 @@ export async function publishDraft(
         )`,
     )
     .bind(id, memberId, now, replaces, revision);
-  const [published] = await db.batch([publish, announceHandoff(db, memberId, id, now)]);
+  const [published] = await db.batch([
+    publish,
+    announceHandoff(db, memberId, id, now),
+    skipOwnMessage(db, memberId),
+  ]);
 
   const handoff = await getHandoff(db, memberId, id);
   if (published!.meta.changes > 0) return { outcome: "published", handoff: handoff! };

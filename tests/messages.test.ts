@@ -374,10 +374,77 @@ describe("unread marks", () => {
     expect(await isUnread("bob")).toBe(false);
   });
 
+  test("move past the member's own message, unless something before it is unread", async () => {
+    const lastRead = async () => (await listChannels(db, "alice"))[0]!.lastReadId;
+    const first = await post(alice, "One");
+    expect(await lastRead()).toBe(first.id);
+
+    await post(bob, "Wait");
+    await post(alice, "Two");
+    expect(await isUnread("alice")).toBe(true);
+    expect(await lastRead()).toBe(first.id);
+
+    await markRead(db, "alice", "general", await cursorOf());
+    const read = await lastRead();
+    await post(await agentOf("alice"), "From an agent");
+    expect(await isUnread("alice")).toBe(true);
+    expect(await lastRead()).toBe(read);
+  });
+
   test("belong to one channel", async () => {
     await post(alice, "Here");
     expect(await markRead(db, "bob", "decisions", await cursorOf())).toBe(false);
     expect(await isUnread("bob")).toBe(true);
+  });
+});
+
+describe("listing channels, which every open page does every few seconds", () => {
+  async function rowsRead(member: string): Promise<number> {
+    let rows = 0;
+    const measured = {
+      prepare: (sql: string) => ({
+        bind: (...values: unknown[]) => ({
+          all: async () => {
+            const result = await db.prepare(sql).bind(...values).all();
+            rows += result.meta.rows_read;
+            return result;
+          },
+        }),
+      }),
+    };
+    await listChannels(measured as unknown as D1Database, member);
+    return rows;
+  }
+
+  const fill = (count: number) =>
+    db
+      .prepare(
+        `WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
+        INSERT INTO messages (channel_id, author_id, body, created_at, change_order)
+        SELECT c.id, 'alice', 'Old news', 'now', i + (SELECT COALESCE(MAX(change_order), 0) FROM messages)
+        FROM n JOIN channels c ON c.name = 'general'`,
+      )
+      .bind(count)
+      .run();
+
+  test("costs the same however many messages are unread, with or without a mention", async () => {
+    await fill(10);
+    const few = await rowsRead("bob");
+    await fill(1_000);
+    expect(await rowsRead("bob")).toBe(few);
+
+    await post(alice, "@Bob, look");
+    const mentioned = await rowsRead("bob");
+    await fill(1_000);
+    expect(await rowsRead("bob")).toBe(mentioned);
+    expect(mentioned - few).toBeLessThan(10);
+  });
+
+  test("costs the same however many messages the viewer has posted", async () => {
+    await post(alice, "One");
+    const few = await rowsRead("alice");
+    for (let i = 0; i < 20; i++) await post(alice, `${i}`);
+    expect(await rowsRead("alice")).toBe(few);
   });
 });
 

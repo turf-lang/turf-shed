@@ -34,7 +34,7 @@ test("publishing posts the handoff to the chosen channel, by the person who publ
   ]);
   expect(JSON.stringify(await posts())).not.toContain(content.done);
   expect((await listChannels(db, "bob"))[0]).toMatchObject({ name: "general", unread: true });
-  expect((await listChannels(db, "alice"))[0]).toMatchObject({ unread: false });
+  expect((await listChannels(db, "alice"))[0]).toMatchObject({ unread: false, lastReadId: (await posts())[0]!.id });
 });
 
 test("nothing is posted until a channel is chosen, and older handoffs are not posted later", async () => {
