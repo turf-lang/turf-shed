@@ -18,7 +18,7 @@ import { asObject, InputError } from "./input.ts";
 import { KNOWN_ISSUE_STATES } from "./known-issue-input.ts";
 import { closeKnownIssue, listKnownIssues, reopenKnownIssue, type TurnResult } from "./known-issues.ts";
 import { announces, connect } from "./live.ts";
-import { listMembers, listPeople, setAbout } from "./members.ts";
+import { listMembers, listPeople, setAbout, setStatus } from "./members.ts";
 import { PIN_LIMIT } from "./message.ts";
 import { parseRange } from "./message-input.ts";
 import {
@@ -33,6 +33,7 @@ import {
   searchMessages,
   setPinned,
 } from "./messages.ts";
+import { listNews } from "./news.ts";
 import { parseSearch, SEARCH_LIMIT } from "./search.ts";
 
 export const webApi = new Hono<LoggedInEnv>();
@@ -54,9 +55,13 @@ webApi.get("/me", (c) => c.json({ name: c.var.memberName }));
 
 webApi.patch("/me", async (c) => c.json({ about: await setAbout(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw)) }));
 
+webApi.put("/me/status", announces("people"), async (c) =>
+  c.json(await setStatus(c.env.DB, c.var.actor.memberId, await readJson(c.req.raw))),
+);
+
 webApi.get("/live", (c) =>
   c.req.header("Upgrade")?.toLowerCase() === "websocket"
-    ? connect(c.env, c.req.raw)
+    ? connect(c.env, c.req.raw, c.var.memberName)
     : c.json({ error: "Open this address as a WebSocket" }, 426),
 );
 
@@ -125,6 +130,16 @@ webApi.get("/search", async (c) => {
     listKnownIssues(c.env.DB, { states: KNOWN_ISSUE_STATES, words }, SEARCH_LIMIT),
   ]);
   return c.json({ messages, handoffs, decisions, knownIssues });
+});
+
+webApi.get("/for-you", async (c) => {
+  const { memberId } = c.var.actor;
+  const [drafts, proposals, news] = await Promise.all([
+    listHandoffs(c.env.DB, memberId, { state: "draft" }),
+    listDecisions(c.env.DB, ["proposed"]),
+    listNews(c.env.DB, memberId),
+  ]);
+  return c.json({ drafts, proposals: proposals.filter(({ owner }) => owner === c.var.memberName), news });
 });
 
 // What someone can go to by name. It is one request because it is asked for each time the switcher opens.

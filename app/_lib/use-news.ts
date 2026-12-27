@@ -7,7 +7,7 @@ import { type ApiState, useApi } from "./use-api.ts";
 const isVisible = () => document.visibilityState === "visible";
 
 /** Calls `load` when something of this kind changed. A hidden or paused page waits, and then loads once. */
-export function useNews(topic: Topic, load: (signal: AbortSignal) => Promise<void>, isPaused = false) {
+export function useNews(topic: Topic | "any", load: (signal: AbortSignal) => Promise<void>, isPaused = false) {
   const latest = useRef({ load, isPaused });
   latest.current = { load, isPaused };
   const [follower] = useState(() =>
@@ -39,7 +39,7 @@ export function useNews(topic: Topic, load: (signal: AbortSignal) => Promise<voi
 }
 
 /** Like `useApi`, and keeps what it shows current. The old data stays until the new has loaded. */
-export function useLiveApi<T>(topic: Topic, load: (signal: AbortSignal) => Promise<T>): ApiState<T> {
+export function useLiveApi<T>(topic: Topic | "any", load: (signal: AbortSignal) => Promise<T>): ApiState<T> {
   const first = useApi(load);
   const [newer, setNewer] = useState<{ load: typeof load; data: T } | null>(null);
   useNews(

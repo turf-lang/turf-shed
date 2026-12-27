@@ -15,6 +15,8 @@ export type Channel = {
   lastReadId: number;
   /** The newest unread message that mentions the viewer, or 0. */
   mentionId: number;
+  /** How many lines of the viewer's news are new here. It stops counting at 100 mentions and 100 replies. */
+  newsCount: number;
 };
 
 /** What a message shows of a published handoff. */
@@ -40,6 +42,8 @@ export type Message = {
   knownIssues: ThreadKnownIssue[];
   /** The names of the members it mentions. */
   mentions: string[];
+  /** The agents it mentions, as `@Claude via alice`. */
+  mentionedAgents: { name: string; owner: string }[];
   /** The decision it points to with `@decision:12`. A message points to one decision, known issue or handoff at
    * most. */
   mentionedDecision: ThreadDecision | null;
@@ -55,4 +59,16 @@ export type Message = {
   pinnedAt: string | null;
   pinnedBy: string | null;
   deletedAt: string | null;
+};
+
+/** Something that was said to the viewer. */
+export type News = {
+  /** The message that mentions them, or the latest reply in a thread they wrote in. */
+  message: Message;
+  /** What a decision or a known issue says, when the message only tells what happened to it. */
+  subject: string | null;
+  /** For replies, the message that started the thread. */
+  start: Message | null;
+  /** For a mention, 1 or 0. */
+  newCount: number;
 };

@@ -123,7 +123,7 @@ export function useChat(channel: string | null) {
       isReopening = false;
       rememberChannel(channel);
       const isSeen = isVisible();
-      setChannels(isSeen ? latest.map((c) => (c.name === channel ? { ...c, unread: false, mentionId: 0 } : c)) : latest);
+      setChannels(isSeen ? latest.map((c) => (c.name === channel ? { ...c, unread: false, mentionId: 0, newsCount: 0 } : c)) : latest);
       if (!isSeen) return;
       isRead = true;
       if (latest.some((c) => c.name === channel && c.unread)) await markRead(channel, cursor!);
@@ -163,6 +163,7 @@ export function useChat(channel: string | null) {
     }
 
     function onLive(change: Topic | "connection") {
+      if (change === "people") return;
       if (change === "connection" && !live.isConnected()) return runWithin(nextPoll(false));
       if (isRunning) hasMissedNews = true;
       else runWithin(newsDelay(isVisible()));
@@ -237,7 +238,7 @@ export function useChat(channel: string | null) {
     async (message: Message) => {
       await deleteMessage(message.id);
       const replyCount = message.threadId === null ? message.replyCount : message.replyCount - 1;
-      const erased = { body: "", mentions: [], handoff: null, mentionedDecision: null, mentionedKnownIssue: null, mentionedHandoff: null, pinnedAt: null, pinnedBy: null, deletedAt: new Date().toISOString() };
+      const erased = { body: "", mentions: [], mentionedAgents: [], handoff: null, mentionedDecision: null, mentionedKnownIssue: null, mentionedHandoff: null, pinnedAt: null, pinnedBy: null, deletedAt: new Date().toISOString() };
       receive(message.channel, [{ ...message, ...erased, replyCount }]);
     },
     [receive],
@@ -245,7 +246,7 @@ export function useChat(channel: string | null) {
 
   const markChannelRead = useCallback(async ({ name, cursor }: Channel) => {
     await markRead(name, cursor);
-    setChannels((list) => list && list.map((c) => (c.name === name ? { ...c, unread: false, mentionId: 0 } : c)));
+    setChannels((list) => list && list.map((c) => (c.name === name ? { ...c, unread: false, mentionId: 0, newsCount: 0 } : c)));
   }, []);
 
   const refresh = useCallback(() => refreshNow.current(), []);

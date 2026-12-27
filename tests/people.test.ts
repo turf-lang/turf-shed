@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, test } from "vitest";
-import { listPeople, setAbout } from "../src/members.ts";
+import { listPeople, setAbout, setStatus } from "../src/members.ts";
 import { postMessage } from "../src/messages.ts";
 import { authenticate } from "../src/tokens.ts";
 import { app } from "./app.ts";
@@ -29,8 +29,8 @@ test("a profile shows a member and their agents, and no email", async () => {
   expect(text).not.toContain("@example.com");
   expect(JSON.parse(text)).toEqual({
     people: [
-      { name: "Alice", about: "", joinedAt: "2026-01-01", agents: [{ name: "Claude", lastPostAt, isActive: true }] },
-      { name: "Bob", about: "", joinedAt: "2026-01-01", agents: [{ name: "Claude", lastPostAt: null, isActive: false }] },
+      { name: "Alice", about: "", joinedAt: "2026-01-01", status: null, statusAt: null, agents: [{ name: "Claude", lastPostAt, isActive: true, isListening: false }] },
+      { name: "Bob", about: "", joinedAt: "2026-01-01", status: null, statusAt: null, agents: [{ name: "Claude", lastPostAt: null, isActive: false, isListening: false }] },
     ],
   });
 });
@@ -50,4 +50,28 @@ test("a member writes one line about themselves", async () => {
 
 test.each([{}, { about: 7 }, { about: "a".repeat(191) }, { about: `ghp_${"a".repeat(36)}` }])("%j is refused", async (body) => {
   expect((await call("PATCH", "/me", body)).status).toBe(400);
+});
+
+test("a member sets their own status, which says since when, and can take it away", async () => {
+  const saved = await (await call("PUT", "/me/status", { status: "away" })).json<{ status: string; statusAt: string }>();
+  expect(saved.status).toBe("away");
+  expect(Date.now() - Date.parse(saved.statusAt)).toBeLessThan(5_000);
+  expect((await listPeople(db)).map(({ status, statusAt }) => ({ status, statusAt }))).toEqual([
+    saved,
+    { status: null, statusAt: null },
+  ]);
+  expect(await (await call("PUT", "/me/status", { status: null })).json()).toEqual({ status: null, statusAt: null });
+  expect((await listPeople(db))[0]).toMatchObject({ status: null, statusAt: null });
+});
+
+test.each([{}, { status: "sleeping" }, { status: "" }, { status: ["away"] }])("the status %j is refused", async (body) => {
+  await setStatus(db, "alice", { status: "busy" });
+  expect((await call("PUT", "/me/status", body)).status).toBe(400);
+  expect((await listPeople(db))[0]!.status).toBe("busy");
+});
+
+test("an agent cannot set a status", async () => {
+  const headers = { Authorization: `Bearer ${await addToken("alice")}` };
+  const init = { method: "PUT", headers, body: JSON.stringify({ status: "busy" }) };
+  expect((await app.request(`${ORIGIN}/v1/me/status`, init, env)).status).toBe(404);
 });

@@ -1,6 +1,7 @@
 import type { Decision } from "../../src/decision.ts";
 import type { KnownIssue } from "../../src/known-issue.ts";
 import type { Message } from "../../src/message.ts";
+import type { ChosenStatus, Status } from "../../src/person.ts";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -53,6 +54,10 @@ export async function deleteMessage(id: number): Promise<void> {
 export async function saveAbout(about: string): Promise<string> {
   const response = await request("/me", { method: "PATCH", body: JSON.stringify({ about }) });
   return (await response.json()).about;
+}
+
+export async function saveStatus(status: Status | null): Promise<ChosenStatus> {
+  return (await request("/me/status", { method: "PUT", body: JSON.stringify({ status }) })).json();
 }
 
 export async function markRead(channel: string, cursor: number): Promise<void> {

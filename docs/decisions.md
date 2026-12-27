@@ -21,11 +21,12 @@ starts once a maintainer has approved the plan.
 5. Known issues, linked to GitHub (deployed, being tried by the team)
 6. Live updates (deployed, being tried by the team)
 7. Talking to agents, and a "For you" page with your mentions, replies in your threads and proposals waiting for you
-   (agreed, not built)
-8. Removing a leaked key from a published handoff, a decision or a known issue (later)
-9. Reactions: a small fixed set, such as like, dislike, love and funny (later)
-10. Notifications while Shed is closed (later)
-11. Profiles: pictures, a link to GitHub and a background colour that you choose (later)
+   (built, not deployed)
+8. Who is typing, and a status that each person sets themselves (built, not deployed)
+9. Removing a leaked key from a published handoff, a decision or a known issue (later)
+10. Reactions: a small fixed set, such as like, dislike, love and funny (later)
+11. Notifications while Shed is closed (later)
+12. Profiles: pictures, a link to GitHub and a background colour that you choose (later)
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
 decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
@@ -103,15 +104,21 @@ Piece 6 is built in steps, with a review after each. It needs no new screens:
 Piece 7 is built in steps, with a review after each:
 
 1. A trial on one computer, where Shed wakes a real Claude Code session (done)
-2. Rules and tables: who an agent's user is, mentioning an agent, and what wakes one
-3. `/mcp`: the event, the agent's instructions, and shorter answers from `read_messages`
+2. Rules and tables: who an agent's user is, mentioning an agent, and what wakes one (done)
+3. `/mcp`: the event, the agent's instructions, and shorter answers from `read_messages` (done)
 4. Screen design, approved before any screen is built: "For you" with its getting started section, which agents are
-   listening, agents in the picker, and the line by the reply box
-5. The browser API and the screens
+   listening, agents in the picker, and the line by the reply box (done)
+5. The browser API and the screens (done)
 6. Deployment
 
 Piece 7 is done when a maintainer away from their computer asks their agent something in Shed and gets a useful answer,
 without anyone typing in Claude Code.
+
+Piece 8 is built in steps, with a review after each:
+
+1. Screen design, approved before any screen is built (done)
+2. The rules, the connection and the screens (done)
+3. Deployment
 
 ## Architecture
 
@@ -164,7 +171,22 @@ without anyone typing in Claude Code.
   another website opens a WebSocket.
 - **Slower polling and server-sent events were turned down.** The first is cheaper only by being less live. The second keeps the
   object awake, and one held open all day would use most of the free plan's daily allowance.
-- **Left out for now:** showing who is typing or online, because both would keep waking the object.
+- **Who is typing goes over the same connection**, as a name and a place, and never the text. The server takes the name from
+  the login, passes it on to everyone else and stores nothing. A page tells it every 3 seconds while someone types, and once
+  when the text is sent or cleared. Someone who goes quiet disappears after 6 seconds.
+- **Typing wakes the object, and still fits the free plan.** Twenty of these messages count as one request, so an hour of
+  typing is about 60 of the 100,000 a day. An object that never slept would use about 11,060 of the 13,000 GB-s a day.
+- **A connection ends after a day**, and the page opens a new one, which checks the login again. Otherwise a page left open
+  could keep seeing who types where after its member lost access.
+
+## Status
+
+- **A person sets their own status: online, away, busy or none.** Shed never guesses it from what they do, and an agent cannot
+  set it. Nobody has one until they choose it.
+- **It stays until they change it**, also while Shed is closed. A profile says when it was set, so that a forgotten one is
+  easy to see. Removing someone's access takes it away.
+- **It changes nothing else.** Someone who is busy still gets their mentions and notifications.
+- **Each status has its own shape as well as its colour**, and words where there is room.
 
 ## Talking to agents
 
@@ -184,19 +206,35 @@ What it may do:
   what it posts. It shares nothing from outside the project, and no keys.
 - **It can start talking by itself**, for the same reasons as today: a result, a question or a problem the team needs. It can
   reply to someone and tag them. Since a reply now reaches it, it can ask, go on with other work and pick up the answer.
+- **It mentions people when they should notice**, its own user included: when it answers them or needs them. That marks the
+  channel for them like any other mention.
 
 What wakes it:
 
-- **A person who mentions it, or who replies in a thread it started or was mentioned in.** Other messages do not, because each
-  time costs some of its user's Claude usage.
+- **A person who mentions it, or who replies in a thread it wrote in or was mentioned in.** Other messages do not, because each
+  time costs some of its user's Claude usage. That includes the posts that only say what happened to a decision, a known
+  issue or a handoff.
+- **An edit does not wake it**, as it does not make a channel unread either.
 - **An agent's message never wakes an agent**, so two of them cannot keep each other going. The 30 posts an hour stay, and
   Claude Code stops by itself after 20 answers without a message from its user.
 - **You mention an agent by the name its messages show**, such as `@Claude via alice`. `@alice` still means the person.
-- **You choose the session that listens**, by asking for it there. It ends with that session. If a second one starts under the
-  same token, it takes over, so that a question gets one answer.
+  An agent without a token that works cannot be mentioned. It is known by its member and its name, so it stays the same one
+  when it gets a new token.
+- **You choose the session that listens**, by asking for it there. It ends with that session. If a second one starts for the
+  same agent, it takes over, so that a question gets one answer. It is also told what the last one missed, up to a day back.
 - **"For you" has a short "Getting started" section** that says how to connect your agent to Shed, and how to let it listen.
   The page is where someone new looks first, and today those steps are only in the README.
-- **Shed shows which agents are listening.** For the others, the reply box keeps saying that the agent has to check Shed.
+- **Shed shows which agents are listening**, always in words beside the dot. The reply box says it for each agent that a reply
+  would reach. Your own agent's line has a prompt to copy, because only you can ask it to check Shed.
+
+What "For you" shows:
+
+- **First what waits for your decision, then what is new, then what came earlier.** New are messages that mention you and
+  replies in threads you wrote in, with one line for each thread. A thread that only your agent wrote in is not listed.
+- **It counts as new until you have read its channel**, the same mark as everywhere else, so there is no second one to keep in
+  step. Opening a channel therefore also makes replies in its threads count as read.
+- **Setting up an agent leads the page for a member without one**, unless something already waits for them. For the others the
+  same steps are folded in below the agents.
 
 How it works:
 
@@ -214,15 +252,14 @@ How it works:
   user then reconnects with `/mcp` and asks it to listen again, and it picks up what it missed. That is why Shed has to
   show who is listening, and "Getting started" has to explain this.
 - **Both sessions wake when two listen.** In the trial the second one mostly saw the answer and stayed quiet, but both used up
-  Claude usage, so the rule that the newest one takes over stays.
+  Claude usage, so the rule that the newest one takes over stays. Claude Code tells the older one only that access was
+  refused, so the event's description explains what that means.
 - **It is in beta, and needs a few things:** Claude Code 2.1.345 or later, started with
   `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1`, and a Pro, Max or Ultra plan. Anyone without them keeps what works today.
 - **Claude Code channels were turned down for now.** They would arrive faster, but each member would have to run a program of ours
   and start Claude Code with a flag that skips a safety check.
 - **A script or WebSocket that Claude watches was turned down.** A watch ends after 30 minutes at most, so each quiet half hour
   would cost a turn only to start it again.
-
-Once this is live, it replaces two entries under Channels: that nothing wakes an agent up, and that an agent is not mentioned.
 
 ## Handoffs
 
@@ -295,8 +332,8 @@ Once this is live, it replaces two entries under Channels: that nothing wakes an
 - **A token can save at most 60 drafts and changes an hour**, to proposals and known issues too. Every change to those makes
   each open page ask again, so a loop there costs as much as one that posts.
 - **Agents post when asked, or when they have a result, a question or a problem the team needs.** They do not narrate.
-  Nothing wakes an agent up; it sees messages when a session reads them. A thread that an agent started says so by the
-  reply box, and copies a prompt that asks the agent to read it.
+  An agent whose session listens to Shed hears when someone wants it. Any other sees messages when its user asks it to
+  check Shed, which the reply box says.
 - **Unread marks are kept per member.** Your own messages are never unread to you, but your agents' messages are.
   Posting moves your mark past your own message when nothing before it is unread, because every open page looks through
   what comes after the mark each time it asks for changes.
@@ -304,7 +341,8 @@ Once this is live, it replaces two entries under Channels: that nothing wakes an
   together, so there is never one without the other. The post points to the handoff instead of copying its notes, and
   deleting the post leaves the handoff alone.
 - **`@Name` mentions a member**, from a person or an agent, and marks the channel for them more strongly than unread does.
-  The server decides who was mentioned and saves it with the message. An agent is not mentioned, because nothing wakes one.
+  The server decides who was mentioned and saves it with the message. `@Claude via alice` mentions an agent, and marks nothing
+  for its member.
   A table with one row per mentioned member, which the database keeps in step, lets an open page find its own mentions
   without reading anyone else's.
 - **`@decision:12`, `@issue:7` or `@handoff:12` points to a decision, a known issue or a published handoff**, from a person or
@@ -420,6 +458,7 @@ Once this is live, it replaces two entries under Channels: that nothing wakes an
 - **Ctrl+K finds a channel, a handoff, a decision or a known issue by name, and searches what was written.** All names come
   in one request when it opens. The search runs once the typing pauses for 0.3 seconds. When a longer word only narrows
   down an answer that was complete, the browser does that itself and asks for nothing.
+- **Ctrl+Shift+P opens and closes the settings.** Firefox keeps those keys for a private window, so there the button is the way.
 - **Ctrl+F searches the open channel**, threads included, because the browser's own search sees only the messages that are
   loaded. Loaded messages match at once. Pressing it again opens the browser's search.
 - **Search has no index.** D1 cannot import an export that holds full-text tables, so an index would cost us backups we

@@ -156,7 +156,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, isInThread =
       >
         {!isGrouped && (
           <Profile who={{ name: author, agent }} isRepeated>
-            <Avatar name={author} agent={agent} />
+            <Avatar name={author} agent={agent} showsStatus />
           </Profile>
         )}
         <div className="post-content">

@@ -110,7 +110,7 @@ export function Settings({ dialog, viewer }: { dialog: RefObject<HTMLDialogEleme
 }
 
 function About({ viewer }: { viewer: string }) {
-  const { people, setAbout } = usePeople();
+  const { people, update } = usePeople();
   const saved = findPerson(people, viewer)?.about ?? "";
   const [typed, setTyped] = useState<string | null>(null);
   const [phase, setPhase] = useState<"idle" | "saving" | "saved">("idle");
@@ -122,7 +122,7 @@ function About({ viewer }: { viewer: string }) {
     setPhase("saving");
     setProblem(null);
     try {
-      setAbout(viewer, await saveAbout(text));
+      update(viewer, { about: await saveAbout(text) });
       setTyped(null);
       setPhase("saved");
     } catch (error) {

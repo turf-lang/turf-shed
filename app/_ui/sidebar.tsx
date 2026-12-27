@@ -1,12 +1,16 @@
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import type { Channel } from "../../src/message.ts";
 import { ApiError, createChannel } from "../_lib/api.ts";
+import { findPerson } from "../_lib/people.ts";
 import { Avatar } from "./avatar.tsx";
 import { copyLink, type MenuItem, openInNewTab, useContextMenu } from "./context-menu.tsx";
 import { HomeLink } from "./home-link.tsx";
 import { Icon } from "./icon.tsx";
 import Link from "./link.tsx";
+import { usePeople } from "./people.tsx";
+import { STATUS_LABELS } from "./status.tsx";
+import { StatusMenu } from "./status-menu.tsx";
 
 type Props = {
   /** Null until the list has loaded. */
@@ -18,7 +22,7 @@ type Props = {
   open: string | null;
   viewer: string | null;
   /** The page that is open, when it is not a channel. */
-  section: "handoffs" | "decisions" | "known-issues" | null;
+  section: "for-you" | "handoffs" | "decisions" | "known-issues" | null;
   markRead: (channel: Channel) => Promise<void>;
   isAdding: boolean;
   setIsAdding: (isAdding: boolean) => void;
@@ -29,6 +33,7 @@ type Props = {
 export function Sidebar(props: Props) {
   const { channels, toReview, toDecide, open, viewer, section, markRead, isAdding, setIsAdding, openSettings, openSwitcher } = props;
   const openMenu = useContextMenu();
+  const newsCount = channels?.reduce((sum, channel) => sum + channel.newsCount, 0) ?? 0;
 
   function menuFor(channel: Channel): MenuItem[] {
     const path = `/channels/${channel.name}`;
@@ -58,6 +63,11 @@ export function Sidebar(props: Props) {
             <Icon name="search" className="sidebar-icon" />
             Find…
           </button>
+          <Link className="sidebar-link" href="/for-you" aria-current={section === "for-you" ? "page" : undefined}>
+            <Icon name="for-you" className="sidebar-icon" />
+            For you
+            {newsCount > 0 && <span className="count">{newsCount > 99 ? "99+" : newsCount} new</span>}
+          </Link>
           <Link className="sidebar-link" href="/handoffs" aria-current={section === "handoffs" ? "page" : undefined}>
             <Icon name="handoff" className="sidebar-icon" />
             Handoffs
@@ -132,15 +142,44 @@ export function Sidebar(props: Props) {
           </div>
         )}
       </div>
-      {viewer !== null && (
-        <button className="user-card" aria-haspopup="dialog" onClick={openSettings}>
-          <Avatar name={viewer} />
-          <span className="clipped">{viewer}</span>
-          <Icon name="settings" />
-          <span className="visually-hidden">Settings</span>
-        </button>
-      )}
+      {viewer !== null && <UserCard viewer={viewer} openSettings={openSettings} />}
     </nav>
+  );
+}
+
+function UserCard({ viewer, openSettings }: { viewer: string; openSettings: () => void }) {
+  const { people } = usePeople();
+  const button = useRef<HTMLButtonElement>(null);
+  const [isChoosing, setIsChoosing] = useState(false);
+  const status = findPerson(people, viewer)?.status ?? null;
+  return (
+    <div className="user-card">
+      <button
+        ref={button}
+        className="user-status"
+        aria-haspopup="menu"
+        aria-expanded={isChoosing}
+        title="Set your status"
+        onClick={() => setIsChoosing(!isChoosing)}
+      >
+        <Avatar name={viewer} showsStatus />
+        <span className="user-name">
+          <span className="clipped">{viewer}</span>
+          <span className="quiet">{status === null ? "Set your status" : STATUS_LABELS[status]}</span>
+        </span>
+      </button>
+      <button
+        className="icon-button"
+        aria-label="Settings"
+        title="Settings (Ctrl+Shift+P, or ⌘⇧P on a Mac)"
+        aria-haspopup="dialog"
+        aria-keyshortcuts="Control+Shift+P Meta+Shift+P"
+        onClick={openSettings}
+      >
+        <Icon name="settings" />
+      </button>
+      {isChoosing && <StatusMenu anchor={button} viewer={viewer} close={() => setIsChoosing(false)} />}
+    </div>
   );
 }
 

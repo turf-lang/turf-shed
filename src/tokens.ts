@@ -1,4 +1,4 @@
-import type { Actor } from "./handoffs.ts";
+import type { Actor, AgentActor } from "./handoffs.ts";
 
 export const TOKEN_PREFIX = "shed_";
 
@@ -25,14 +25,15 @@ export async function hashToken(token: string): Promise<string> {
 }
 
 /** Returns null when the token is unknown, expired or revoked. */
-export async function authenticate(db: D1Database, token: string): Promise<Actor | null> {
+export async function authenticate(db: D1Database, token: string): Promise<AgentActor | null> {
   return db
     .prepare(
-      `SELECT member_id AS memberId, agent, id AS tokenId FROM tokens
-      WHERE token_hash = ?1 AND revoked_at IS NULL AND expires_at > ?2`,
+      `SELECT t.member_id AS memberId, t.agent, t.id AS tokenId, m.name AS memberName
+      FROM tokens t JOIN members m ON m.id = t.member_id
+      WHERE t.token_hash = ?1 AND t.revoked_at IS NULL AND t.expires_at > ?2`,
     )
     .bind(await hashToken(token), new Date().toISOString())
-    .first<Actor>();
+    .first<AgentActor>();
 }
 
 /** Call this before an agent saves something that is not a post. Throws a `LimitError` when its token has reached the limit. */

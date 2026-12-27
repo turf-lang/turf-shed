@@ -1,6 +1,6 @@
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createDraft } from "../src/handoffs.ts";
 import { app } from "./app.ts";
 import { addToken, db, resetDatabase } from "./database.ts";
@@ -21,6 +21,7 @@ const handoff = {
 };
 
 const asAlice = { ...env, LOCAL_LOGIN_EMAIL: "alice@example.com" };
+const asBob = { ...env, LOCAL_LOGIN_EMAIL: "bob@example.com" };
 const withoutLive = { ...asAlice, LIVE: { getByName: () => { throw new Error("over the daily limit"); } } } as unknown as Env;
 
 let token: string;
@@ -28,6 +29,7 @@ let open: WebSocket[];
 
 beforeEach(async () => {
   await resetDatabase();
+  await db.prepare("UPDATE members SET email = 'bob@example.com' WHERE id = 'bob'").run();
   token = await addToken("alice");
   open = [];
 });
@@ -43,8 +45,8 @@ const openIn = (state: DurableObjectState) =>
 const askToConnect = (headers: Record<string, string>, bindings: Env = asAlice) =>
   app.request(`${ORIGIN}/api/live`, { headers }, bindings);
 
-async function connect() {
-  const response = await askToConnect({ Upgrade: "websocket", Origin: ORIGIN });
+async function connect(bindings = asAlice, headers = {}) {
+  const response = await askToConnect({ Upgrade: "websocket", Origin: ORIGIN, ...headers }, bindings);
   expect(response.status).toBe(101);
   const socket = response.webSocket!;
   const received: string[] = [];
@@ -155,6 +157,9 @@ test("each change that others can see is announced once, by its kind", async () 
   expect((await send("POST", `/api/known-issues/${knownIssue.id}/reopen`, {})).status).toBe(200);
   await expectSignal("known-issues");
 
+  expect((await send("PUT", "/api/me/status", { status: "away" })).status).toBe(200);
+  await expectSignal("people");
+
   const draft = await createDraft(db, { memberId: "alice", agent: "Claude", tokenId: null }, handoff);
   const choice = { replaces: null, revision: draft.revision };
   expect((await send("POST", `/api/handoffs/${draft.id}/publish`, choice)).status).toBe(200);
@@ -226,4 +231,56 @@ test("a post is saved when announcing it fails", async () => {
   await vi.waitFor(() => expect(logged).toHaveBeenCalledOnce());
   expect(String(logged.mock.calls[0])).not.toContain(TEXT);
   expect((await send("GET", "/api/channels/general/messages")).body.messages).toMatchObject([{ body: TEXT }]);
+});
+
+describe("typing", () => {
+  const typing = { channel: "general", thread: null, isTyping: true };
+
+  test("reaches everyone else under the name of the login, whatever the page claims", async () => {
+    const [mine, myOther, theirs] = [await connect(asAlice, { "Shed-Member": "Bob" }), await connect(), await connect(asBob)];
+    mine.socket.send(JSON.stringify({ typing: { ...typing, name: "Bob", text: TEXT } }));
+    await vi.waitFor(() => expect(theirs.received).toHaveLength(1));
+    expect(await settle(theirs)).toEqual([{ typing: { ...typing, name: "Alice" } }]);
+    for (const { received } of [mine, myOther]) expect(received).toEqual([JSON.stringify({ changed: "messages" })]);
+  });
+
+  test("works after the object slept, and for a name with any letter", async () => {
+    await db.prepare("UPDATE members SET name = 'Zoë 李' WHERE id = 'alice'").run();
+    const [mine, theirs] = [await connect(), await connect(asBob)];
+    await evictDurableObject(env.LIVE.getByName("team"));
+    mine.socket.send(JSON.stringify({ typing: { ...typing, thread: 7, isTyping: false } }));
+    await vi.waitFor(() => expect(theirs.received).toHaveLength(1));
+    expect(JSON.parse(theirs.received[0]!)).toEqual({ typing: { channel: "general", thread: 7, isTyping: false, name: "Zoë 李" } });
+  });
+
+  test.each([
+    "hello",
+    "null",
+    JSON.stringify({ changed: "messages" }),
+    JSON.stringify({ typing: { ...typing, channel: 7 } }),
+    JSON.stringify({ typing: { ...typing, thread: "7" } }),
+    JSON.stringify({ typing: { ...typing, isTyping: "yes" } }),
+    JSON.stringify({ typing: { ...typing, channel: "a".repeat(200) } }),
+  ])("%s is passed on to nobody", async (message) => {
+    const [mine, theirs] = [await connect(), await connect(asBob)];
+    mine.socket.send(message);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(await settle(theirs)).toEqual([]);
+  });
+
+  test("a connection older than a day tells and hears nothing more, so that a page has to show its login again", async () => {
+    const [mine, theirs] = [await connect(), await connect(asBob)];
+    const closed = new Promise<CloseEvent>((resolve) => mine.socket.addEventListener("close", resolve));
+    await runInDurableObject(env.LIVE.getByName("team"), (_, state) => {
+      for (const connection of state.getWebSockets()) {
+        const page = connection.deserializeAttachment();
+        if (page.name === "Alice") connection.serializeAttachment({ ...page, since: Date.now() - 25 * 60 * 60 * 1000 });
+      }
+    });
+    mine.socket.send(JSON.stringify({ typing }));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(await settle(theirs)).toEqual([]);
+    expect((await closed).code).toBe(1000);
+    expect(mine.received).toEqual([]);
+  });
 });

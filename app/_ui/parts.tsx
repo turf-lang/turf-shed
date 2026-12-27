@@ -1,12 +1,14 @@
 import type { NotePart } from "../_lib/notes.ts";
+import { whoIs } from "../_lib/people.ts";
 import { type Target, targetPath } from "../_lib/references.ts";
 import Link from "./link.tsx";
-import { Profile } from "./people.tsx";
+import { Profile, usePeople } from "./people.tsx";
 
 type Props = { parts: NotePart[]; viewer?: string; target?: Target | null };
 
 /** `viewer` sets apart the mentions of the person reading. Only the reference to `target` is a link. */
 export function Parts({ parts, viewer, target }: Props) {
+  const { people } = usePeople();
   return parts.map((part, index) => {
     if (part.kind === "text") return part.text;
     if (part.kind === "code") return <code key={index}>{part.text}</code>;
@@ -14,7 +16,7 @@ export function Parts({ parts, viewer, target }: Props) {
       const name = part.text.slice(1);
       const isViewer = name.toLowerCase() === viewer?.toLowerCase();
       return (
-        <Profile key={index} who={{ name, agent: null }} className="mention" isMarked={isViewer}>
+        <Profile key={index} who={whoIs(people, name)} className="mention" isMarked={isViewer}>
           {part.text}
         </Profile>
       );

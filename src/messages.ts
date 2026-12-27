@@ -1,9 +1,10 @@
 import type { Actor } from "./handoffs.ts";
-import { listMembers } from "./members.ts";
+import { listAgents, listMembers } from "./members.ts";
 import { assertValid } from "./input.ts";
 import { findMentions, findReferences, type Reference } from "./mentions.ts";
 import { type Channel, type Message, MESSAGE_PAGE, PIN_LIMIT } from "./message.ts";
 import { parseChannelName, parseEdit, parseMessage, parseRange } from "./message-input.ts";
+import { agentLabel } from "./person.ts";
 import { hasEveryWord, SEARCH_LIMIT } from "./search.ts";
 import { HOUR_MS } from "./tokens.ts";
 
@@ -70,7 +71,9 @@ const SELECT_MESSAGES = `
     (SELECT ${KNOWN_ISSUE_JSON} FROM known_issues k WHERE k.id = m.mentioned_known_issue_id) AS mentionedKnownIssue,
     (SELECT ${HANDOFF_JSON} FROM handoffs h WHERE h.publish_order = m.mentioned_handoff) AS mentionedHandoff,
     (SELECT json_group_array(n.name) FROM members n
-      WHERE n.id IN (SELECT value FROM json_each(m.mentions))) AS mentions
+      WHERE n.id IN (SELECT value FROM json_each(m.mentions))) AS mentions,
+    (SELECT json_group_array(json_object('name', named.value ->> 'agent', 'owner', n.name))
+      FROM json_each(m.mentioned_agents) named JOIN members n ON n.id = named.value ->> 'memberId') AS mentionedAgents
   FROM messages m
   JOIN channels c ON c.id = m.channel_id
   JOIN members a ON a.id = m.author_id
@@ -83,7 +86,7 @@ const IS_UNREAD = `
 
 const NEXT_CHANGE = "(SELECT COALESCE(MAX(change_order), 0) + 1 FROM messages)";
 
-type JsonList = "mentions" | "decisions" | "knownIssues";
+type JsonList = "mentions" | "mentionedAgents" | "decisions" | "knownIssues";
 type JsonObject = "handoff" | "mentionedDecision" | "mentionedKnownIssue" | "mentionedHandoff";
 
 type MessageRow = Omit<Message, JsonList | JsonObject> &
@@ -95,6 +98,7 @@ const parseOrNull = (json: string | null) => (json === null ? null : JSON.parse(
 const toMessage = ({ changeOrder, ...row }: MessageRow): Message => ({
   ...row,
   mentions: JSON.parse(row.mentions),
+  mentionedAgents: JSON.parse(row.mentionedAgents),
   decisions: JSON.parse(row.decisions),
   knownIssues: JSON.parse(row.knownIssues),
   handoff: parseOrNull(row.handoff),
@@ -122,7 +126,20 @@ export async function listChannels(db: D1Database, memberId: string): Promise<Ch
         COALESCE((
           SELECT MAX(message_id) FROM message_mentions
           WHERE member_id = ?1 AND channel_id = c.id AND message_id > COALESCE(r.last_read_id, 0)
-        ), 0) AS mentionId
+        ), 0) AS mentionId,
+        (SELECT COUNT(*) FROM (
+          SELECT 1 FROM message_mentions
+          WHERE member_id = ?1 AND channel_id = c.id AND message_id > COALESCE(r.last_read_id, 0)
+          LIMIT 100
+        )) + (SELECT COUNT(DISTINCT thread_id) FROM (
+          SELECT n.thread_id FROM thread_news n
+          WHERE n.member_id = ?1 AND n.channel_id = c.id AND n.message_id > COALESCE(r.last_read_id, 0)
+            AND NOT EXISTS (
+              SELECT 1 FROM message_mentions x
+              WHERE x.member_id = ?1 AND x.channel_id = c.id AND x.message_id = n.message_id
+            )
+          LIMIT 100
+        )) AS newsCount
       FROM channels c
       LEFT JOIN channel_reads r ON r.channel_id = c.id AND r.member_id = ?1
       ORDER BY c.id`,
@@ -209,6 +226,15 @@ export async function getMessage(db: D1Database, id: number): Promise<Message | 
   return row && toMessage(row);
 }
 
+/** In no particular order. */
+export async function getMessages(db: D1Database, ids: number[]): Promise<Message[]> {
+  const { results } = await db
+    .prepare(`${SELECT_MESSAGES} WHERE m.id IN (SELECT value FROM json_each(?1))`)
+    .bind(JSON.stringify(ids))
+    .all<MessageRow>();
+  return results.map(toMessage);
+}
+
 /** The newest messages and replies that hold every word. Posts that only announce a handoff, a decision or a known issue
  * are left out, because their words are not anyone's. A `channelId` leaves the other channels unread. */
 export async function searchMessages(db: D1Database, words: string[], channelId?: number): Promise<Message[]> {
@@ -237,7 +263,7 @@ export async function postMessage(
   if (thread !== undefined && !(await startsThread(db, channelId, thread))) return { outcome: "thread_not_found" };
 
   const reference = await referenceIn(db, body);
-  const post = { channelId, threadId: thread ?? null, body, mentions: await mentionedIn(db, body), reference, at: new Date() };
+  const post = { channelId, threadId: thread ?? null, body, ...(await mentionedIn(db, body)), reference, at: new Date() };
   const insert = insertMessage(db, actor, post);
   const [inserted] = await db.batch<{ id: number }>(
     actor.agent === null ? [insert, skipOwnMessage(db, actor.memberId)] : [insert],
@@ -264,6 +290,7 @@ type NewMessage = {
   threadId: number | null;
   body: string;
   mentions: string | null;
+  mentionedAgents?: string | null;
   reference?: StoredReference;
   at: Date;
 };
@@ -282,7 +309,7 @@ const NO_SUBJECT: Subject = { column: "decision_id", id: "?10", condition: "TRUE
 export function insertMessage(
   db: D1Database,
   actor: Actor,
-  { channelId, threadId, body, mentions, reference = NO_REFERENCE, at }: NewMessage,
+  { channelId, threadId, body, mentions, mentionedAgents = null, reference = NO_REFERENCE, at }: NewMessage,
   { column, id, condition, parameter }: Subject = NO_SUBJECT,
 ): D1PreparedStatement {
   // The limit is part of the insert, so messages sent at the same moment cannot all pass it.
@@ -290,8 +317,8 @@ export function insertMessage(
     .prepare(
       `INSERT INTO messages
         (channel_id, thread_id, author_id, agent, token_id, body, created_at, mentions, ${column},
-          mentioned_decision_id, mentioned_known_issue_id, mentioned_handoff, change_order)
-      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${id}, ?11, ?12, ?13, ${NEXT_CHANGE}
+          mentioned_decision_id, mentioned_known_issue_id, mentioned_handoff, mentioned_agents, change_order)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${id}, ?11, ?12, ?13, ?14, ${NEXT_CHANGE}
       WHERE (${condition}) AND (
         ?5 IS NULL OR (SELECT COUNT(*) FROM messages WHERE token_id = ?5 AND created_at > ?8) < ${AGENT_HOURLY_LIMIT}
       )
@@ -311,6 +338,7 @@ export function insertMessage(
       reference.decision,
       reference.issue,
       reference.handoff,
+      mentionedAgents,
     );
 }
 
@@ -371,14 +399,15 @@ export function skipOwnMessage(db: D1Database, memberId: string): D1PreparedStat
 export async function editMessage(db: D1Database, memberId: string, id: number, input: unknown): Promise<Message | null> {
   const body = parseEdit(input);
   const { decision, issue, handoff } = await referenceIn(db, body);
+  const { mentions, mentionedAgents } = await mentionedIn(db, body);
   const { meta } = await db
     .prepare(
       `UPDATE messages SET body = ?3, edited_at = ?4, mentions = ?5, mentioned_decision_id = ?6,
-        mentioned_known_issue_id = ?7, mentioned_handoff = ?8, change_order = ${NEXT_CHANGE}
+        mentioned_known_issue_id = ?7, mentioned_handoff = ?8, mentioned_agents = ?9, change_order = ${NEXT_CHANGE}
       WHERE id = ?1 AND author_id = ?2 AND agent IS NULL AND handoff_id IS NULL
         AND decision_id IS NULL AND known_issue_id IS NULL AND deleted_at IS NULL`,
     )
-    .bind(id, memberId, body, new Date().toISOString(), await mentionedIn(db, body), decision, issue, handoff)
+    .bind(id, memberId, body, new Date().toISOString(), mentions, decision, issue, handoff, mentionedAgents)
     .run();
   if (meta.changes === 0) return null;
   return getMessage(db, id);
@@ -430,7 +459,7 @@ export async function deleteMessage(db: D1Database, memberId: string, id: number
   const { meta } = await db
     .prepare(
       `UPDATE messages SET body = '', deleted_at = ?3, pinned_at = NULL, pinned_by = NULL, mentions = NULL,
-        mentioned_decision_id = NULL, mentioned_known_issue_id = NULL, mentioned_handoff = NULL,
+        mentioned_decision_id = NULL, mentioned_known_issue_id = NULL, mentioned_handoff = NULL, mentioned_agents = NULL,
         change_order = ${NEXT_CHANGE}
       WHERE id = ?1 AND author_id = ?2 AND deleted_at IS NULL`,
     )
@@ -455,12 +484,21 @@ export async function markRead(db: D1Database, memberId: string, channel: string
   return meta.changes > 0;
 }
 
-/** The ids to store with a message, or null when it mentions nobody. */
-async function mentionedIn(db: D1Database, body: string): Promise<string | null> {
-  if (!body.includes("@")) return null;
-  const members = await listMembers(db);
-  const names = new Set(findMentions(body, members.map(({ name }) => name)).map(({ name }) => name));
-  return names.size > 0 ? JSON.stringify(members.filter(({ name }) => names.has(name)).map(({ id }) => id)) : null;
+/** What to store with a message about the members and agents it mentions. Each is null when there are none. */
+async function mentionedIn(db: D1Database, body: string): Promise<Pick<NewMessage, "mentions" | "mentionedAgents">> {
+  if (!body.includes("@")) return { mentions: null, mentionedAgents: null };
+  const [members, agents] = await Promise.all([listMembers(db), listAgents(db)]);
+  const labelled = agents.map(({ memberId, agent, owner }) => ({ memberId, agent, label: agentLabel(agent, owner) }));
+  // All names are looked for together, so that a member called Claude is not found in "@Claude via alice".
+  const names = [...members.map(({ name }) => name), ...labelled.map(({ label }) => label)];
+  const found = new Set(findMentions(body, names).map(({ name }) => name));
+  const listOrNull = (list: unknown[]) => (list.length > 0 ? JSON.stringify(list) : null);
+  return {
+    mentions: listOrNull(members.filter(({ name }) => found.has(name)).map(({ id }) => id)),
+    mentionedAgents: listOrNull(
+      labelled.filter(({ label }) => found.has(label)).map(({ memberId, agent }) => ({ memberId, agent })),
+    ),
+  };
 }
 
 /** Refuses a second reference and one that leads nowhere, because a link that does nothing would mislead. */
