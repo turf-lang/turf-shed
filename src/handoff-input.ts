@@ -1,17 +1,17 @@
 import type { HandoffContent, HandoffState } from "./handoff.ts";
-import { asObject, assertValid, findTextProblems, InputError, isRepo, isText } from "./input.ts";
+import { asObject, assertValid, findTextProblems, InputError, isBlank, isRepo, isText } from "./input.ts";
 
 const MAX_LENGTH = 10_000;
 
 const RULES: Record<keyof HandoffContent, (value: unknown) => string | null> = {
   repo: (value) => (isRepo(value) ? null : "must look like owner/name"),
-  branch: (value) => (isText(value) && value.trim() ? null : "must not be empty"),
+  branch: (value) => (isText(value) && !isBlank(value) ? null : "must not be empty"),
   commit: (value) =>
     isText(value) && /^([0-9a-f]{40}|[0-9a-f]{64})$/.test(value) ? null : "must be a full lowercase commit hash",
   pushed: (value) => (typeof value === "boolean" ? null : "must be true or false"),
   done: mustBeText,
   inProgress: mustBeText,
-  next: (value) => (isText(value) && value.trim() ? null : "must not be empty"),
+  next: (value) => (isText(value) && !isBlank(value) ? null : "must not be empty"),
   blockers: mustBeText,
   gotchas: mustBeText,
 };

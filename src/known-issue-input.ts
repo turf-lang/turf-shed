@@ -1,4 +1,4 @@
-import { asObject, assertValid, findTextProblems, InputError, isRepo, isText } from "./input.ts";
+import { asObject, assertValid, findTextProblems, InputError, isBlank, isRepo, isText } from "./input.ts";
 import { DETAILS_LIMIT, ENDING_LIMIT, type KnownIssueState, PROBLEM_LIMIT, shortenGithubLink } from "./known-issue.ts";
 import { parseSearch } from "./search.ts";
 
@@ -93,5 +93,5 @@ function tidy(name: string, value: string): string {
 }
 
 function findProblems(name: string, value: unknown, maxLength: number): string[] {
-  return isText(value) && value ? findTextProblems(name, value, maxLength) : [`${name} must be text and not empty`];
+  return isText(value) && !isBlank(value) ? findTextProblems(name, value, maxLength) : [`${name} must be text and not empty`];
 }

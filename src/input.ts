@@ -24,6 +24,11 @@ export function isText(value: unknown): value is string {
   return typeof value === "string";
 }
 
+/** Whether a reader would see nothing, as with only spaces or zero-width characters. */
+export function isBlank(text: string): boolean {
+  return !/[^\s\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u.test(text);
+}
+
 export function isRepo(value: unknown): value is string {
   return isText(value) && /^[^\s/]+\/[^\s/]+$/.test(value);
 }
