@@ -1,8 +1,7 @@
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useState } from "react";
-import type { Handoff } from "../../src/handoff.ts";
+import { type FormEvent, useState } from "react";
 import type { Channel } from "../../src/message.ts";
-import { ApiError, createChannel, getJson } from "../_lib/api.ts";
+import { ApiError, createChannel } from "../_lib/api.ts";
 import { Avatar } from "./avatar.tsx";
 import { copyLink, type MenuItem, openInNewTab, useContextMenu } from "./context-menu.tsx";
 import { HomeLink } from "./home-link.tsx";
@@ -12,6 +11,8 @@ import Link from "./link.tsx";
 type Props = {
   /** Null until the list has loaded. */
   channels: Channel[] | null;
+  /** How many of the viewer's drafts wait for their approval. */
+  toReview: number;
   /** How many proposals wait for the viewer, who owns them. */
   toDecide: number;
   open: string | null;
@@ -26,8 +27,7 @@ type Props = {
 };
 
 export function Sidebar(props: Props) {
-  const { channels, toDecide, open, viewer, section, markRead, isAdding, setIsAdding, openSettings, openSwitcher } = props;
-  const draftCount = useDraftCount();
+  const { channels, toReview, toDecide, open, viewer, section, markRead, isAdding, setIsAdding, openSettings, openSwitcher } = props;
   const openMenu = useContextMenu();
 
   function menuFor(channel: Channel): MenuItem[] {
@@ -61,7 +61,7 @@ export function Sidebar(props: Props) {
           <Link className="sidebar-link" href="/handoffs" aria-current={section === "handoffs" ? "page" : undefined}>
             <Icon name="handoff" className="sidebar-icon" />
             Handoffs
-            {draftCount > 0 && <span className="count">{draftCount} to review</span>}
+            {toReview > 0 && <span className="count">{toReview} to review</span>}
           </Link>
           <Link className="sidebar-link" href="/decisions" aria-current={section === "decisions" ? "page" : undefined}>
             <Icon name="decision" className="sidebar-icon" />
@@ -197,21 +197,4 @@ function explain(error: unknown): string {
   if (status === 400) return "Use lowercase letters, numbers and hyphens, up to 40 characters.";
   if (status === 401) return "You’re signed out. Reload the page to sign in again.";
   return "The channel wasn’t created. Try again.";
-}
-
-function useDraftCount(): number {
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    function load() {
-      if (document.visibilityState !== "visible") return;
-      getJson<{ handoffs: Handoff[] }>("/handoffs?state=draft").then(
-        ({ handoffs }) => setCount(handoffs.length),
-        () => {},
-      );
-    }
-    load();
-    document.addEventListener("visibilitychange", load);
-    return () => document.removeEventListener("visibilitychange", load);
-  }, []);
-  return count;
 }

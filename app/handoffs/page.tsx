@@ -19,6 +19,7 @@ export default function HandoffsPage() {
 
 function Content({ drafts, current }: Handoffs) {
   if (drafts.length + current.length === 0) return <NoHandoffs />;
+  const RepoHeading = drafts.length > 0 ? "h3" : "h2";
   return (
     <>
       <PageTitle>Handoffs</PageTitle>
@@ -35,7 +36,7 @@ function Content({ drafts, current }: Handoffs) {
         {current.length === 0 && <p className="quiet">Nothing has been published yet.</p>}
         {groupByRepo(current).map(({ repo, items }) => (
           <div className="sheet" key={repo}>
-            <h3 className="sheet-title">{repo}</h3>
+            <RepoHeading className="sheet-title">{repo}</RepoHeading>
             <HandoffList handoffs={items} />
           </div>
         ))}

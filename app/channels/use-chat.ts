@@ -77,14 +77,17 @@ export function useChat(channel: string | null) {
       });
       const channels = await list;
       cursor = page.cursor;
-      const conversation = {
+      const loaded = {
         channel: name,
-        messages: mergeMessages(new Map(), page.messages),
         oldestId: startOf(page.messages),
         readThrough: lastReadIn(channels, name),
-        cursor,
+        cursor: page.cursor,
       };
-      setConversations((all) => new Map(all).set(name, conversation));
+      setConversations((all) => {
+        // The open thread can load first, and must keep its messages.
+        const messages = mergeMessages(all.get(name)?.messages ?? new Map(), page.messages);
+        return new Map(all).set(name, { ...loaded, messages });
+      });
       return channels;
     }
 
@@ -234,7 +237,7 @@ export function useChat(channel: string | null) {
     async (message: Message) => {
       await deleteMessage(message.id);
       const replyCount = message.threadId === null ? message.replyCount : message.replyCount - 1;
-      const erased = { body: "", mentions: [], mentionedDecision: null, mentionedKnownIssue: null, mentionedHandoff: null, pinnedAt: null, pinnedBy: null, deletedAt: new Date().toISOString() };
+      const erased = { body: "", mentions: [], handoff: null, mentionedDecision: null, mentionedKnownIssue: null, mentionedHandoff: null, pinnedAt: null, pinnedBy: null, deletedAt: new Date().toISOString() };
       receive(message.channel, [{ ...message, ...erased, replyCount }]);
     },
     [receive],

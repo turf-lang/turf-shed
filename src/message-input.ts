@@ -1,4 +1,4 @@
-import { asObject, assertValid, findTextProblems, isText } from "./input.ts";
+import { asObject, assertValid, findTextProblems, isBlank, isText } from "./input.ts";
 
 const MAX_BODY_LENGTH = 4_000;
 const MAX_NAME_LENGTH = 40;
@@ -14,7 +14,7 @@ export function parseMessage(input: unknown, allowed = FIELDS): MessageContent {
   if (Object.keys(fields).some((name) => !allowed.includes(name))) {
     problems.push(`there is an unknown field; allowed: ${allowed.join(", ")}`);
   }
-  if (!isText(body) || !body.trim()) problems.push("body must be text and not empty");
+  if (!isText(body) || isBlank(body)) problems.push("body must be text and not empty");
   else problems.push(...findTextProblems("body", body, MAX_BODY_LENGTH));
   if (thread !== undefined && !Number.isSafeInteger(thread)) problems.push("thread must be the id of a message");
 

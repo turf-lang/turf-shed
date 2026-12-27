@@ -1,6 +1,8 @@
 const COMMON_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "same-origin",
+  // Browsers ignore this over http, so it does not affect local development.
+  "Strict-Transport-Security": "max-age=31536000",
   // For browsers that do not know frame-ancestors.
   "X-Frame-Options": "DENY",
 };
@@ -23,7 +25,10 @@ function pagePolicy(nonce: string, isDevelopment: boolean): string {
 }
 
 export function secureData(response: Response): Response {
-  return withHeaders(response, DATA_POLICY);
+  const secured = withHeaders(response, DATA_POLICY);
+  // Private text must not stay in a cache after its reader signs out.
+  if (!response.webSocket) secured.headers.set("Cache-Control", "no-store");
+  return secured;
 }
 
 /** Next.js takes the nonce for its own scripts from the policy on the request. The layout reads `x-nonce`. */

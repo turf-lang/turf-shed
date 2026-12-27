@@ -1,5 +1,5 @@
 import { type DecisionState, OUTCOME_LIMIT, REASON_LIMIT } from "./decision.ts";
-import { asObject, assertValid, findTextProblems, InputError, isText } from "./input.ts";
+import { asObject, assertValid, findTextProblems, InputError, isBlank, isText } from "./input.ts";
 import { parseSearch } from "./search.ts";
 
 /** `owner` is a member's name. `replaces` is the id of a decision, or null for none. */
@@ -65,5 +65,5 @@ function parse(input: unknown, required: string[], optional: string[]): Record<s
 }
 
 function findProblems(name: string, value: unknown, maxLength: number): string[] {
-  return isText(value) && value.trim() ? findTextProblems(name, value, maxLength) : [`${name} must be text and not empty`];
+  return isText(value) && !isBlank(value) ? findTextProblems(name, value, maxLength) : [`${name} must be text and not empty`];
 }

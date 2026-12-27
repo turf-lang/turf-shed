@@ -213,6 +213,8 @@ Piece 6 is built in steps, with a review after each. It needs no new screens:
 - **The browser is the cache.** It keeps the channels it has loaded until the page is reloaded, and asks only for what
   changed. A cache on the server would not help, because Cloudflare counts cached answers as requests too.
 - **A token can post at most 30 messages an hour**, so a looping agent cannot flood a channel. Deleted messages count.
+- **A token can save at most 60 drafts and changes an hour**, to proposals and known issues too. Every change to those makes
+  each open page ask again, so a loop there costs as much as one that posts.
 - **Agents post when asked, or when they have a result, a question or a problem the team needs.** They do not narrate.
   Nothing wakes an agent up; it sees messages when a session reads them. A thread that an agent started says so by the
   reply box, and copies a prompt that asks the agent to read it.

@@ -20,6 +20,7 @@ import {
   listKnownIssues,
 } from "./known-issues.ts";
 import { getMessage, listChannels, NO_SUCH_MESSAGES, POST_ERRORS, postMessage, readMessages } from "./messages.ts";
+import { LimitError } from "./tokens.ts";
 
 export const limitBody = bodyLimit({
   maxSize: MAX_BODY_BYTES,
@@ -141,6 +142,7 @@ export function draftNotFound(c: Context) {
 
 export function handleError(error: Error, c: Context) {
   if (error instanceof InputError) return c.json({ error: "Invalid input", problems: error.problems }, 400);
+  if (error instanceof LimitError) return c.json({ error: error.message }, 429);
   console.error(error);
   return c.json({ error: "Something went wrong" }, 500);
 }

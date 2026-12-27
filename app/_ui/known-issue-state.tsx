@@ -18,7 +18,7 @@ export function KnownIssueState({ state, label = LOOKS[state].label }: { state: 
 }
 
 /** For a thread or a channel, where nothing around it says that this is a known issue. */
-export function ThreadKnownIssueState({ knownIssue: { state, hasWorkaround } }: { knownIssue: ThreadKnownIssue }) {
+export function ThreadKnownIssueState({ knownIssue: { id, state, hasWorkaround } }: { knownIssue: ThreadKnownIssue }) {
   const detail = state === "closed" ? "closed" : hasWorkaround ? "workaround" : "no workaround";
-  return <KnownIssueState state={state} label={`Known issue, ${detail}`} />;
+  return <KnownIssueState state={state} label={`Known issue ${id}, ${detail}`} />;
 }

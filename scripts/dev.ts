@@ -14,7 +14,7 @@ for (const port of [3000, 8787]) {
 }
 
 const servers = [
-  ["next", "dev", "--port", "3000"],
+  ["next", "dev", "--hostname", "localhost", "--port", "3000"],
   ["wrangler", "dev", "--port", "8787"],
 ].map((args) => spawn("pnpm", ["exec", ...args], { stdio: ["ignore", "inherit", "inherit"] }));
 

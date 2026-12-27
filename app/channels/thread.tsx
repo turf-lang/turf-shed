@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { arrangeThread, lastEditable, selectMessages } from "../_lib/chat.ts";
 import type { Message } from "../../src/message.ts";
 import { Chevron } from "../_ui/chevron.tsx";
-import { DecisionState } from "../_ui/decision-state.tsx";
+import { ThreadDecisionState } from "../_ui/decision-state.tsx";
 import { Icon } from "../_ui/icon.tsx";
 import { ThreadKnownIssueState } from "../_ui/known-issue-state.tsx";
 import Link from "../_ui/link.tsx";
@@ -139,11 +139,11 @@ export function Thread({ id, conversation, chat, viewer, target }: Props) {
 function Outcomes({ start: { decisions, knownIssues } }: { start: Message }) {
   return (
     <ul className="thread-outcomes" aria-label="What came of this thread">
-      {decisions.map(({ id, outcome, state }) => (
-        <li key={`decision-${id}`}>
-          <Link className="thread-outcome" href={`/decisions/${id}`}>
-            <DecisionState state={state} />
-            <strong>{outcome}</strong>
+      {decisions.map((decision) => (
+        <li key={`decision-${decision.id}`}>
+          <Link className="thread-outcome" href={`/decisions/${decision.id}`}>
+            <ThreadDecisionState decision={decision} />
+            <strong>{decision.outcome}</strong>
             <Chevron direction="right" />
           </Link>
         </li>
