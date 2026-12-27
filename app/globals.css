@@ -41,7 +41,6 @@ html {
     oklch(0.935 calc(0.012 * var(--tint)) var(--hue)),
     oklch(0.26 calc(0.016 * var(--tint)) var(--hue))
   );
-  --well: light-dark(oklch(0.935 calc(0.012 * var(--tint)) var(--hue)), oklch(0.185 calc(0.011 * var(--tint)) var(--hue)));
   --sheet: light-dark(oklch(0.977 calc(0.005 * var(--tint)) var(--hue)), oklch(0.275 calc(0.019 * var(--tint)) var(--hue)));
   --hover: light-dark(oklch(0.977 calc(0.005 * var(--tint)) var(--hue)), oklch(0.262 calc(0.018 * var(--tint)) var(--hue)));
   --soft: light-dark(oklch(0.932 calc(0.018 * var(--tint)) var(--hue)), oklch(0.335 calc(0.032 * var(--tint)) var(--hue)));
@@ -898,10 +897,13 @@ button.sidebar-link {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 56px;
-  padding-inline: 12px;
-  border: 0;
-  background: var(--well);
+  height: 52px;
+  margin: 0 8px max(8px, env(safe-area-inset-bottom));
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--page);
+  box-shadow: 0 2px 8px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.35));
   color: var(--ink);
   font: 500 1rem / 1.5 var(--text);
   text-align: left;
