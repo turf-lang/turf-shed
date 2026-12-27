@@ -30,7 +30,8 @@ starts once a maintainer has approved the plan.
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (planned)
 14. Replying to a message in the channel itself, with a thread as a separate choice (asked for, plan not agreed yet)
 15. Images in messages, made smaller before they are sent (asked for, plan not agreed yet)
-16. A pure black theme (asked for, plan not agreed yet)
+16. New settings (asked for, plan not agreed yet): a row of themes to slide through, with a pure black one among them, and a
+    choice of fonts. Some fonts come with Shed. Others are named by the member, and a default shows where one is missing
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
 decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
