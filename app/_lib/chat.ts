@@ -50,8 +50,8 @@ export function lastEditable(messages: Message[], viewer: string): Message | und
   return messages.findLast((message) => canEdit(message, viewer));
 }
 
-export function canEdit({ author, agent, handoff, deletedAt }: Message, viewer: string): boolean {
-  return author === viewer && agent === null && handoff === null && !deletedAt;
+export function canEdit({ author, agent, handoff, decisionId, deletedAt }: Message, viewer: string): boolean {
+  return author === viewer && agent === null && handoff === null && decisionId === null && !deletedAt;
 }
 
 /** The channel's own messages when `thread` is null, or one thread's replies, from `oldestId` on. */

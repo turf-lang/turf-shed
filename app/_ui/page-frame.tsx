@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Chevron } from "./chevron.tsx";
 import Link from "./link.tsx";
 
-export function PageFrame({ title, children }: { title: string; children: ReactNode }) {
+export function PageFrame({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <div className="page">
       <header className="pane-header">
@@ -10,6 +10,7 @@ export function PageFrame({ title, children }: { title: string; children: ReactN
           <Chevron direction="left" />
         </Link>
         <p className="pane-title">{title}</p>
+        {action}
       </header>
       <main className="column">{children}</main>
     </div>

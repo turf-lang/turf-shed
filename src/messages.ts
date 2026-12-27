@@ -170,6 +170,11 @@ export async function readThread(
   return { message: toMessage(message), replies: results.reverse().map(toMessage) };
 }
 
+export async function getMessage(db: D1Database, id: number): Promise<Message | null> {
+  const row = await db.prepare(`${SELECT_MESSAGES} WHERE m.id = ?1`).bind(id).first<MessageRow>();
+  return row && toMessage(row);
+}
+
 /** The newest messages and replies that hold every word. Posts that only announce a handoff or a
  * decision are left out, because their words are not anyone's. */
 export async function searchMessages(db: D1Database, words: string[]): Promise<Message[]> {
@@ -204,8 +209,7 @@ export async function postMessage(
   const id = inserted!.results[0]?.id;
   if (id === undefined) return { outcome: "too_many" };
 
-  const message = await db.prepare(`${SELECT_MESSAGES} WHERE m.id = ?1`).bind(id).first<MessageRow>();
-  return { outcome: "posted", message: toMessage(message!) };
+  return { outcome: "posted", message: (await getMessage(db, id))! };
 }
 
 type NewMessage = { channelId: number; threadId: number | null; body: string; mentions: string | null; at: Date };
@@ -308,8 +312,7 @@ export async function editMessage(db: D1Database, memberId: string, id: number, 
     .bind(id, memberId, body, new Date().toISOString(), await mentionedIn(db, body))
     .run();
   if (meta.changes === 0) return null;
-  const message = await db.prepare(`${SELECT_MESSAGES} WHERE m.id = ?1`).bind(id).first<MessageRow>();
-  return toMessage(message!);
+  return getMessage(db, id);
 }
 
 export type PinResult = { outcome: "done"; message: Message } | { outcome: "not_found" } | { outcome: "too_many" };

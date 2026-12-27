@@ -32,9 +32,11 @@ maintainer has approved that exact command.
   shared components, and `_lib/` the data loading and the logic that tests cover.
 - `app/_ui/app-shell.tsx`: the sidebar and chat, which stay in place between all pages.
 - `app/_ui/link.tsx`: the link every page uses, which loads nothing before it is chosen.
+- `app/_ui/viewer.tsx`: who is signed in and the channel names, so that pages do not ask for them again.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
 - `app/channels/`: chat. `use-chat.ts` loads and polls the channel list and the messages.
 - `app/handoffs/`: the handoff list, and a handoff's page or review.
+- `app/decisions/`: the decision list, a decision's page, and the form that proposes or edits one.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
 - `src/mcp.ts`: the MCP server at `/mcp`: its tools, and the instructions agents receive.
 - `src/web-api.ts`: the browser's API under `/api`, for signed-in people. Publishing, discarding, creating

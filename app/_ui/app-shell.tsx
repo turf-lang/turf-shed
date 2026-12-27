@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { getJson } from "../_lib/api.ts";
 import { useApi } from "../_lib/use-api.ts";
 import { useMentionAlerts } from "../_lib/use-mention-alerts.ts";
@@ -18,6 +18,7 @@ import { PeopleProvider, usePeople } from "./people.tsx";
 import { Settings } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
 import { Switcher } from "./switcher.tsx";
+import { ViewerContext } from "./viewer.tsx";
 
 const loadMe = (signal: AbortSignal) => getJson<{ name: string }>("/me", signal);
 
@@ -43,6 +44,13 @@ function Shell({ children }: { children: ReactNode }) {
   const chat = useChat(channel);
   const { channels, conversation, problem } = chat;
   const viewer = me.status === "ready" ? me.data.name : null;
+  const section = pathname.startsWith("/handoffs") ? "handoffs" : pathname.startsWith("/decisions") ? "decisions" : null;
+  const channelNames = channels?.map(({ name }) => name).join(" ") ?? "";
+  // The list is loaded again every few seconds, and the pages only need to know when a name is added.
+  const viewerContext = useMemo(
+    () => ({ name: viewer, isLoading: me.status === "loading", channels: channelNames.split(" ").filter(Boolean) }),
+    [viewer, me.status, channelNames],
+  );
 
   const channelsProblem = problem !== "not-found" && !channels ? problem : null;
   const failure = isChat ? (me.status === "failed" ? me.reason : channelsProblem) : null;
@@ -83,7 +91,7 @@ function Shell({ children }: { children: ReactNode }) {
   }
 
   function openPageMenu(event: MouseEvent<HTMLElement>) {
-    const place = isChat ? (channel === null ? "Shed" : `# ${channel}`) : "Handoffs";
+    const place = isChat ? (channel === null ? "Shed" : `# ${channel}`) : section === "decisions" ? "Decisions" : "Handoffs";
     const items: (MenuItem | false)[] = [
       { label: "Copy link to this page", shortcut: "l", icon: "link", run: () => copyLink(pathname), done: "Link copied" },
       unread.length > 0 && {
@@ -94,9 +102,19 @@ function Shell({ children }: { children: ReactNode }) {
       },
       { label: "Find…", shortcut: "f", icon: "search", run: () => setIsFinding(true) },
       channels !== null && { label: "New channel", shortcut: "n", icon: "plus", run: addChannel },
-      isChat
-        ? { label: "Go to handoffs", shortcut: "h", icon: "handoff", run: () => router.push("/handoffs") }
-        : { label: "Go to channels", shortcut: "h", icon: "thread", run: () => router.push("/") },
+      !isChat && { label: "Go to channels", shortcut: "c", icon: "thread", run: () => router.push("/") },
+      section !== "handoffs" && {
+        label: "Go to handoffs",
+        shortcut: "h",
+        icon: "handoff",
+        run: () => router.push("/handoffs"),
+      },
+      section !== "decisions" && {
+        label: "Go to decisions",
+        shortcut: "d",
+        icon: "decision",
+        run: () => router.push("/decisions"),
+      },
       !isNarrow() && {
         label: isHidden ? "Show sidebar" : "Hide sidebar",
         shortcut: "b",
@@ -135,7 +153,7 @@ function Shell({ children }: { children: ReactNode }) {
           channels={channels}
           open={channel}
           viewer={viewer}
-          isInHandoffs={pathname.startsWith("/handoffs")}
+          section={section}
           markRead={chat.markChannelRead}
           isAdding={isAdding}
           setIsAdding={setIsAdding}
@@ -166,7 +184,7 @@ function Shell({ children }: { children: ReactNode }) {
         {isReady && conversation && threadId !== null && (
           <Thread key={threadId} id={threadId} conversation={conversation} chat={chat} viewer={viewer} />
         )}
-        {children}
+        <ViewerContext value={viewerContext}>{children}</ViewerContext>
       </div>
       <Settings dialog={settings} viewer={viewer} />
       {isFinding && <Switcher channels={channels ?? []} close={() => setIsFinding(false)} />}

@@ -1,8 +1,10 @@
 export const DECISION_LIST_LIMIT = 50;
+export const OUTCOME_LIMIT = 200;
+export const REASON_LIMIT = 10_000;
 
 export type DecisionState = "proposed" | "decided" | "dropped" | "replaced";
 
-export type DecisionLink = Pick<Decision, "id" | "outcome">;
+export type DecisionLink = Pick<Decision, "id" | "outcome" | "owner" | "settledAt">;
 
 /** What a thread shows of the decisions it led to. */
 export type ThreadDecision = Pick<Decision, "id" | "outcome" | "state">;

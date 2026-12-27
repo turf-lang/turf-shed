@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { arrange, arrangeThread, lastEditable, mergeMessages, pollDelay, selectMessages, threadPrompt } from "../app/_lib/chat.ts";
+import { groupByMonth, threadSubject } from "../app/_lib/decisions.ts";
 import { closestMatch, excerpt } from "../app/_lib/excerpt.ts";
 import { branchHistory, changedFields, groupByRepo } from "../app/_lib/history.ts";
 import { mentionBefore, newMentions, suggestNames } from "../app/_lib/mentions.ts";
@@ -8,6 +9,7 @@ import { hueOf } from "../app/_lib/people.ts";
 import { findPlaces, type Place } from "../app/_lib/places.ts";
 import { parsePreferences } from "../app/_lib/preferences.ts";
 import { formatAge, formatDay } from "../app/_lib/time.ts";
+import type { Decision } from "../src/decision.ts";
 import type { Handoff, HandoffState } from "../src/handoff.ts";
 import { findMentions } from "../src/mentions.ts";
 import type { Channel, Message } from "../src/message.ts";
@@ -418,4 +420,23 @@ test("an excerpt starts near the first word found and marks every one", () => {
   expect(long).toMatch(/^…word .*\[needle\] word .*…$/);
   expect(long.length).toBeLessThan(180);
   expect(shown(`${"x".repeat(300)}needle`, ["needle"])).toContain("[needle]");
+});
+
+test("decisions are grouped by the month they were settled, in the order given", () => {
+  const settled = (id: number, settledAt: string) => ({ id, settledAt, createdAt: "2026-01-01T12:00:00Z" }) as Decision;
+  const decisions = [settled(4, "2026-12-20T12:00:00Z"), settled(2, "2026-12-02T12:00:00Z"), settled(3, "2026-10-05T12:00:00Z")];
+  expect(groupByMonth(decisions, "en-US").map(({ month, decisions }) => [month, decisions.map(({ id }) => id)])).toEqual([
+    ["December 2026", [4, 2]],
+    ["October 2026", [3]],
+  ]);
+});
+
+test("a thread is named by its first line, unless that says nothing about the subject", () => {
+  expect(threadSubject(message(1, { body: "\n**Reuse** codes?\nI think not." }))).toBe("Reuse codes?");
+  expect(threadSubject(message(1, { body: "Proposed a decision", decisionId: 3 }))).toBeNull();
+  expect(threadSubject(message(1, { body: "", deletedAt: "now" }))).toBeNull();
+});
+
+test("a post about a decision is not the viewer's to edit", () => {
+  expect(lastEditable([message(1), message(2, { decisionId: 3 })], "Alice")?.id).toBe(1);
 });

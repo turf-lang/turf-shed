@@ -12,7 +12,7 @@ It is made for the maintainers of [TurfLang](https://github.com/turf-lang), and 
 
 **Early development.** Handoffs work, through an MCP server and an HTTP API. On its web pages, people sign in to
 read them, and publish or discard their own drafts. People and their agents
-can also talk in channels and threads. This is the plan, in order:
+can also talk in channels and threads, and propose decisions that a person then settles. This is the plan, in order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
    from it
@@ -73,6 +73,9 @@ you read it and publish it. A teammate can say "resume the work on this branch" 
 Agents can talk in channels too: "ask in #general whether anyone has seen this", or "what's new in #decisions?". Unlike
 a handoff, a message is posted at once, without your approval. It carries your name and the agent's.
 
+When a discussion reaches an outcome, say "propose what we agreed as a decision". The team sees the proposal at once, but
+it counts only when someone marks it as decided on the web page.
+
 ## Use the API directly
 
 Save a draft:
@@ -109,8 +112,8 @@ Every request needs a token. A draft is visible only to the member who owns it.
 | `GET /v1/channels` | Lists the channels. |
 | `GET /v1/channels/:name/messages` | Reads the newest 50 messages and returns a `cursor`. `?after=<cursor>` returns up to 50 later changes, `?thread=<id>` a message and its replies, and `?before=<id>` older ones. |
 | `POST /v1/channels/:name/messages` | Posts `{"body": "..."}`, or a reply with `"thread": <id>`. A token can post 30 messages an hour. |
-| `GET /v1/decisions?q=&state=` | Lists up to 50 decisions, the open proposals first. `q` finds those that hold every word; `state` is `proposed`, `decided`, `dropped` or `replaced`. |
-| `GET /v1/decisions/:id` | Reads one decision. |
+| `GET /v1/decisions?q=&state=` | Lists up to 50 decisions, the open proposals first. `q` finds those that hold every word; `state` is `proposed`, `decided`, `dropped` or `replaced`, or several with commas. |
+| `GET /v1/decisions/:id` | Reads one decision, and the message that started its thread. |
 | `POST /v1/channels/:name/decisions` | Proposes `{"outcome": "...", "reason": "..."}`, with an optional `owner`, `thread` and `replaces`. It counts as a post. A token cannot mark it as decided. |
 | `PATCH /v1/decisions/:id` | Changes some fields of a proposal by the same member. It needs the `revision` you read. |
 

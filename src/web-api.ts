@@ -1,7 +1,18 @@
 import { Hono } from "hono";
 import { type LoggedInEnv, requireLogin } from "./auth.ts";
+import { parseSettlement } from "./decision-input.ts";
+import { CHANGE_ERRORS, recordDecision, settleProposal } from "./decisions.ts";
 import { discardDraft, publishDraft, searchHandoffs } from "./handoffs.ts";
-import { channelRoutes, draftNotFound, handleError, limitBody, readJson, readRoutes } from "./http.ts";
+import {
+  answerProposal,
+  channelRoutes,
+  decisionRoutes,
+  draftNotFound,
+  handleError,
+  limitBody,
+  readJson,
+  readRoutes,
+} from "./http.ts";
 import { asObject, InputError } from "./input.ts";
 import { listMembers, listPeople, setAbout } from "./members.ts";
 import { PIN_LIMIT } from "./message.ts";
@@ -43,6 +54,29 @@ webApi.get("/members", async (c) => c.json({ members: (await listMembers(c.env.D
 
 webApi.route("/", readRoutes);
 webApi.route("/", channelRoutes);
+webApi.route("/", decisionRoutes);
+
+webApi.post("/decisions/:id/settle", async (c) => {
+  const { state, revision } = parseSettlement(await readJson(c.req.raw));
+  const result = await settleProposal(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")), state, revision);
+  switch (result.outcome) {
+    case "settled":
+      return c.json({ decision: result.decision });
+    case "conflict":
+      return c.json({ error: "Another decision has replaced the same one", current: result.current }, 409);
+    case "not_found":
+      return c.json({ error: CHANGE_ERRORS.not_found }, 404);
+    default:
+      return c.json({ error: CHANGE_ERRORS[result.outcome], decision: result.decision }, 409);
+  }
+});
+
+webApi.post("/channels/:name/decisions/decided", async (c) =>
+  answerProposal(
+    c,
+    await recordDecision(c.env.DB, c.var.actor.memberId, c.req.param("name"), await readJson(c.req.raw)),
+  ),
+);
 
 webApi.get("/search", async (c) => {
   const words = parseSearch(c.req.query("q"));

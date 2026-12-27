@@ -1,16 +1,13 @@
-import type { DecisionState } from "./decision.ts";
+import { type DecisionState, OUTCOME_LIMIT, REASON_LIMIT } from "./decision.ts";
 import { asObject, assertValid, findTextProblems, InputError, isText } from "./input.ts";
 import { parseSearch } from "./search.ts";
-
-const MAX_OUTCOME_LENGTH = 200;
-const MAX_REASON_LENGTH = 10_000;
 
 /** `owner` is a member's name. `replaces` is the id of a decision, or null for none. */
 export type DecisionContent = { outcome: string; reason: string; owner?: string; replaces?: number | null };
 
 const RULES: Record<string, (value: unknown) => string[]> = {
-  outcome: (value) => findProblems("outcome", value, MAX_OUTCOME_LENGTH),
-  reason: (value) => findProblems("reason", value, MAX_REASON_LENGTH),
+  outcome: (value) => findProblems("outcome", value, OUTCOME_LIMIT),
+  reason: (value) => findProblems("reason", value, REASON_LIMIT),
   owner: (value) => (isText(value) ? [] : ["owner must be the name of a member"]),
   replaces: (value) =>
     value === null || Number.isSafeInteger(value) ? [] : ["replaces must be the id of a decision, or null"],
@@ -30,13 +27,23 @@ export function parseProposalChanges(input: unknown): Partial<DecisionContent> &
 
 export const DECISION_STATES: readonly DecisionState[] = ["proposed", "decided", "dropped", "replaced"];
 
-/** Without a state, a search covers every decision, and a plain list only the proposed and decided ones. */
+export function parseSettlement(input: unknown): { state: "decided" | "dropped"; revision: number } {
+  const { state, revision } = asObject(input);
+  assertValid([
+    ...(state === "decided" || state === "dropped" ? [] : ["state must be decided or dropped"]),
+    ...RULES.revision!(revision),
+  ]);
+  return { state, revision } as { state: "decided" | "dropped"; revision: number };
+}
+
+/** Takes one state, or several with commas between them. Without a state, a search covers every decision, and a plain list only the proposed and decided ones. */
 export function parseDecisionFilter({ state, q }: { state?: unknown; q?: unknown }): [DecisionState[], string[]] {
-  if (state !== undefined && !DECISION_STATES.includes(state as DecisionState)) {
+  const states = state === undefined ? undefined : (String(state).split(",") as DecisionState[]);
+  if (states?.some((one) => !DECISION_STATES.includes(one))) {
     throw new InputError([`state must be one of: ${DECISION_STATES.join(", ")}`]);
   }
   const words = q === undefined ? [] : parseSearch(q);
-  if (state !== undefined) return [[state as DecisionState], words];
+  if (states) return [states, words];
   return [words.length > 0 ? [...DECISION_STATES] : ["proposed", "decided"], words];
 }
 

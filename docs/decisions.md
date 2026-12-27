@@ -61,7 +61,7 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
 1. Load a page only when someone opens it (done)
 2. Tables and rules (done)
 3. `/v1` and the MCP tools (done)
-4. The browser API, the list, a decision's page and the form
+4. The browser API, the list, a decision's page and the form (done)
 5. Decisions in threads and channels, and the sidebar count
 6. Decisions in Ctrl+K
 7. Deployment
@@ -235,6 +235,8 @@ Piece 4 is built in steps, with a review after each. Its screens were designed a
 - **The next step is the headline**, in lists and on pages, because it is what someone picking up work needs first.
 - **The list groups handoffs by repo**, and asks for drafts separately, so published handoffs never crowd them out.
 - **"Blocked" means the blockers field has text**, so agents are told to leave it empty when nothing is blocking.
+- **Open proposals come first on the decisions page**, and the ones you own stand out, because they wait for you. Replaced and
+  dropped decisions load only when someone asks for them.
 - **Settings open from your name and are saved in the browser**: colour, light or dark, and what Enter does. The server does
   not need to know them, so they do not follow you to another device.
 - **The sidebar can be hidden**, from its button, the menu or Ctrl+B. It goes completely, because channel names cannot be

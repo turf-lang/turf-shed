@@ -5,10 +5,10 @@ import type { Decision } from "./decision.ts";
 import type { Handoff } from "./handoff.ts";
 import { parseState } from "./handoff-input.ts";
 import { parseDecisionFilter } from "./decision-input.ts";
-import { CHANGE_ERRORS, changeProposal, getDecision, listDecisions, proposeDecision } from "./decisions.ts";
+import { CHANGE_ERRORS, changeProposal, getDecision, listDecisions, type ProposeResult, proposeDecision } from "./decisions.ts";
 import { getHandoff, listHandoffs } from "./handoffs.ts";
 import { InputError } from "./input.ts";
-import { listChannels, NO_SUCH_MESSAGES, POST_ERRORS, postMessage, readMessages } from "./messages.ts";
+import { getMessage, listChannels, NO_SUCH_MESSAGES, POST_ERRORS, postMessage, readMessages } from "./messages.ts";
 
 export const limitBody = bodyLimit({
   maxSize: MAX_BODY_BYTES,
@@ -53,14 +53,18 @@ decisionRoutes.get("/decisions", async (c) =>
 
 decisionRoutes.get("/decisions/:id", async (c) => {
   const decision = await getDecision(c.env.DB, Number(c.req.param("id")));
-  return decision ? c.json({ decision }) : c.json({ error: "There is no decision with this id" }, 404);
+  if (!decision) return c.json({ error: "There is no decision with this id" }, 404);
+  return c.json({ decision, thread: await getMessage(c.env.DB, decision.threadId) });
 });
 
 decisionRoutes.post("/channels/:name/decisions", async (c) => {
-  const result = await proposeDecision(c.env.DB, c.var.actor, c.req.param("name"), await readJson(c.req.raw));
+  return answerProposal(c, await proposeDecision(c.env.DB, c.var.actor, c.req.param("name"), await readJson(c.req.raw)));
+});
+
+export function answerProposal(c: Context, result: ProposeResult) {
   if (result.outcome === "saved") return c.json(withDecisionUrl(result.decision, c.req.url), 201);
   return c.json({ error: POST_ERRORS[result.outcome] }, result.outcome === "too_many" ? 429 : 404);
-});
+}
 
 decisionRoutes.patch("/decisions/:id", async (c) => {
   const result = await changeProposal(c.env.DB, c.var.actor, Number(c.req.param("id")), await readJson(c.req.raw));

@@ -40,16 +40,22 @@ export const CHANGE_ERRORS: Record<Refusal["outcome"], string> = {
 type DecisionRow = Omit<Decision, "replaces" | "replacedBy"> & {
   replacesId: number | null;
   replacesOutcome: string;
+  replacesOwner: string;
+  replacesSettledAt: string;
   replacedById: number | null;
   replacedByOutcome: string;
+  replacedByOwner: string;
+  replacedBySettledAt: string;
 };
 
 const SELECT_DECISIONS = `
   SELECT
     d.id, d.outcome, d.reason, o.name AS owner, a.name AS author, d.agent,
     ${DECISION_STATE} AS state,
-    older.id AS replacesId, older.outcome AS replacesOutcome,
-    newer.id AS replacedById, newer.outcome AS replacedByOutcome,
+    older.id AS replacesId, older.outcome AS replacesOutcome, older_owner.name AS replacesOwner,
+    older.settled_at AS replacesSettledAt,
+    newer.id AS replacedById, newer.outcome AS replacedByOutcome, newer_owner.name AS replacedByOwner,
+    newer.settled_at AS replacedBySettledAt,
     c.name AS channel, d.thread_id AS threadId, d.revision,
     d.created_at AS createdAt, d.edited_at AS editedAt, e.name AS editedBy, d.edited_agent AS editedAgent,
     d.settled_at AS settledAt, s.name AS settledBy
@@ -61,7 +67,9 @@ const SELECT_DECISIONS = `
   LEFT JOIN members e ON e.id = d.edited_by
   LEFT JOIN members s ON s.id = d.settled_by
   LEFT JOIN decisions older ON older.id = d.replaces
-  LEFT JOIN decisions newer ON newer.replaces = d.id AND newer.state = 'decided'`;
+  LEFT JOIN members older_owner ON older_owner.id = older.owner_id
+  LEFT JOIN decisions newer ON newer.replaces = d.id AND newer.state = 'decided'
+  LEFT JOIN members newer_owner ON newer_owner.id = newer.owner_id`;
 
 /** True when a decision can still be replaced, or when there is none to replace. `id` is SQL, and can name a column of the
  * `decisions` row around it. */
@@ -72,11 +80,24 @@ const canReplace = (id: string) => `(${id} IS NULL OR (
 
 const NEXT_ID = "(SELECT COALESCE(MAX(id), 0) + 1 FROM decisions)";
 
-const toDecision = ({ replacesId, replacesOutcome, replacedById, replacedByOutcome, ...row }: DecisionRow): Decision => ({
-  ...row,
-  replaces: replacesId === null ? null : { id: replacesId, outcome: replacesOutcome },
-  replacedBy: replacedById === null ? null : { id: replacedById, outcome: replacedByOutcome },
-});
+function toDecision(row: DecisionRow): Decision {
+  const {
+    replacesId, replacesOutcome, replacesOwner, replacesSettledAt,
+    replacedById, replacedByOutcome, replacedByOwner, replacedBySettledAt,
+    ...decision
+  } = row;
+  return {
+    ...decision,
+    replaces:
+      replacesId === null
+        ? null
+        : { id: replacesId, outcome: replacesOutcome, owner: replacesOwner, settledAt: replacesSettledAt },
+    replacedBy:
+      replacedById === null
+        ? null
+        : { id: replacedById, outcome: replacedByOutcome, owner: replacedByOwner, settledAt: replacedBySettledAt },
+  };
+}
 
 export async function getDecision(db: D1Database, id: number): Promise<Decision | null> {
   const row = await db.prepare(`${SELECT_DECISIONS} WHERE d.id = ?1`).bind(id).first<DecisionRow>();
