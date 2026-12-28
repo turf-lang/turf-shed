@@ -753,7 +753,8 @@ How it works:
   shows, so there is none on phones, nor in Firefox, which does not let a page draw one. The @ list has none, because it would take
   room from the names, and neither do images opened large.
 - **Jumps are instant.** Opening a channel or a found message shows it at once, instead of scrolling past everything in between.
-  "New messages" glides, but over one screen at most.
+  Only the arrow back to the newest message glides, over one screen at most. It shows once someone has scrolled up half a screen, and
+  says "New messages" when some arrived.
 - **Notes show the Markdown agents write most**: headings, lists, fenced code, bold, italics and links. The app reads it
   itself, and HTML is never run. A `*` or `_` counts only where it touches a word from
   outside, because both are common in file patterns and names. Lists of handoffs show the words alone.

@@ -2344,9 +2344,34 @@ a.settings-link {
 
 .log-newest {
   position: absolute;
+  right: 20px;
   bottom: 12px;
-  left: 50%;
-  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: max(var(--control), 40px);
+  height: max(var(--control), 40px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: 0 2px 10px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.5));
+  font: 500 0.9375rem / 1.2 var(--text);
+  cursor: pointer;
+}
+
+.log-newest svg {
+  width: 20px;
+  height: 20px;
+}
+
+.log-newest[data-new] {
+  padding: 0 12px 0 16px;
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .empty-channel {
