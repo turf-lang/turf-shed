@@ -7,7 +7,13 @@ const heading = Gabarito({ subsets: ["latin", "latin-ext"], variable: "--font-he
 
 // A browser loads each of these only once it shows it: when a member chooses it, or in the settings.
 const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", preload: false });
-const atkinson = Atkinson_Hyperlegible_Next({ subsets: ["latin", "latin-ext"], variable: "--font-atkinson", preload: false });
+const atkinson = Atkinson_Hyperlegible_Next({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-atkinson",
+  preload: false,
+  // Next.js does not know the size of its letters, and would warn about it with every build.
+  adjustFontFallback: false,
+});
 const jetbrains = JetBrains_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-jetbrains", preload: false });
 const geist = Geist_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-geist", preload: false });
 
