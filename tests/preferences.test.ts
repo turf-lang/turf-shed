@@ -47,14 +47,16 @@ test("a time follows the chosen clock", () => {
 
 type Colours = Record<string, [light: string, dark: string]>;
 
+const coloursIn = (body: string) =>
+  Object.fromEntries(
+    [...body.matchAll(/--([\w-]+): light-dark\((#\w{6}), (#\w{6})\)/g)].map(([, colour, light, dark]) => [colour, [light, dark]]),
+  ) as Colours;
+
 const blocks = new Map(
-  [...themes.matchAll(/\[data-palette="([\w-]+)"\] \{([^}]*)\}/g)].map(([, name, body]) => [
-    name!,
-    Object.fromEntries(
-      [...body!.matchAll(/--([\w-]+): light-dark\((#\w{6}), (#\w{6})\)/g)].map(([, colour, light, dark]) => [colour, [light, dark]]),
-    ) as Colours,
-  ]),
+  [...themes.matchAll(/\[data-palette="([\w-]+)"\] \{([^}]*)\}/g)].map(([, name, body]) => [name!, coloursIn(body!)]),
 );
+/** What a theme has when it does not say otherwise. */
+const shared = coloursIn(/\[data-palette\] \{([^}]*)\}/.exec(themes)![1]!);
 
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((at) => {
@@ -78,6 +80,12 @@ test.each([...blocks].filter(([, colours]) => colours.page))("text can be read i
     for (const ground of ["page", "side", "sheet", "soft"]) {
       for (const text of ["ink", "quiet", "accent"]) {
         expect(contrast(colours[text]![side], colours[ground]![side]), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    for (const kind of ["keyword", "string", "number", "type", "function", "added"]) {
+      const colour = colours[`code-${kind}`] ?? shared[`code-${kind}`]!;
+      for (const ground of ["page", "sheet"]) {
+        expect(contrast(colour[side], colours[ground]![side]), `${kind} on ${ground}`).toBeGreaterThanOrEqual(4.5);
       }
     }
     expect(contrast(colours["on-accent"]![side], colours.accent![side])).toBeGreaterThanOrEqual(4.5);

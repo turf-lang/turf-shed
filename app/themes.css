@@ -1,3 +1,14 @@
+/* The kinds of words in code. Shed's own themes share these. Comments and signs have the colour of quiet text. */
+:root,
+[data-palette] {
+  --code-keyword: light-dark(#255a9b, #8fb8e8);
+  --code-string: light-dark(#7d5600, #e0c08f);
+  --code-number: light-dark(#9c3d6e, #eba3c4);
+  --code-type: light-dark(#0f6a5c, #86cfbd);
+  --code-function: light-dark(#6b46b0, #c3b0f2);
+  --code-added: light-dark(#1f6b2e, #8fd694);
+}
+
 [data-palette="lagoon"] {
   --hue: 205;
 }
@@ -88,6 +99,11 @@
   --on-accent: light-dark(#ffffff, #16161e);
   --panel: light-dark(#2857a7, #496194);
   --panel-quiet: light-dark(#e1e7f3, #e6e9f0);
+  --code-keyword: light-dark(#65359d, #bb9af7);
+  --code-string: light-dark(#385f0d, #9ece6a);
+  --code-number: light-dark(#934e26, #ff9e64);
+  --code-type: light-dark(#006a83, #0db9d7);
+  --code-function: light-dark(#2959aa, #7aa2f7);
 }
 
 [data-palette="github"] {
@@ -104,6 +120,11 @@
   --on-accent: light-dark(#ffffff, #0d1117);
   --panel: light-dark(#0965d1, #295895);
   --panel-quiet: light-dark(#dde9f9, #e1e8f0);
+  --code-keyword: light-dark(#cf222e, #ff7b72);
+  --code-string: light-dark(#0a3069, #a5d6ff);
+  --code-number: light-dark(#0550ae, #79c0ff);
+  --code-type: light-dark(#953800, #ffa657);
+  --code-function: light-dark(#8250df, #d2a8ff);
 }
 
 [data-palette="gruvbox"] {
@@ -120,6 +141,11 @@
   --on-accent: light-dark(#f9f5d7, #1d2021);
   --panel: light-dark(#396a4c, #55734a);
   --panel-quiet: light-dark(#e3eae6, #e7ebe6);
+  --code-keyword: light-dark(#9d0006, #fc6a59);
+  --code-string: light-dark(#746f0d, #b8bb26);
+  --code-number: light-dark(#8f3f71, #d3869b);
+  --code-type: light-dark(#946110, #fabd2f);
+  --code-function: light-dark(#417956, #8ec07c);
 }
 
 [data-palette="catppuccin"] {
@@ -136,6 +162,11 @@
   --on-accent: light-dark(#ffffff, #11111b);
   --panel: light-dark(#7d34dc, #7a6494);
   --panel-quiet: light-dark(#ede3fa, #ece9f0);
+  --code-keyword: light-dark(#8538ea, #cba6f7);
+  --code-string: light-dark(#2f7620, #a6e3a1);
+  --code-number: light-dark(#b24608, #fab387);
+  --code-type: light-dark(#8f5b13, #f9e2af);
+  --code-function: light-dark(#1c5ee1, #89b4fa);
 }
 
 [data-palette="one"] {
@@ -152,6 +183,11 @@
   --on-accent: light-dark(#ffffff, #21252b);
   --panel: light-dark(#3360c2, #3c6a8f);
   --panel-quiet: light-dark(#e2e9f6, #e4eaef);
+  --code-keyword: light-dark(#a626a4, #c77bde);
+  --code-string: light-dark(#3d7a3c, #98c379);
+  --code-number: light-dark(#926401, #d19a66);
+  --code-type: light-dark(#936401, #e5c07b);
+  --code-function: light-dark(#3767d0, #61afef);
 }
 
 [data-palette="nord"] {
@@ -168,6 +204,11 @@
   --on-accent: light-dark(#ffffff, #2e3440);
   --panel: light-dark(#476283, #56767f);
   --panel-quiet: light-dark(#e5e9ee, #e7eced);
+  --code-keyword: light-dark(#556a7f, #98b2cc);
+  --code-string: light-dark(#5b6a4e, #a3be8c);
+  --code-number: light-dark(#7a6176, #c3a5bd);
+  --code-type: light-dark(#536d6c, #8fbcbb);
+  --code-function: light-dark(#4c6c74, #88c0d0);
 }
 
 [data-palette="rose-pine"] {
@@ -184,6 +225,11 @@
   --on-accent: light-dark(#ffffff, #191724);
   --panel: light-dark(#276780, #76648b);
   --panel-quiet: light-dark(#e1eaed, #ece9ef);
+  --code-keyword: light-dark(#286983, #6295aa);
+  --code-string: light-dark(#966421, #f6c177);
+  --code-number: light-dark(#9b5e5b, #ebbcba);
+  --code-type: light-dark(#45767f, #9ccfd8);
+  --code-function: light-dark(#79668e, #c4a7e7);
 }
 
 [data-palette="solarized"] {
@@ -200,4 +246,9 @@
   --on-accent: light-dark(#ffffff, #002b36);
   --panel: light-dark(#1b6497, #3a6f6b);
   --panel-quiet: light-dark(#dfe9f0, #e3ebea);
+  --code-keyword: light-dark(#606e00, #8fa114);
+  --code-string: light-dark(#1e746d, #3ba9a0);
+  --code-number: light-dark(#ba3072, #e176aa);
+  --code-type: light-dark(#826300, #bc951a);
+  --code-function: light-dark(#1e6ca4, #4da0da);
 }
