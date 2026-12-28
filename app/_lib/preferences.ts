@@ -1,9 +1,22 @@
-export const PALETTES = ["turf", "lagoon", "dusk", "plum", "slate"] as const;
-export const APPEARANCES = ["system", "light", "dark"] as const;
+export const OWN_PALETTES = ["turf", "black", "slate", "lagoon", "dusk", "plum", "midnight", "moss", "orchid", "paper"] as const;
+export const EDITOR_PALETTES = [
+  "tokyo-night",
+  "github",
+  "gruvbox",
+  "catppuccin",
+  "one",
+  "nord",
+  "rose-pine",
+  "solarized",
+] as const;
+const PALETTES = [...OWN_PALETTES, ...EDITOR_PALETTES];
+const APPEARANCES = ["system", "light", "dark"] as const;
 const SIDEBARS = ["shown", "hidden"] as const;
 
+export type Palette = (typeof PALETTES)[number];
+
 export type Preferences = {
-  palette: (typeof PALETTES)[number];
+  palette: Palette;
   appearance: (typeof APPEARANCES)[number];
   enterSends: boolean;
   /** Whether the member chose, so that "For you" does not offer notifications again. */

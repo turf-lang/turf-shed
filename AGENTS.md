@@ -44,7 +44,9 @@ maintainer has approved that exact command.
 - `app/_ui/floating-menu.tsx`: a short menu that a button opens, with its keys.
 - `app/_ui/hint.tsx`: the few words that show beside a button when it is pointed at.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
-- `app/_ui/settings.tsx`: the settings and their sections. `app/_ui/profile-editor.tsx`: where a member changes their profile.
+- `app/_ui/settings.tsx`: the settings and their sections. `app/_ui/appearance.tsx`: the themes, whose colours are in
+  `app/themes.css`. `app/_lib/preferences.ts`: every choice that a browser keeps, and its default.
+- `app/_ui/profile-editor.tsx`: where a member changes their profile.
   `app/_ui/picture-box.tsx`: where they place a picture. `app/_lib/placing.ts`: which part of it the circle holds.
   `app/_lib/picture.ts`: opening, cutting and shrinking it.
 - `app/_ui/leak-box.tsx`: the box that finds and removes a leaked key, the button that opens it, and the line it leaves.

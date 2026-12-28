@@ -1,10 +1,12 @@
-import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
+import { type RefObject, useEffect, useId, useRef } from "react";
 import { flushSync } from "react-dom";
-import { APPEARANCES, PALETTES } from "../_lib/preferences.ts";
 import { device, useDevice } from "../_lib/use-device.ts";
 import { savePreferences, usePreferences } from "../_lib/use-preferences.ts";
+import { Appearance } from "./appearance.tsx";
+import { Choices } from "./choices.tsx";
 import { Icon } from "./icon.tsx";
 import { ProfileEditor } from "./profile-editor.tsx";
+import { SettingsGroup } from "./settings-group.tsx";
 import { SignOut } from "./sign-out.tsx";
 
 const TITLES = {
@@ -13,7 +15,12 @@ const TITLES = {
   notifications: "Notifications",
   keyboard: "Keyboard",
 };
-const ICONS = { profile: "person", appearance: "appearance", notifications: "bell", keyboard: "keyboard" } as const;
+const ICONS = {
+  profile: "person",
+  appearance: "appearance",
+  notifications: "bell",
+  keyboard: "keyboard",
+} as const;
 
 export type SettingsSection = keyof typeof TITLES;
 
@@ -107,9 +114,9 @@ export function Settings({ dialog, viewer, section, open }: Props) {
             <Appearance />
           </div>
           <div className="settings-content" hidden={current !== "notifications"}>
-            <Group title="On this device">
+            <SettingsGroup title="On this device">
               <NotificationControls />
-            </Group>
+            </SettingsGroup>
           </div>
           <div className="settings-content" hidden={current !== "keyboard"}>
             <EnterKey />
@@ -120,44 +127,10 @@ export function Settings({ dialog, viewer, section, open }: Props) {
   );
 }
 
-function Appearance() {
-  const { palette, appearance } = usePreferences();
-  return (
-    <>
-      <Group title="Theme">
-        <div className="palettes">
-          {PALETTES.map((name) => (
-            <label key={name} className="palette" data-palette={name}>
-              <input
-                type="radio"
-                name="palette"
-                className="visually-hidden"
-                checked={palette === name}
-                onChange={() => savePreferences({ palette: name })}
-              />
-              <span className="palette-preview" aria-hidden="true" />
-              {capitalize(name)}
-            </label>
-          ))}
-        </div>
-      </Group>
-      <Group title="Light or dark">
-        <Choices
-          name="appearance"
-          options={APPEARANCES.map((value) => ({ value, label: capitalize(value) }))}
-          chosen={appearance}
-          choose={(value) => savePreferences({ appearance: value })}
-        />
-        <p className="quiet">Saved in this browser only.</p>
-      </Group>
-    </>
-  );
-}
-
 function EnterKey() {
   const { enterSends } = usePreferences();
   return (
-    <Group title="Enter key">
+    <SettingsGroup title="Enter key">
       <Choices
         name="enter"
         options={[
@@ -168,7 +141,7 @@ function EnterKey() {
         choose={(value) => savePreferences({ enterSends: value === "send" })}
       />
       <p className="quiet">{enterSends ? "Shift+Enter starts a new line." : "Ctrl+Enter sends, or ⌘+Enter on a Mac."}</p>
-    </Group>
+    </SettingsGroup>
   );
 }
 
@@ -259,44 +232,4 @@ function HomeScreenSteps({ model }: { model: string }) {
       </ol>
     </>
   );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <fieldset className="settings-group">
-      <legend>{title}</legend>
-      {children}
-    </fieldset>
-  );
-}
-
-type ChoicesProps<T extends string> = {
-  name: string;
-  options: { value: T; label: string }[];
-  /** Null until it is known. */
-  chosen: T | null;
-  choose: (value: T) => void;
-};
-
-function Choices<T extends string>({ name, options, chosen, choose }: ChoicesProps<T>) {
-  return (
-    <div className="choices">
-      {options.map(({ value, label }) => (
-        <label key={value} className="choice">
-          <input
-            type="radio"
-            name={name}
-            className="visually-hidden"
-            checked={value === chosen}
-            onChange={() => choose(value)}
-          />
-          {label}
-        </label>
-      ))}
-    </div>
-  );
-}
-
-function capitalize(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1);
 }
