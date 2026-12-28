@@ -27,7 +27,7 @@ starts once a maintainer has approved the plan.
 10. Removing a leaked key from handoffs, decisions, known issues and messages (deployed, being tried by the team)
 11. Reactions: like, dislike, love and funny (deployed, being tried by the team)
 12. Notifications while Shed is closed (deployed, being tried by the team)
-13. Profiles: pictures, a link to GitHub and a background colour that you choose (being built)
+13. Profiles: pictures, a link to GitHub and a background colour that you choose (deployed, being tried by the team)
 14. Replying to a message in the channel itself, with a thread as a separate choice (deployed, being tried by the team)
 15. Images in messages, made smaller before they are sent (asked for, plan not agreed yet)
 16. New settings (asked for, plan not agreed yet): a row of themes to slide through, with a pure black one among them, and a
@@ -144,7 +144,7 @@ Piece 13 is built in steps, with a review after each:
 2. Screen design, approved before any screen is built (done)
 3. The rules, the tables and the browser API, with tests: colours and the GitHub account, then pictures (done)
 4. The screens (done)
-5. Deployment
+5. Deployment (done)
 
 Piece 12 is built in steps, with a review after each:
 
@@ -204,7 +204,7 @@ Piece 14 is built in steps, with a review after each:
 
 ## Profiles
 
-Agreed and built, and not deployed yet.
+Agreed, built and deployed.
 
 - **A member can add a picture, the name of their GitHub account and a colour.** Each is optional. An agent can set none of them,
   and an agent has no picture.
