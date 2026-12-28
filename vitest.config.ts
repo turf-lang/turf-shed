@@ -15,5 +15,9 @@ export default defineConfig({
       },
     })),
   ],
-  test: { setupFiles: ["./tests/apply-migrations.ts"] },
+  test: {
+    setupFiles: ["./tests/apply-migrations.ts"],
+    // Each worker starts a Workers runtime. One for every core can use up the memory of a small computer and freeze it.
+    maxWorkers: 2,
+  },
 });
