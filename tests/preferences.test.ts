@@ -1,6 +1,49 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import themes from "../app/themes.css?raw";
-import { EDITOR_PALETTES, OWN_PALETTES } from "../app/_lib/preferences.ts";
+import {
+  cleanFontName,
+  EDITOR_PALETTES,
+  holdPreferences,
+  KEY,
+  MAX_FONT_NAME,
+  OWN_PALETTES,
+  parsePreferences,
+  PREFERENCES_SCRIPT,
+  showPreferences,
+} from "../app/_lib/preferences.ts";
+import { formatTime } from "../app/_lib/time.ts";
+
+afterEach(() => holdPreferences(parsePreferences(null)));
+
+test("the name of a font cannot end its style early", () => {
+  expect(cleanFontName('  Fira"; } body { color: red \\ \n')).toBe("Fira; } body { color: red");
+  expect(cleanFontName("x".repeat(200))).toHaveLength(MAX_FONT_NAME);
+  expect(cleanFontName(7)).toBe("");
+});
+
+test("the page shows every choice, and the script before the first paint knows them all", () => {
+  const dataset: Record<string, string> = {};
+  const style: Record<string, string> = {};
+  const html = { dataset, style: { setProperty: (name: string, value: string) => void (style[name] = value) } };
+  const chosen = { palette: "nord", textFont: "named", textFontName: "Fira Sans", headingFontName: "Lora", clock: "24" };
+  showPreferences(html, parsePreferences(JSON.stringify(chosen)));
+  expect(dataset).toMatchObject({ palette: "nord", textFont: "named", codeFont: "commit", clock: "24" });
+  expect(style).toEqual({ "--named-text": '"Fira Sans"', "--named-heading": '"Lora"', "--named-code": "" });
+  for (const name of [KEY, ...Object.keys(dataset), ...Object.keys(style)]) expect(PREFERENCES_SCRIPT).toContain(`"${name}"`);
+});
+
+test("a time follows the chosen clock", () => {
+  const afternoon = new Date(2026, 0, 1, 14, 5).toISOString();
+  const midnight = new Date(2026, 0, 1, 0, 5).toISOString();
+  const choose = (clock: string) => holdPreferences(parsePreferences(JSON.stringify({ clock })));
+  expect(formatTime(afternoon, "en-US")).toMatch(/^2:05\sPM$/);
+  expect(formatTime(afternoon, "de-DE")).toBe("14:05");
+  choose("24");
+  expect(formatTime(afternoon, "en-US")).toBe("14:05");
+  expect(formatTime(midnight, "en-US")).toBe("00:05");
+  choose("12");
+  expect(formatTime(afternoon, "de-DE")).toMatch(/2:05\sPM$/);
+});
 
 type Colours = Record<string, [light: string, dark: string]>;
 

@@ -1,23 +1,12 @@
 import { useSyncExternalStore } from "react";
-import { DEFAULTS, KEY, parsePreferences, type Preferences } from "./preferences.ts";
+import { DEFAULTS, holdPreferences, KEY, parsePreferences, type Preferences, readPreferences, showPreferences } from "./preferences.ts";
 
-let current: Preferences | null = null;
 const listeners = new Set<() => void>();
-
-export function readPreferences(): Preferences {
-  if (current) return current;
-  try {
-    current = parsePreferences(localStorage.getItem(KEY));
-  } catch {
-    current = DEFAULTS;
-  }
-  return current;
-}
 
 export function savePreferences(change: Partial<Preferences>) {
   update({ ...readPreferences(), ...change });
   try {
-    localStorage.setItem(KEY, JSON.stringify(current));
+    localStorage.setItem(KEY, JSON.stringify(readPreferences()));
   } catch {}
 }
 
@@ -25,11 +14,14 @@ export function usePreferences(): Preferences {
   return useSyncExternalStore(subscribe, readPreferences, () => DEFAULTS);
 }
 
+/** For a component on a page that shows a time of day, so that it changes as soon as the member picks another clock. */
+export function useClock() {
+  usePreferences();
+}
+
 function update(next: Preferences) {
-  current = next;
-  document.documentElement.dataset.palette = next.palette;
-  document.documentElement.dataset.appearance = next.appearance;
-  document.documentElement.dataset.sidebar = next.sidebar;
+  holdPreferences(next);
+  showPreferences(document.documentElement, next);
   for (const listener of listeners) listener();
 }
 

@@ -6,18 +6,21 @@ import { Appearance } from "./appearance.tsx";
 import { Choices } from "./choices.tsx";
 import { Icon } from "./icon.tsx";
 import { ProfileEditor } from "./profile-editor.tsx";
+import { Reading } from "./reading.tsx";
 import { SettingsGroup } from "./settings-group.tsx";
 import { SignOut } from "./sign-out.tsx";
 
 const TITLES = {
   profile: "Your profile",
   appearance: "Appearance",
+  reading: "Reading",
   notifications: "Notifications",
   keyboard: "Keyboard",
 };
 const ICONS = {
   profile: "person",
   appearance: "appearance",
+  reading: "reading",
   notifications: "bell",
   keyboard: "keyboard",
 } as const;
@@ -112,6 +115,9 @@ export function Settings({ dialog, viewer, section, open }: Props) {
           )}
           <div className="settings-content" hidden={current !== "appearance"}>
             <Appearance />
+          </div>
+          <div className="settings-content" hidden={current !== "reading"}>
+            <Reading />
           </div>
           <div className="settings-content" hidden={current !== "notifications"}>
             <SettingsGroup title="On this device">

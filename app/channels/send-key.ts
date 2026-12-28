@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from "react";
-import { readPreferences } from "../_lib/use-preferences.ts";
+import { readPreferences } from "../_lib/preferences.ts";
 
 /** Whether this key press sends what is typed, by the reader's own choice of what Enter does. */
 export function isSendKey(event: KeyboardEvent): boolean {

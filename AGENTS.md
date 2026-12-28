@@ -45,7 +45,8 @@ maintainer has approved that exact command.
 - `app/_ui/hint.tsx`: the few words that show beside a button when it is pointed at.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
 - `app/_ui/settings.tsx`: the settings and their sections. `app/_ui/appearance.tsx`: the themes, whose colours are in
-  `app/themes.css`. `app/_lib/preferences.ts`: every choice that a browser keeps, and its default.
+  `app/themes.css`. `app/_ui/reading.tsx`: fonts, sizes, spacing and the clock. `app/_lib/preferences.ts`: every choice that a
+  browser keeps, and its default. `app/_fonts/`: the fonts that Shed brings.
 - `app/_ui/profile-editor.tsx`: where a member changes their profile.
   `app/_ui/picture-box.tsx`: where they place a picture. `app/_lib/placing.ts`: which part of it the circle holds.
   `app/_lib/picture.ts`: opening, cutting and shrinking it.

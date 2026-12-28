@@ -3,6 +3,7 @@ import type { Handoff } from "../../src/handoff.ts";
 import { changedFields } from "../_lib/history.ts";
 import { parseNotes } from "../_lib/notes.ts";
 import { formatAge, formatMoment } from "../_lib/time.ts";
+import { useClock } from "../_lib/use-preferences.ts";
 import { Avatar } from "./avatar.tsx";
 import { KeyRemoved } from "./leak-box.tsx";
 import { Notes } from "./notes.tsx";
@@ -20,6 +21,7 @@ type Props = {
 };
 
 export function HandoffSheet({ handoff, before = handoff, headingLevel: Heading = "h1" }: Props) {
+  useClock();
   const { number, author, agent, repo, branch, next, publishedAt, updatedAt } = handoff;
   const changed = new Set(changedFields(before, handoff));
   const [first, ...others] = parseNotes(next);

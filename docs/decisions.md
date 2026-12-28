@@ -30,8 +30,7 @@ starts once a maintainer has approved the plan.
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (deployed, being tried by the team)
 14. Replying to a message in the channel itself, with a thread as a separate choice (deployed, being tried by the team)
 15. Images in messages, made smaller before they are sent (deployed, being tried by the team)
-16. New settings (asked for, plan not agreed yet): a row of themes to slide through, with a pure black one among them, and a
-    choice of fonts. Some fonts come with Shed. Others are named by the member, and a default shows where one is missing
+16. New settings: themes to slide through, a choice of fonts, and the size and space of messages (built, not deployed yet)
 17. Code in the colours of its language, when the three backticks that open it name one, such as ```` ```rust ```` (asked for,
     plan not agreed yet)
 18. Swiping on phones, as messaging apps do (asked for, plan not agreed yet): one swipe opens the list of channels, and a swipe to
@@ -217,9 +216,8 @@ Agreed, built and deployed.
   the middle would be simpler, but it often cuts off a face.
 - **One "Save" covers the whole profile**, and a preview shows what others will see. In the settings, "Colour" becomes "Theme", so
   that it is not confused with the colour of the profile.
-- **The settings are split into sections**, and one shows at a time: your profile, appearance, notifications and, on computers, the
-  keyboard. They stand in a sidebar on a computer. On a phone they come first, and each opens with a back arrow. More themes and
-  fonts wait for piece 16.
+- **The settings are split into sections**, and one shows at a time: your profile, appearance, reading, notifications and, on
+  computers, the keyboard. They stand in a sidebar on a computer. On a phone they come first, and each opens with a back arrow.
 - **The browser makes the picture small before it sends it:** a square JPEG of 256 pixels, at most 40 KB. Drawing it again also
   drops what a camera adds, such as the place. The server checks the size and the type.
 - **Pictures are stored in D1, in a table of their own.** R2 would need a subscription with a way to pay, even inside its free
@@ -332,6 +330,35 @@ How it works:
   again. The other way round, a file could stay behind with nothing that leads to it.
 - **`pnpm backup` copies the images too**, because an export of D1 does not hold them. As with text, a copy keeps what is deleted
   later.
+
+## New settings
+
+Built, not deployed yet. What people get:
+
+- **Themes stand in two rows to slide through**, Shed's own and those from code editors. Each is a small picture of Shed.
+  Sliding only looks, and choosing one changes the whole app at once.
+- **Shed's own are** Turf, Black, Slate, Lagoon, Dusk, Plum, Midnight, Moss, Orchid and Paper. **From code editors:** Tokyo
+  Night, GitHub, Gruvbox, Catppuccin, One, Nord, Rosé Pine and Solarized.
+- **Every theme has a light and a dark side**, so "light or dark" stays a choice of its own and works with all of them.
+- **Black is a theme, and not a switch for every theme.** Its dark side has a background of `#000`, and its light side is white
+  and grey.
+- **A new section, "Reading"**, has the fonts for text, headings and code, the size of the text, the space between messages, and
+  a clock of 12 or 24 hours. A heading and a message at its top show each choice.
+- **Shed brings some fonts:** Albert Sans, Inter and Atkinson Hyperlegible for text, Gabarito for headings, and Commit Mono,
+  JetBrains Mono and Geist Mono for code. The device's own font can be chosen too.
+- **Headings have a font of their own**, which stays when the text gets another one. "Same as text" joins the two. Small titles,
+  such as the name of a channel, are in the text font until a member chooses a font for headings.
+- **A member can type the name of any font installed on their device.** Where it is missing, Shed says so and shows its own.
+- **Left out for now:** colours that members mix themselves and pictures as a background, which easily make text hard to read.
+
+How it works:
+
+- **Settings stay in the browser they were made in.** A size or a font that suits a computer can be wrong on a phone.
+- **The colours of an editor theme come from what its maker publishes.** Where text would be hard to read, only its lightness
+  changes, until it has a contrast of 4.5 to 1. The strongest colour of a theme is never orange or red, because those mean a
+  warning.
+- **A typed name never loads a font from another site**, which would learn who reads. Shed serves its own fonts, and a browser
+  loads one only when it shows it.
 
 ## Architecture
 
@@ -649,9 +676,9 @@ How it works:
   manages the tokens of their own agents on "For you".
 - **turf-shed is laid out like Discord**, because the team already knows it: a sidebar that stays on every page, panes that
   touch and differ by shade, and compact rows. Corners are 4px, or 8px on cards; only people's avatars are round.
-- **The app is a muted green unless someone picks another colour.** Every shade comes from one hue, so the palettes differ in
-  hue and not in contrast. None is orange or red, because those mean a warning or a discard. The strongest colour marks the
-  draft waiting for approval. Headings are set in Gabarito, code in Commit Mono and everything else in Albert Sans.
+- **The app is a muted green unless someone picks another theme.** The strongest colour marks the draft waiting for approval, and is
+  never orange or red, because those mean a warning or a discard. Unless someone picks another font, headings are set in Gabarito,
+  code in Commit Mono and everything else in Albert Sans.
 - **Icons are Phosphor's**, in its regular weight, and bold where they are drawn small. We copy the shapes we use instead of
   adding its package. The sign for Claude stays our own.
 - **The app calls itself Shed.** The navigation shows only that word. The project, its repository and the MCP
@@ -665,7 +692,7 @@ How it works:
   dropped decisions load only when someone asks for them.
 - **The sidebar counts the proposals you own**, in the request an open page already repeats, so the count costs no request of
   its own.
-- **Settings open from your name and are saved in the browser**: colour, light or dark, and what Enter does. The server does
+- **Settings open from your name and are saved in the browser**: colours, fonts, spacing, the clock and what Enter does. The server does
   not need to know them, so they do not follow you to another device.
 - **The sidebar can be hidden**, from its button, the menu or Ctrl+B. It goes completely, because channel names cannot be
   read in a narrow strip, and its button shows a dot when something is unread. On a phone it is a screen of its own.

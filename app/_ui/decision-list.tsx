@@ -2,6 +2,7 @@ import type { Decision } from "../../src/decision.ts";
 import type { Person } from "../../src/person.ts";
 import { shownName } from "../_lib/people.ts";
 import { formatAge, formatDate, formatMoment } from "../_lib/time.ts";
+import { useClock } from "../_lib/use-preferences.ts";
 import { Avatar } from "./avatar.tsx";
 import { Chevron } from "./chevron.tsx";
 import { copyLink, openInNewTab, useContextMenu } from "./context-menu.tsx";
@@ -24,6 +25,7 @@ export function DecisionList({ decisions }: { decisions: Decision[] }) {
 }
 
 export function DecisionRow({ decision, about, moment }: { decision: Row; about: string; moment: string }) {
+  useClock();
   const { id, outcome, owner } = decision;
   const openMenu = useContextMenu();
   const path = `/decisions/${id}`;

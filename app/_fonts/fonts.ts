@@ -1,9 +1,15 @@
-import { Albert_Sans, Gabarito } from "next/font/google";
+import { Albert_Sans, Atkinson_Hyperlegible_Next, Gabarito, Geist_Mono, Inter, JetBrains_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import "./commit-mono.css";
 
 const text = Albert_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-text" });
 const heading = Gabarito({ subsets: ["latin", "latin-ext"], variable: "--font-heading" });
+
+// A browser loads each of these only once it shows it: when a member chooses it, or in the settings.
+const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", preload: false });
+const atkinson = Atkinson_Hyperlegible_Next({ subsets: ["latin", "latin-ext"], variable: "--font-atkinson", preload: false });
+const jetbrains = JetBrains_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-jetbrains", preload: false });
+const geist = Geist_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-geist", preload: false });
 
 // The font also draws digits, for keycap emoji. The range keeps it away from ordinary text, and unloaded until needed.
 const emoji = localFont({
@@ -21,4 +27,4 @@ const emoji = localFont({
 });
 
 /** Belongs on the `html` element. */
-export const FONT_CLASSES = [text, heading, emoji].map((font) => font.variable).join(" ");
+export const FONT_CLASSES = [text, heading, inter, atkinson, jetbrains, geist, emoji].map((font) => font.variable).join(" ");

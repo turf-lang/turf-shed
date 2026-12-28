@@ -1,3 +1,5 @@
+import { readPreferences } from "./preferences.ts";
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
@@ -21,7 +23,7 @@ export function formatDaysUntil(iso: string, now = new Date(), locale?: string):
 }
 
 export function formatMoment(iso: string): string {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", hourCycle: hourCycle() }).format(new Date(iso));
 }
 
 export function formatDate(iso: string): string {
@@ -29,7 +31,7 @@ export function formatDate(iso: string): string {
 }
 
 export function formatTime(iso: string, locale?: string): string {
-  return new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(iso));
+  return new Intl.DateTimeFormat(locale, { timeStyle: "short", hourCycle: hourCycle() }).format(new Date(iso));
 }
 
 export function formatDay(iso: string, now = new Date(), locale?: string): string {
@@ -38,6 +40,11 @@ export function formatDay(iso: string, now = new Date(), locale?: string): strin
   if (days === 0) return "Today";
   if (days === 1) return "Yesterday";
   return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(then);
+}
+
+/** The member's choice, or undefined for what the device does. */
+function hourCycle(): "h12" | "h23" | undefined {
+  return ({ device: undefined, "12": "h12", "24": "h23" } as const)[readPreferences().clock];
 }
 
 function calendarDay(date: Date): number {

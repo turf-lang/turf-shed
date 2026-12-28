@@ -266,5 +266,6 @@ Emoji are from [Twemoji](https://github.com/jdecked/twemoji), licensed under
 [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [font](https://github.com/mrdrogdrog/twemoji-color-font)
 that carries them is under the [SIL Open Font License](app/_fonts/twemoji-LICENSE.txt).
 
-The themes from code editors use the colors that Tokyo Night, GitHub, Gruvbox, Catppuccin, One, Nord, Rosé Pine and Solarized
-publish.
+The text, heading and code fonts are under the same license: Albert Sans, Gabarito, Inter, Atkinson Hyperlegible Next, Commit Mono,
+JetBrains Mono and Geist Mono. The themes from code editors use the colors that Tokyo Night, GitHub, Gruvbox, Catppuccin, One,
+Nord, Rosé Pine and Solarized publish.
