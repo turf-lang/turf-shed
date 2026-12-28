@@ -1,5 +1,10 @@
 export const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
+/** Returns nothing when there is no such member. */
+export function renameMember(member: string, name: string): string {
+  return `UPDATE members SET name = ${quote(name)} WHERE name = ${quote(member)} RETURNING name`;
+}
+
 /** One string, so that D1 runs it all or not at all. The first statement returns the member, or nothing when there is no
  * such member, with how many tokens still worked. */
 export function removeAccess(member: string, now: Date): string {

@@ -214,6 +214,9 @@ Members connect their agents as described above, with `https://<your domain>/mcp
 because anyone who has it can read the team's handoffs and channels, and write as that member. To cut off a token, find its id with
 `pnpm admin list-tokens --remote`, then run `pnpm admin revoke-token <id> --remote`.
 
+To change a member's name, run `pnpm admin rename-member <member> <new name> --remote`. Everything they wrote shows the new name, and
+their sign-in and tokens keep working. Only an `@` with the old name in an older message stays as it was typed.
+
 When someone leaves the team, run `pnpm admin remove-access <member> --remote`. It stops their sign-in and all their agents'
 tokens at once, and keeps their messages and handoffs. Then remove their email from the **Allow** policy in Cloudflare
 Access.
