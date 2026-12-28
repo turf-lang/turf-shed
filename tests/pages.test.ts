@@ -146,6 +146,8 @@ function message(id: number, changes: Partial<Message> = {}): Message {
     editedAt: null,
     pinnedAt: null,
     pinnedBy: null,
+    images: [],
+    isOnlyImages: false,
     deletedAt: null,
     redactedAt: null,
     redactedBy: null,

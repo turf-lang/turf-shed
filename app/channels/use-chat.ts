@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Channel, type Message, MESSAGE_PAGE, type ReactionKind } from "../../src/message.ts";
 import type { Topic } from "../../src/signal.ts";
-import { deleteMessage, editMessage, getJson, markRead, type Place, postMessage, setPinned, setReaction } from "../_lib/api.ts";
+import { deleteMessage, editMessage, getJson, markRead, type Place, postImages, postMessage, setPinned, setReaction } from "../_lib/api.ts";
 import { listenForActivity } from "../_lib/activity.ts";
 import { isQuiet, type Messages, mergeMessages, newestId, newsDelay, pollDelay } from "../_lib/chat.ts";
+import type { SmallImage } from "../_lib/images.ts";
 import { rememberChannel } from "../_lib/last-channel.ts";
 import { live } from "../_lib/live.ts";
 import { type FailureReason, failureReason } from "../_lib/use-api.ts";
@@ -219,7 +220,8 @@ export function useChat(channel: string | null) {
   }, [change]);
 
   const post = useCallback(
-    async (name: string, body: string, place: Place) => receive(name, [await postMessage(name, body, place)]),
+    async (name: string, body: string, place: Place, images: SmallImage[]) =>
+      receive(name, [await (images.length > 0 ? postImages(name, body, place, images) : postMessage(name, body, place))]),
     [receive],
   );
 
@@ -242,7 +244,7 @@ export function useChat(channel: string | null) {
     async (message: Message) => {
       await deleteMessage(message.id);
       const replyCount = message.threadId === null ? message.replyCount : message.replyCount - 1;
-      const erased = { body: "", replyTo: null, mentions: [], mentionedAgents: [], reactions: [], handoff: null, mentionedDecision: null, mentionedKnownIssue: null, mentionedHandoff: null, pinnedAt: null, pinnedBy: null, deletedAt: new Date().toISOString() };
+      const erased = { body: "", images: [], isOnlyImages: false, replyTo: null, mentions: [], mentionedAgents: [], reactions: [], handoff: null, mentionedDecision: null, mentionedKnownIssue: null, mentionedHandoff: null, pinnedAt: null, pinnedBy: null, deletedAt: new Date().toISOString() };
       receive(message.channel, [{ ...message, ...erased, replyCount }]);
     },
     [receive],

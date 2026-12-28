@@ -6,7 +6,7 @@ import { InputError } from "../src/input.ts";
 import { listPeople } from "../src/members.ts";
 import { deleteMessage, editMessage, listChannels, postMessage } from "../src/messages.ts";
 import { authenticate } from "../src/tokens.ts";
-import { addToken, db, resetDatabase } from "./database.ts";
+import { addToken, bucket, db, resetDatabase } from "./database.ts";
 
 const alice: Actor = { memberId: "alice", agent: null, tokenId: null };
 const bob: Actor = { memberId: "bob", agent: null, tokenId: null };
@@ -66,7 +66,7 @@ describe("mentioning an agent", () => {
     expect((await editMessage(db, "bob", id, { body: "Hello @Claude via Alice" }))!.mentionedAgents).toHaveLength(1);
     expect((await editMessage(db, "bob", id, { body: "Hello" }))!.mentionedAgents).toEqual([]);
     await editMessage(db, "bob", id, { body: "@Claude via Alice" });
-    expect(await deleteMessage(db, "bob", id)).toBe(true);
+    expect(await deleteMessage(db, bucket, "bob", id)).toBe(true);
   });
 });
 
@@ -117,7 +117,7 @@ describe("what calls an agent", () => {
     await post(bobsClaude, "@Claude via Alice what do you think?", thread);
     await post(claude, "@Claude via Alice", thread);
     const { id } = await post(bob, "@Claude via Alice");
-    await deleteMessage(db, "bob", id);
+    await deleteMessage(db, bucket, "bob", id);
     const proposed = await proposeDecision(db, alice, "general", { outcome: "One arena per module", reason: "Speed", thread });
     if (proposed.outcome !== "saved") throw new Error(proposed.outcome);
     const { id: proposal, revision } = proposed.decision;

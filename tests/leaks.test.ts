@@ -7,7 +7,7 @@ import { findLeaks, removeLeaks } from "../src/leaks.ts";
 import { deleteMessage, getMessage, listChanges, listMessages, postMessage } from "../src/messages.ts";
 import { MESSAGE_PAGE } from "../src/message.ts";
 import { authenticate } from "../src/tokens.ts";
-import { addToken, db, resetDatabase } from "./database.ts";
+import { addToken, bucket, db, resetDatabase } from "./database.ts";
 
 const KEY = "hunter2-9f2c-71ab";
 const alice: Actor = { memberId: "alice", agent: null, tokenId: null };
@@ -204,7 +204,7 @@ describe("open pages", () => {
 
   test("are not disturbed by a deleted message", async () => {
     const { threadId } = await decide({ outcome: KEY });
-    await deleteMessage(db, "alice", threadId);
+    await deleteMessage(db, bucket, "alice", threadId);
     await removeLeaks(db, "bob", { key: KEY });
     expect(await everything()).not.toContain(KEY);
   });

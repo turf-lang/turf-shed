@@ -21,7 +21,7 @@ import {
   searchMessages,
 } from "../src/messages.ts";
 import { authenticate } from "../src/tokens.ts";
-import { addToken, db, resetDatabase } from "./database.ts";
+import { addToken, bucket, db, resetDatabase } from "./database.ts";
 
 const alice: Actor = { memberId: "alice", agent: null, tokenId: null };
 const bob: Actor = { memberId: "bob", agent: null, tokenId: null };
@@ -322,7 +322,7 @@ describe("the posts about a known issue", () => {
 
   test("can be deleted, which leaves the known issue as it was", async () => {
     const added = await add();
-    await deleteMessage(db, "alice", added.threadId);
+    await deleteMessage(db, bucket, "alice", added.threadId);
     expect(await getKnownIssue(db, added.id)).toEqual(added);
     expect((await close(added)).outcome).toBe("saved");
   });

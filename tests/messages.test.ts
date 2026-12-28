@@ -17,7 +17,7 @@ import {
   setPinned,
 } from "../src/messages.ts";
 import { authenticate } from "../src/tokens.ts";
-import { addToken, db, resetDatabase } from "./database.ts";
+import { addToken, bucket, db, resetDatabase } from "./database.ts";
 
 const alice: Actor = { memberId: "alice", agent: null, tokenId: null };
 const bob: Actor = { memberId: "bob", agent: null, tokenId: null };
@@ -122,7 +122,7 @@ describe("threads", () => {
   test("hold replies outside the channel's main list, and count them", async () => {
     const start = await post(alice, "Question");
     const reply = await post(bob, "Answer", { thread: start.id });
-    await deleteMessage(db, "bob", (await post(bob, "Oops", { thread: start.id })).id);
+    await deleteMessage(db, bucket, "bob", (await post(bob, "Oops", { thread: start.id })).id);
 
     expect(reply.threadId).toBe(start.id);
     const page = await listMessages(db, "general");
@@ -163,7 +163,7 @@ describe("reading", () => {
 
     await post(bob, "Reply", { thread: first.id });
     await post(bob, "Other channel", { channel: "decisions" });
-    await deleteMessage(db, "alice", first.id);
+    await deleteMessage(db, bucket, "alice", first.id);
 
     const changes = (await listChanges(db, "general", cursor))!;
     expect(changes.messages.map((m) => [m.body, m.deletedAt !== null])).toEqual([["Reply", false], ["", true]]);
@@ -187,19 +187,19 @@ describe("reading", () => {
 describe("deleting", () => {
   test("erases the text and keeps the place", async () => {
     const message = await post(alice, "Regret");
-    expect(await deleteMessage(db, "alice", message.id)).toBe(true);
+    expect(await deleteMessage(db, bucket, "alice", message.id)).toBe(true);
     expect((await listMessages(db, "general"))!.messages).toMatchObject([{ id: message.id, body: "", author: "Alice" }]);
     expect(await db.prepare("SELECT COUNT(*) AS n FROM messages WHERE body = 'Regret'").first("n")).toBe(0);
-    expect(await deleteMessage(db, "alice", message.id)).toBe(false);
+    expect(await deleteMessage(db, bucket, "alice", message.id)).toBe(false);
   });
 
   test("is only for the member behind the message", async () => {
     const own = await post(alice, "Mine");
     const agents = await post(await agentOf("alice"), "My agent's");
 
-    expect(await deleteMessage(db, "bob", own.id)).toBe(false);
-    expect(await deleteMessage(db, "bob", agents.id)).toBe(false);
-    expect(await deleteMessage(db, "alice", agents.id)).toBe(true);
+    expect(await deleteMessage(db, bucket, "bob", own.id)).toBe(false);
+    expect(await deleteMessage(db, bucket, "bob", agents.id)).toBe(false);
+    expect(await deleteMessage(db, bucket, "alice", agents.id)).toBe(true);
   });
 });
 
@@ -222,7 +222,7 @@ describe("editing", () => {
     expect(await editMessage(db, "bob", own.id, { body: "Forged" })).toBeNull();
     expect(await editMessage(db, "alice", agents.id, { body: "Forged" })).toBeNull();
 
-    await deleteMessage(db, "alice", own.id);
+    await deleteMessage(db, bucket, "alice", own.id);
     expect(await editMessage(db, "alice", own.id, { body: "Back again" })).toBeNull();
     expect(bodies(await listMessages(db, "general"))).toEqual(["", "My agent's"]);
   });
@@ -241,7 +241,7 @@ describe("editing", () => {
     await markRead(db, "bob", "general", await cursorOf());
     await editMessage(db, "alice", id, { body: "Two" });
     expect(await isUnread("bob")).toBe(false);
-    expect(await deleteMessage(db, "alice", id)).toBe(true);
+    expect(await deleteMessage(db, bucket, "alice", id)).toBe(true);
   });
 });
 
@@ -278,7 +278,7 @@ describe("pinning", () => {
   test("ends when the message is deleted, and cannot start after", async () => {
     const { id } = await post(alice, "Regret");
     await pin(id);
-    await deleteMessage(db, "alice", id);
+    await deleteMessage(db, bucket, "alice", id);
     expect(await listPins(db, "general")).toEqual([]);
     expect(await pin(id)).toEqual({ outcome: "not_found" });
     expect(await pin(999_999)).toEqual({ outcome: "not_found" });
@@ -337,7 +337,7 @@ describe("mentions", () => {
     expect(await mentionOf("bob")).toBe(0);
     await editMessage(db, "alice", id, { body: "@Bob, after all" });
     expect(await mentionOf("bob")).toBe(id);
-    await deleteMessage(db, "alice", id);
+    await deleteMessage(db, bucket, "alice", id);
     expect(await mentionOf("bob")).toBe(0);
     expect((await listMessages(db, "general"))!.messages[0]!.mentions).toEqual([]);
   });
@@ -367,7 +367,7 @@ describe("unread marks", () => {
     expect(await isUnread("bob")).toBe(false);
 
     const third = await post(alice, "Three");
-    await deleteMessage(db, "alice", third.id);
+    await deleteMessage(db, bucket, "alice", third.id);
     expect(await isUnread("bob")).toBe(false);
   });
 

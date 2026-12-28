@@ -13,7 +13,7 @@ of direction.
 - `pnpm db:migrate`: apply `migrations/` to the local database. Tests apply them to their own.
 - `pnpm admin`: add members, set the email they sign in with, create, list or revoke tokens,
   remove a member's access, choose the channel where handoffs are posted, and make the key that signs notifications.
-- `pnpm backup`: export the database to `backups/`.
+- `pnpm backup`: export the database and copy the images to `backups/`.
 - `pnpm ship`: builds the app and does a dry run of a deployment. With `--remote` it runs the checks,
   builds, takes a backup, applies migrations and deploys, and stops at the first step that fails.
 
@@ -41,6 +41,7 @@ maintainer has approved that exact command.
 - `app/_lib/use-search.ts`: how every search waits for a pause in the typing and avoids asking twice.
 - `app/_ui/finder.tsx`: the box that Ctrl+K and Ctrl+F open, with its keys and results.
 - `app/_ui/status.tsx`: how a status looks. `app/_ui/status-menu.tsx`: where a member sets their own.
+- `app/_ui/floating-menu.tsx`: a short menu that a button opens, with its keys.
 - `app/_ui/hint.tsx`: the few words that show beside a button when it is pointed at.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
 - `app/_ui/settings.tsx`: the settings and their sections. `app/_ui/profile-editor.tsx`: where a member changes their profile.
@@ -55,6 +56,10 @@ maintainer has approved that exact command.
   arrives or time has passed.
 - `app/channels/use-answering.ts`: which message the box answers. `app/channels/use-target.ts`: bringing one message into view,
   however far back. `app/_ui/message-link.tsx`: the address that names it.
+- `app/channels/use-images.ts`: pasting and dropping images into a message box. `app/channels/image-button.tsx`: choosing them, or
+  taking a photo with `camera-box.tsx`. `app/_lib/images.ts`: which ones are taken, and making them smaller.
+  `app/_lib/waiting-images.ts`: those that were not sent yet.
+- `app/channels/message-images.tsx`: the images of a message. `app/_ui/image-viewer.tsx`: where they open large.
 - `app/channels/reactions.tsx`: the reactions on a message, and the ways to choose one. `app/_lib/reactions.ts`: how they look
   and who is named.
 - `app/_lib/device.ts`: turning notifications on and off in this browser, and signing out, which turns them off.
@@ -70,7 +75,7 @@ maintainer has approved that exact command.
 - `src/mcp.ts`: the MCP server at `/mcp`: its tools, and the instructions agents receive.
 - `src/web-api.ts`: the browser's API under `/api`, for signed-in people. Publishing, discarding, creating
   channels, creating and switching off the tokens of your own agents, turning notifications on and off, closing and reopening
-  known issues, removing a leaked key, and editing, pinning, reacting to and deleting messages, exist only here.
+  known issues, removing a leaked key, posting images, and editing, pinning, reacting to and deleting messages, exist only here.
 - `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel, decision and known issue routes, request parsing and error responses.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
 - `src/login.ts`: verifying a Cloudflare Access login. `src/access-keys.ts`: fetching and keeping the keys that sign it. `src/members.ts`: finding the member it belongs to, and everyone's profiles. `src/person.ts`: the shape of a profile, shared with the pages. `src/pictures.ts`: the pictures of members.
@@ -79,6 +84,8 @@ maintainer has approved that exact command.
 - `src/handoff.ts`: the shape of a handoff, shared with the pages.
 - `src/handoffs.ts`: every handoff rule and query. Doors to the app call these functions and add no rules of their own.
 - `src/message.ts`, `src/messages.ts`, `src/message-input.ts`: the same three parts for channels, messages and reactions.
+- `src/images.ts`: checking, storing, reading and deleting the images of messages, whose files are in R2. `src/image.ts`: their
+  shape and limits, shared with the pages.
 - `src/decision.ts`, `src/decisions.ts`, `src/decision-input.ts`: the same three parts for decisions.
 - `src/known-issue.ts`, `src/known-issues.ts`, `src/known-issue-input.ts`: the same three parts for known issues.
 - `src/leak.ts`, `src/leaks.ts`: removing a leaked key from everything the team wrote, and the shape of where it was found.
@@ -97,8 +104,8 @@ maintainer has approved that exact command.
 - `src/tokens.ts`: creating, hashing, checking and switching off agent tokens, and the limit on what an agent saves in an hour.
   `src/token.ts`: what a page sees of one.
 - `migrations/`: the D1 schema. Constraints and triggers back up the rules in `src/`.
-- `tests/`: Vitest, run inside the Workers runtime with a real local D1. `tests/device.test.ts` is type-checked with the
-  pages, because it needs the types of a browser. `tests/browser.ts` reads notifications as a browser would.
+- `tests/`: Vitest, run inside the Workers runtime with a real local D1. `tests/device.test.ts` and
+  `tests/waiting-images.test.ts` are type-checked with the pages, because they need the types of a browser. `tests/browser.ts` reads notifications as a browser would.
 - `scripts/`: developer tools that run on Node, never in the Worker.
 - `scripts/admin-sql.ts`: the SQL behind `pnpm admin remove-access`, apart from the command so that tests can run it.
 - `scripts/dev.ts`: starts both local servers.

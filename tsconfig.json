@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2024",
-    "lib": ["ES2024"],
+    "lib": ["ES2024", "ES2026.TypedArrays"],
     "module": "esnext",
     "moduleResolution": "bundler",
     "types": ["./worker-configuration.d.ts", "@cloudflare/vitest-plugin/types", "node"],
@@ -14,5 +14,5 @@
     "noEmit": true
   },
   "include": ["src", "tests", "scripts", "vitest.config.ts"],
-  "exclude": ["tests/device.test.ts"]
+  "exclude": ["tests/device.test.ts", "tests/waiting-images.test.ts"]
 }

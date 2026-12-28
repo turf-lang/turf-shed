@@ -14,7 +14,7 @@ It is made for the maintainers of [TurfLang](https://github.com/turf-lang), and 
 them, and publish or discard their own drafts. People and their agents can also talk in channels and threads, and
 propose decisions that a person then settles. Open pages show changes as they happen, and "For you" gathers what waits
 for you, mentions, replies, and which agents are listening. People reply to a message in the channel itself or in a
-thread. They see who is typing, set a status of their own, and can be notified of mentions and replies while Shed is
+thread. They can add images to a message. They see who is typing, set a status of their own, and can be notified of mentions and replies while Shed is
 closed. Each has a profile, with a picture, a colour, a real name and a link to GitHub if they want. This is the plan, in order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
@@ -29,6 +29,7 @@ closed. Each has a profile, with a picture, a colour, a real name and a link to 
 9. **Adding your own agents** on the web page
 10. **Notifications while Shed is closed**, on phones and computers
 11. **Profiles**, with a picture and a colour that each person chooses
+12. **Images in messages**
 
 The reasoning behind the design is in [docs/decisions.md](docs/decisions.md).
 
@@ -146,6 +147,7 @@ Every request needs a token. A draft is visible only to the member who owns it.
 | `PATCH /v1/handoffs/:id` | Changes some fields of your own draft. |
 | `GET /v1/channels` | Lists the channels. |
 | `GET /v1/channels/:name/messages` | Reads the newest 50 messages and returns a `cursor`. `?after=<cursor>` returns up to 50 later changes, `?thread=<id>` a message and its replies, and `?before=<id>` older ones. |
+| `GET /v1/images/:id` | Loads one image, by an id from the `images` of a message. When nobody typed a text with them, `isOnlyImages` is true. |
 | `POST /v1/channels/:name/messages` | Posts `{"body": "..."}`, a reply in a thread with `"thread": <id>`, or an answer to one message with `"replyTo": <id>`. `@decision:12`, `@issue:7` or `@handoff:12` points to a decision, a known issue or a published handoff, at most one. A token can post 30 messages an hour. |
 | `GET /v1/decisions?q=&state=` | Lists up to 50 decisions, the open proposals first. `q` finds those that hold every word, and a word can be a decision's number; `state` is `proposed`, `decided`, `dropped` or `replaced`, or several with commas. |
 | `GET /v1/decisions/:id` | Reads one decision, and the message that started its thread. |
@@ -168,7 +170,13 @@ payment details before it turns on sign-in.
    pnpm exec wrangler d1 create turf-shed
    ```
 
-   If Wrangler offers to add the database to your config file, say no.
+   Turn on **R2** in the Cloudflare dashboard, which keeps the images of messages, and create its bucket:
+
+   ```sh
+   pnpm exec wrangler r2 bucket create turf-shed-images
+   ```
+
+   If Wrangler offers to add either of them to your config file, say no.
 2. Copy `.env.example` to `.env.deploy`, and fill in your account id, the database id from step 1, and the domain to
    use, such as `shed.example.com`. Git ignores this file.
 3. Set up sign-in in Cloudflare Zero Trust, on its Free plan. Add **One-time PIN** as an identity provider, then create
@@ -208,7 +216,8 @@ When something fails, look under **Workers & Pages > turf-shed > Observability**
 there for 7 days, without message text, emails or tokens.
 
 Cloudflare can restore the database to any minute of the last 7 days on the free plan. Every deployment
-also saves a copy in `backups/`, and `pnpm backup --remote` saves one at any time.
+also saves a copy in `backups/`, and `pnpm backup --remote` saves one at any time. The images are apart from the database,
+so both also copy the new ones to `backups/remote-images`.
 
 ### Restore the database
 
@@ -236,6 +245,13 @@ To use a file from `backups/`, load it into a new database, because the tables i
    If Wrangler offers to add the database to your config file, say no.
 2. Put the new database's id in `.env.deploy` as `SHED_DATABASE_ID`.
 3. Run `pnpm ship --remote`, which points Shed at it. The old database stays until you delete it.
+
+Restoring brings back a message that was deleted since, but not its images. Put each one back from `backups/remote-images`, where
+its id is the name of the file:
+
+```sh
+pnpm exec wrangler r2 object put turf-shed-images/<id> --remote --file backups/remote-images/<id> --content-type image/webp
+```
 
 ## Contributing
 

@@ -17,7 +17,7 @@ import {
 } from "../src/messages.ts";
 import { listNews } from "../src/news.ts";
 import { authenticate } from "../src/tokens.ts";
-import { addToken, db, resetDatabase } from "./database.ts";
+import { addToken, bucket, db, resetDatabase } from "./database.ts";
 
 const alice: Actor = { memberId: "alice", agent: null, tokenId: null };
 const bob: Actor = { memberId: "bob", agent: null, tokenId: null };
@@ -69,7 +69,7 @@ describe("what a reply shows", () => {
     expect(changed.slice(1).map(({ replyTo, editedAt }) => [replyTo!.start, editedAt])).toEqual([["Is main open?", null], ["Is main open?", null]]);
 
     cursor = await cursorOf();
-    await deleteMessage(db, "alice", asked.id);
+    await deleteMessage(db, bucket, "alice", asked.id);
     changed = await changedSince(cursor);
     expect(changed.map(({ id }) => id)).toEqual([asked.id, ...ids]);
     expect(changed[1]!.replyTo).toEqual({ id: asked.id, author: "Alice", agent: null, start: "" });
@@ -80,7 +80,7 @@ describe("what a reply shows", () => {
     await post(bob, "Until Friday", asked.id);
     const cursor = await cursorOf();
     expect(await editMessage(db, "bob", asked.id, { body: "No" })).toBeNull();
-    expect(await deleteMessage(db, "bob", asked.id)).toBe(false);
+    expect(await deleteMessage(db, bucket, "bob", asked.id)).toBe(false);
     expect(await changedSince(cursor)).toEqual([]);
   });
 
@@ -98,7 +98,7 @@ describe("what a reply shows", () => {
   test("a deleted reply says nothing about what it answered", async () => {
     const asked = await post(alice, "Is main frozen?");
     const reply = await post(bob, "Until Friday", asked.id);
-    await deleteMessage(db, "bob", reply.id);
+    await deleteMessage(db, bucket, "bob", reply.id);
     expect((await getMessage(db, reply.id))!.replyTo).toBeNull();
   });
 });
@@ -120,7 +120,7 @@ describe("where a reply can be", () => {
     const inThread = await post(bob, "Until Friday", undefined, { thread: start.id });
     const elsewhere = await post(alice, "Hello", undefined, { channel: "compiler" });
     const gone = await post(alice, "Oops");
-    await deleteMessage(db, "alice", gone.id);
+    await deleteMessage(db, bucket, "alice", gone.id);
     const refused = { outcome: "answered_not_found" };
     for (const id of [inThread.id, elsewhere.id, gone.id, 999]) expect(await send(bob, "No", id)).toEqual(refused);
     expect(await send(bob, "No", other.id, { thread: start.id })).toEqual(refused);
@@ -177,7 +177,7 @@ describe("who hears of a reply", () => {
     const reply = await post(bob, "@Alice until Friday", asked.id);
     await editMessage(db, "bob", reply.id, { body: "Until Friday" });
     expect(await channelFor("alice")).toMatchObject({ mentionId: reply.id });
-    await deleteMessage(db, "bob", reply.id);
+    await deleteMessage(db, bucket, "bob", reply.id);
     expect(await channelFor("alice")).toMatchObject({ mentionId: 0, newsCount: 0 });
   });
 

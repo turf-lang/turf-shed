@@ -5,7 +5,7 @@ import { InputError } from "../src/input.ts";
 import { addKnownIssue, closeKnownIssue } from "../src/known-issues.ts";
 import { findReferences } from "../src/mentions.ts";
 import { deleteMessage, editMessage, getMessage, listChanges, listMessages, postMessage } from "../src/messages.ts";
-import { db, resetDatabase } from "./database.ts";
+import { bucket, db, resetDatabase } from "./database.ts";
 
 const alice: Actor = { memberId: "alice", agent: null, tokenId: null };
 let decision: number;
@@ -95,7 +95,7 @@ test("an edit changes the reference, and deleting the message removes it", async
   expect(await edit("Never mind")).toMatchObject({ mentionedDecision: null, mentionedKnownIssue: null });
 
   await edit(`See @decision:${decision}`);
-  expect(await deleteMessage(db, "alice", id)).toBe(true);
+  expect(await deleteMessage(db, bucket, "alice", id)).toBe(true);
   expect(await getMessage(db, id)).toMatchObject({ body: "", mentionedDecision: null, mentionedKnownIssue: null });
 });
 
@@ -139,6 +139,6 @@ test("a message shows the published handoff it points to, as it is now", async (
     mentionedKnownIssue: null,
     mentionedHandoff: { number: 2 },
   });
-  await deleteMessage(db, "alice", id);
+  await deleteMessage(db, bucket, "alice", id);
   expect(await getMessage(db, id)).toMatchObject({ body: "", mentionedHandoff: null });
 });

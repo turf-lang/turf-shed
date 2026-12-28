@@ -41,6 +41,10 @@ test("a page runs only its own scripts, marked with a nonce that is new each tim
   expect(first).not.toBe(second);
 });
 
+test("a page shows images only from itself, and those that wait in its message box", async () => {
+  expect(policyOf(await get("/"))).toContain("img-src 'self' blob:;");
+});
+
 test("the page is told the nonce, whatever the visitor sent", async () => {
   const response = await get("/", undefined, { "x-nonce": "chosen", "Content-Security-Policy": "script-src *" });
   const request = shown.at(-1)!;

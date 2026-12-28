@@ -5,6 +5,7 @@ import type { LeakPlace } from "../../src/leak.ts";
 import type { Message, ReactionKind } from "../../src/message.ts";
 import type { ChosenStatus, Profile, Status } from "../../src/person.ts";
 import type { NewToken } from "../../src/token.ts";
+import type { SmallImage } from "./images.ts";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -42,6 +43,17 @@ export async function postMessage(channel: string, body: string, place: Place): 
     keepalive: true,
   });
   return (await response.json()).message;
+}
+
+export const imagePath = (id: string) => `/api/images/${id}`;
+
+/** Sends a message with images. The body can be empty. */
+export async function postImages(channel: string, body: string, place: Place, images: SmallImage[]): Promise<Message> {
+  const form = new FormData();
+  form.set("message", JSON.stringify({ body, ...place, sizes: images.map(({ width, height }) => ({ width, height })) }));
+  for (const { file } of images) form.append("image", file);
+  const path = `/channels/${encodeURIComponent(channel)}/messages/with-images`;
+  return (await (await request(path, { method: "POST", body: form })).json()).message;
 }
 
 export async function editMessage(id: number, body: string): Promise<Message> {

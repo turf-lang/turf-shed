@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "vitest";
 import { createDraft, getHandoff, publishDraft } from "../src/handoffs.ts";
 import { deleteMessage, editMessage, listChannels, listMessages } from "../src/messages.ts";
-import { db, resetDatabase } from "./database.ts";
+import { bucket, db, resetDatabase } from "./database.ts";
 
 const content = {
   repo: "example/compiler",
@@ -74,7 +74,7 @@ test("deleting the post hides the handoff in chat and leaves the handoff itself"
   await choose("general");
   const { id, revision } = await draft();
   await publishDraft(db, "alice", id, null, revision);
-  await deleteMessage(db, "alice", (await posts())[0]!.id);
+  await deleteMessage(db, bucket, "alice", (await posts())[0]!.id);
   expect(await posts()).toMatchObject([{ body: "", handoff: null }]);
   expect((await getHandoff(db, "bob", id))?.state).toBe("current");
 });

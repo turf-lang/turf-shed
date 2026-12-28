@@ -1,20 +1,26 @@
 import { type Context, Hono } from "hono";
-import { type LoggedInEnv, requireLogin } from "./auth.ts";
+import { bodyLimit } from "hono/body-limit";
+import { type LoggedInEnv, MAX_BODY_BYTES, requireLogin } from "./auth.ts";
 import { DECISION_STATES, parseSettlement } from "./decision-input.ts";
 import { CHANGE_ERRORS, countProposals, listDecisions, recordDecision, settleProposal } from "./decisions.ts";
 import { parseEndpoint, parseEndpointOrNull, readDeviceState, removeDevice, removeOtherDevices, saveDevice } from "./devices.ts";
 import { discardDraft, listHandoffs, publishDraft, searchHandoffs } from "./handoffs.ts";
 import {
+  answerPost,
   answerProposal,
   channelRoutes,
   decisionRoutes,
   draftNotFound,
   handleError,
+  KEPT_BY_BROWSERS,
   knownIssueRoutes,
   limitBody,
+  parseJson,
   readJson,
   readRoutes,
 } from "./http.ts";
+import { IMAGE_BYTES, IMAGE_LIMIT } from "./image.ts";
+import { parseImages } from "./images.ts";
 import { asObject, InputError } from "./input.ts";
 import { KNOWN_ISSUE_STATES } from "./known-issue-input.ts";
 import { closeKnownIssue, listKnownIssues, reopenKnownIssue, type TurnResult } from "./known-issues.ts";
@@ -33,6 +39,7 @@ import {
   listChannels,
   listPins,
   markRead,
+  postMessage,
   react,
   searchMessages,
   setPinned,
@@ -44,6 +51,11 @@ import { publicKeyOf, readSigningKey } from "./push.ts";
 import { parseSearch, SEARCH_LIMIT } from "./search.ts";
 import { TOKEN_LIMIT } from "./token.ts";
 import { createToken, listTokens, revokeToken } from "./tokens.ts";
+
+const limitImages = bodyLimit({
+  maxSize: IMAGE_LIMIT * IMAGE_BYTES + MAX_BODY_BYTES,
+  onError: (c) => c.json({ error: "The images are too large" }, 413),
+});
 
 const NOT_SET_UP = "Notifications are not set up on this copy of Shed";
 
@@ -59,7 +71,7 @@ webApi.use(async (c, next) => {
   await next();
 });
 webApi.use(requireLogin);
-webApi.use(limitBody);
+webApi.use((c, next) => (c.req.path.endsWith("/messages/with-images") ? limitImages : limitBody)(c, next));
 webApi.onError(handleError);
 
 webApi.get("/me", (c) => c.json({ name: c.var.memberName }));
@@ -131,7 +143,7 @@ webApi.get("/people", async (c) => c.json({ people: await listPeople(c.env.DB) }
 webApi.get("/pictures/:id", async (c) => {
   const jpeg = await readPicture(c.env.DB, c.req.param("id"));
   if (!jpeg) return c.json({ error: "There is no such picture" }, 404);
-  return c.body(jpeg, 200, { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=31536000, immutable" });
+  return c.body(jpeg, 200, { "Content-Type": "image/jpeg", "Cache-Control": KEPT_BY_BROWSERS });
 });
 
 webApi.get("/members", async (c) => c.json({ members: (await listMembers(c.env.DB)).map(({ name }) => name) }));
@@ -258,6 +270,17 @@ webApi.post("/channels", announces("messages"), async (c) => {
   return name ? c.json({ name }, 201) : c.json({ error: "There is already a channel with this name" }, 409);
 });
 
+// Agents cannot post images yet, so `/v1` has no such route.
+webApi.post("/channels/:name/messages/with-images", announces("messages"), async (c) => {
+  const form = await c.req.raw.formData().catch(() => {
+    throw new InputError(["send a form with a message and its images"]);
+  });
+  const { sizes, ...content } = asObject(parseJson(form.get("message")));
+  const images = await parseImages(form.getAll("image"), sizes);
+  const attached = { bucket: c.env.IMAGES, images };
+  return answerPost(c, await postMessage(c.env.DB, c.var.actor, c.req.param("name"), content, attached));
+});
+
 // An open page asks for this every few seconds, so one request covers both its channel and the list beside it.
 webApi.get("/channels/:name/updates", async (c) => {
   const { after = 0 } = parseRange({ after: c.req.query("after") });
@@ -322,7 +345,7 @@ webApi.patch("/messages/:id", announces("messages"), async (c) => {
 });
 
 webApi.delete("/messages/:id", announces("messages"), async (c) => {
-  const deleted = await deleteMessage(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")));
+  const deleted = await deleteMessage(c.env.DB, c.env.IMAGES, c.var.actor.memberId, Number(c.req.param("id")));
   return deleted ? c.body(null, 204) : c.json({ error: "You have no message with this id" }, 404);
 });
 

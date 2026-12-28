@@ -1366,10 +1366,17 @@ button.sidebar-link {
   font-weight: 400;
 }
 
-.menu.status-menu {
+.floating > .menu {
   position: static;
-  width: 224px;
   box-shadow: none;
+}
+
+.menu.status-menu {
+  width: 224px;
+}
+
+.menu.image-menu {
+  width: 190px;
 }
 
 .status-menu .menu-item:focus {
@@ -2246,6 +2253,134 @@ button.answered:hover .answered-start {
   background: var(--sheet);
 }
 
+.post-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 2px;
+}
+
+/* The space is taken before the image has loaded, so that the conversation does not jump. */
+.post-image {
+  --tall: 118px;
+  display: block;
+  width: min(100%, var(--width), var(--tall) * var(--ratio));
+  min-width: 44px;
+  min-height: 44px;
+  aspect-ratio: var(--ratio);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--soft);
+  color: var(--ink);
+  font: 0.8125rem / 1.3 var(--text);
+  cursor: zoom-in;
+}
+
+.post-image:only-of-type {
+  --tall: min(300px, 400px / var(--ratio));
+}
+
+.post-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.viewer {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: rgb(12 14 13 / 0.97);
+  color: #f2f4f3;
+}
+
+.viewer[open] {
+  display: grid;
+  grid-template-rows: 56px minmax(0, 1fr) 48px;
+}
+
+.viewer::backdrop {
+  background: none;
+}
+
+.viewer header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 0 16px;
+}
+
+.viewer header p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewer header .icon-button {
+  flex: none;
+  margin-left: auto;
+}
+
+.viewer .avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  font-size: 0.8125rem;
+}
+
+.viewer .quiet {
+  color: #b4bcb8;
+}
+
+.viewer .icon-button {
+  color: inherit;
+}
+
+.viewer ul {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.viewer li {
+  flex: 0 0 100%;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+.viewer li::before,
+.waiting-images li::before {
+  content: none;
+}
+
+.viewer li img {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.viewer > .quiet {
+  place-self: center;
+  font-size: 0.875rem;
+}
+
+.viewer .viewer-step {
+  display: none;
+}
+
 .post-code {
   max-width: 880px;
   margin: 6px 0;
@@ -3105,6 +3240,145 @@ code .removed {
   background: var(--sheet);
 }
 
+.composer-box:has(> .waiting-images) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.composer-image {
+  color: var(--quiet);
+}
+
+.composer-image[aria-expanded="true"] {
+  background: var(--soft);
+  color: var(--accent);
+}
+
+.composer-box .composer-image ~ textarea {
+  padding-left: 0;
+}
+
+.waiting-images {
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 9px 9px 7px;
+  list-style: none;
+}
+
+.waiting-images li {
+  position: relative;
+}
+
+.waiting-image {
+  display: block;
+  width: 88px;
+  height: 88px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--soft);
+  cursor: zoom-in;
+}
+
+.waiting-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+[data-busy] > .waiting-image img {
+  opacity: 0.35;
+}
+
+[data-busy] > .waiting-image::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 12px);
+  border: 2px solid transparent;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+
+.waiting-remove {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--page);
+  cursor: pointer;
+}
+
+/* Easier to touch than it looks. */
+.waiting-remove::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
+
+.waiting-remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+.pane:has(> .drop-hint) {
+  position: relative;
+}
+
+.drop-hint {
+  position: absolute;
+  inset: 8px;
+  z-index: 5;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--page) 95%, transparent);
+  pointer-events: none;
+}
+
+.drop-hint svg {
+  width: 40px;
+  height: 40px;
+  color: var(--accent);
+}
+
+.drop-hint strong {
+  font-size: 1.125rem;
+}
+
+.camera {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.camera-body {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+}
+
+.camera video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-small);
+  background: #000;
+}
+
 .composer-box:focus-within {
   border-color: var(--accent);
 }
@@ -3663,9 +3937,66 @@ code .removed {
     background: var(--side-hover);
   }
 
-  .composer-send {
+  .composer-send,
+  .composer-image {
     width: 36px;
     height: 36px;
+  }
+
+  .composer-image:hover {
+    color: var(--ink);
+  }
+
+  .waiting-image {
+    width: 72px;
+    height: 72px;
+  }
+
+  .waiting-remove {
+    width: 22px;
+    height: 22px;
+    opacity: 0;
+  }
+
+  .waiting-remove::after {
+    inset: -3px;
+  }
+
+  li:hover > .waiting-remove,
+  .waiting-remove:focus-visible {
+    opacity: 1;
+  }
+
+  .post-image {
+    --tall: 200px;
+  }
+
+  .viewer .icon-button:hover {
+    background: rgb(255 255 255 / 0.12);
+  }
+
+  /* A mouse cannot swipe. */
+  .viewer .viewer-step {
+    position: absolute;
+    top: calc(50% - 22px);
+    left: 12px;
+    display: grid;
+    width: 44px;
+    height: 44px;
+  }
+
+  .viewer .viewer-step ~ .viewer-step {
+    right: 12px;
+    left: auto;
+  }
+
+  .viewer .viewer-step:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+
+  .viewer li {
+    padding-inline: 68px;
   }
 
   .composer-box textarea {

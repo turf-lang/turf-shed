@@ -1,6 +1,7 @@
 import type { Actor } from "./handoffs.ts";
 import { listAgents, listMembers } from "./members.ts";
-import { assertValid } from "./input.ts";
+import { attachImages, dropImages, hasRoomFor, type NewImage, storeImages } from "./images.ts";
+import { assertValid, isBlank } from "./input.ts";
 import { findMentions, findReferences, type Reference } from "./mentions.ts";
 import { type Channel, type Message, MESSAGE_PAGE, PIN_LIMIT, type Reaction, type ReactionKind, REACTIONS } from "./message.ts";
 import { parseChannelName, parseEdit, parseMessage, parseRange, parseReaction } from "./message-input.ts";
@@ -15,6 +16,7 @@ export type PostResult =
   | { outcome: "channel_not_found" }
   | { outcome: "thread_not_found" }
   | { outcome: "answered_not_found" }
+  | { outcome: "no_room" }
   | { outcome: "too_many" };
 
 export const NO_SUCH_MESSAGES = "There is no such channel, or no such thread in it";
@@ -24,6 +26,7 @@ export const POST_ERRORS: Record<Exclude<PostResult["outcome"], "posted">, strin
   thread_not_found: "There is no such thread in this channel; use the id of a message that is not a reply",
   answered_not_found:
     "There is no such message to answer here; it must be in the same thread, or in the channel itself when thread is left out",
+  no_room: "There is no room for more images; delete messages that have some",
   too_many: `An agent can post ${AGENT_HOURLY_LIMIT} messages an hour; wait before posting again`,
 };
 
@@ -56,7 +59,9 @@ const HANDOFF_JSON = `json_object(
 
 const SELECT_MESSAGES = `
   SELECT
-    m.id, c.name AS channel, m.thread_id AS threadId, a.name AS author, m.agent, m.body,
+    m.id, c.name AS channel, m.thread_id AS threadId, a.name AS author, m.agent, m.body, m.is_only_images AS isOnlyImages,
+    (SELECT json_group_array(json_object('id', i.id, 'width', i.width, 'height', i.height) ORDER BY i.place)
+      FROM images i WHERE i.message_id = m.id) AS images,
     (SELECT COUNT(*) FROM messages r
       WHERE r.thread_id = COALESCE(m.thread_id, m.id) AND r.deleted_at IS NULL) AS replyCount,
     (SELECT r.created_at FROM messages r
@@ -96,10 +101,10 @@ const IS_UNREAD = `
 
 const NEXT_CHANGE = "(SELECT COALESCE(MAX(change_order), 0) + 1 FROM messages)";
 
-type JsonList = "mentions" | "mentionedAgents" | "decisions" | "knownIssues" | "reactions";
+type JsonList = "images" | "mentions" | "mentionedAgents" | "decisions" | "knownIssues" | "reactions";
 type JsonObject = "replyTo" | "handoff" | "mentionedDecision" | "mentionedKnownIssue" | "mentionedHandoff";
 
-type MessageRow = Omit<Message, JsonList | JsonObject> &
+type MessageRow = Omit<Message, JsonList | JsonObject | "isOnlyImages"> & { isOnlyImages: number } &
   Record<JsonList, string> &
   Record<JsonObject, string | null> & { changeOrder: number };
 
@@ -113,6 +118,8 @@ function groupReactions(rows: { kind: ReactionKind; name: string }[]): Reaction[
 
 const toMessage = ({ changeOrder, ...row }: MessageRow): Message => ({
   ...row,
+  images: JSON.parse(row.images),
+  isOnlyImages: row.isOnlyImages === 1,
   mentions: JSON.parse(row.mentions),
   mentionedAgents: JSON.parse(row.mentionedAgents),
   decisions: JSON.parse(row.decisions),
@@ -254,12 +261,13 @@ export async function getMessages(db: D1Database, ids: number[]): Promise<Messag
 }
 
 /** The newest messages and replies that hold every word. Posts that only announce a handoff, a decision or a known issue
- * are left out, because their words are not anyone's. A `channelId` leaves the other channels unread. */
+ * are left out, and those that are only images, because their words are not anyone's. A `channelId` leaves the other channels unread. */
 export async function searchMessages(db: D1Database, words: string[], channelId?: number): Promise<Message[]> {
   const { results } = await db
     .prepare(
       `${SELECT_MESSAGES}
       WHERE m.deleted_at IS NULL AND m.handoff_id IS NULL AND m.decision_id IS NULL AND m.known_issue_id IS NULL
+        AND m.is_only_images = 0
         ${channelId === undefined ? "" : "AND m.channel_id = ?2"}
         AND ${hasEveryWord("m.body", "?1")}
       ORDER BY m.id DESC LIMIT ${SEARCH_LIMIT}`,
@@ -274,8 +282,9 @@ export async function postMessage(
   actor: Actor,
   channel: string,
   input: unknown,
+  attached: { bucket: R2Bucket; images: NewImage[] } | null = null,
 ): Promise<PostResult> {
-  const { body, thread, replyTo } = parseMessage(input);
+  const { body, thread, replyTo } = parseMessage(input, { hasImages: attached !== null });
   const channelId = await findChannelId(db, channel);
   if (!channelId) return { outcome: "channel_not_found" };
   if (thread !== undefined && !(await startsThread(db, channelId, thread))) return { outcome: "thread_not_found" };
@@ -284,6 +293,7 @@ export async function postMessage(
   const reference = await referenceIn(db, body);
   const mentioned = await mentionedIn(db, body);
   const post = { channelId, threadId: thread ?? null, replyTo, body, ...mentioned, reference, at: new Date() };
+  if (attached) return postWithImages(db, actor, post, attached.bucket, attached.images);
   const insert = insertMessage(db, actor, post);
   const [inserted] = await db.batch<{ id: number }>(
     actor.agent === null ? [insert, skipOwnMessage(db, actor.memberId)] : [insert],
@@ -292,6 +302,31 @@ export async function postMessage(
   if (id === undefined) return { outcome: "too_many" };
 
   return { outcome: "posted", message: (await getMessage(db, id))! };
+}
+
+/** Only for a person, whose messages have no limit that could leave the images without one. */
+async function postWithImages(
+  db: D1Database,
+  actor: Actor,
+  post: NewMessage,
+  bucket: R2Bucket,
+  images: NewImage[],
+): Promise<PostResult> {
+  if (!(await hasRoomFor(db, images))) return { outcome: "no_room" };
+  const isOnlyImages = isBlank(post.body);
+  const body = isOnlyImages ? (images.length === 1 ? "Image" : `${images.length} images`) : post.body;
+  await storeImages(bucket, images);
+  try {
+    const [inserted] = await db.batch<{ id: number }>([
+      insertMessage(db, actor, { ...post, body, isOnlyImages }),
+      ...attachImages(db, images),
+      skipOwnMessage(db, actor.memberId),
+    ]);
+    return { outcome: "posted", message: (await getMessage(db, inserted!.results[0]!.id))! };
+  } catch (error) {
+    await dropImages(bucket, images);
+    throw error;
+  }
 }
 
 /** At most one of them has a number. */
@@ -310,6 +345,7 @@ type NewMessage = {
   threadId: number | null;
   replyTo?: number;
   body: string;
+  isOnlyImages?: boolean;
   mentions: string | null;
   mentionedAgents?: string | null;
   reference?: StoredReference;
@@ -330,7 +366,7 @@ const NO_SUBJECT: Subject = { column: "decision_id", id: "?10", condition: "TRUE
 export function insertMessage(
   db: D1Database,
   actor: Actor,
-  { channelId, threadId, replyTo, body, mentions, mentionedAgents = null, reference = NO_REFERENCE, at }: NewMessage,
+  { channelId, threadId, replyTo, body, isOnlyImages = false, mentions, mentionedAgents = null, reference = NO_REFERENCE, at }: NewMessage,
   { column, id, condition, parameter }: Subject = NO_SUBJECT,
 ): D1PreparedStatement {
   // The limit is part of the insert, so messages sent at the same moment cannot all pass it.
@@ -338,8 +374,9 @@ export function insertMessage(
     .prepare(
       `INSERT INTO messages
         (channel_id, thread_id, author_id, agent, token_id, body, created_at, mentions, ${column},
-          mentioned_decision_id, mentioned_known_issue_id, mentioned_handoff, mentioned_agents, reply_to, change_order)
-      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${id}, ?11, ?12, ?13, ?14, ?15, ${NEXT_CHANGE}
+          mentioned_decision_id, mentioned_known_issue_id, mentioned_handoff, mentioned_agents, reply_to, is_only_images,
+          change_order)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ${id}, ?11, ?12, ?13, ?14, ?15, ?16, ${NEXT_CHANGE}
       WHERE (${condition}) AND (
         ?5 IS NULL OR (SELECT COUNT(*) FROM messages WHERE token_id = ?5 AND created_at > ?8) < ${AGENT_HOURLY_LIMIT}
       )
@@ -361,6 +398,7 @@ export function insertMessage(
       reference.handoff,
       mentionedAgents,
       replyTo ?? null,
+      isOnlyImages ? 1 : 0,
     );
 }
 
@@ -440,7 +478,7 @@ export async function editMessage(db: D1Database, memberId: string, id: number, 
   const at = new Date().toISOString();
   const edit = db
     .prepare(
-      `UPDATE messages SET body = ?3, edited_at = ?4, mentions = ?5, mentioned_decision_id = ?6,
+      `UPDATE messages SET body = ?3, is_only_images = 0, edited_at = ?4, mentions = ?5, mentioned_decision_id = ?6,
         mentioned_known_issue_id = ?7, mentioned_handoff = ?8, mentioned_agents = ?9, change_order = ${NEXT_CHANGE}
       WHERE id = ?1 AND author_id = ?2 AND agent IS NULL AND handoff_id IS NULL
         AND decision_id IS NULL AND known_issue_id IS NULL AND deleted_at IS NULL`,
@@ -549,12 +587,22 @@ export async function listPins(db: D1Database, channel: string): Promise<Message
   return results.map(toMessage);
 }
 
-/** Erases the text and leaves the message's place. Returns false unless the member or one of their agents wrote it. */
-export async function deleteMessage(db: D1Database, memberId: string, id: number): Promise<boolean> {
+/** Erases the text and the images, and leaves the message's place. Returns false unless the member or one of their agents
+ * wrote it. */
+export async function deleteMessage(db: D1Database, bucket: R2Bucket, memberId: string, id: number): Promise<boolean> {
+  const { results: images } = await db
+    .prepare(
+      `SELECT i.id FROM images i JOIN messages m ON m.id = i.message_id
+      WHERE m.id = ?1 AND m.author_id = ?2 AND m.deleted_at IS NULL`,
+    )
+    .bind(id, memberId)
+    .all<{ id: string }>();
+  // The files go first. If one failed after the message was gone, nothing would lead to it any more.
+  await dropImages(bucket, images);
   const at = new Date().toISOString();
   const erase = db
     .prepare(
-      `UPDATE messages SET body = '', deleted_at = ?3, pinned_at = NULL, pinned_by = NULL, mentions = NULL,
+      `UPDATE messages SET body = '', is_only_images = 0, deleted_at = ?3, pinned_at = NULL, pinned_by = NULL, mentions = NULL,
         mentioned_decision_id = NULL, mentioned_known_issue_id = NULL, mentioned_handoff = NULL, mentioned_agents = NULL,
         change_order = ${NEXT_CHANGE}
       WHERE id = ?1 AND author_id = ?2 AND deleted_at IS NULL`,

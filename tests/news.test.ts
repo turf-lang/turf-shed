@@ -4,7 +4,7 @@ import { addKnownIssue, closeKnownIssue } from "../src/known-issues.ts";
 import { deleteMessage, listChannels, markRead, postMessage } from "../src/messages.ts";
 import { listNews, NEWS_LIMIT } from "../src/news.ts";
 import { authenticate } from "../src/tokens.ts";
-import { addToken, db, resetDatabase } from "./database.ts";
+import { addToken, bucket, db, resetDatabase } from "./database.ts";
 
 const alice: Actor = { memberId: "alice", agent: null, tokenId: null };
 const bob: Actor = { memberId: "bob", agent: null, tokenId: null };
@@ -75,9 +75,9 @@ test("deleted messages leave the news, and the reply before takes their place", 
   const start = await post(alice, "Which parser?");
   const first = await post(bob, "The new one", start.id);
   const second = await post(bob, "No, wait", start.id);
-  await deleteMessage(db, "bob", second.id);
+  await deleteMessage(db, bucket, "bob", second.id);
   expect(await newsOf("alice")).toEqual([[first.id, start.id, 1]]);
-  await deleteMessage(db, "bob", first.id);
+  await deleteMessage(db, bucket, "bob", first.id);
   expect(await newsOf("alice")).toEqual([]);
   expect(await countOf("alice")).toBe(0);
 });

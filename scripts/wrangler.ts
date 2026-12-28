@@ -6,6 +6,8 @@ import { experimental_readRawConfig as readRawConfig } from "wrangler";
 const SETTINGS_FILE = ".env.deploy";
 const REMOTE_CONFIG = "wrangler.deploy.jsonc";
 
+export const IMAGE_BUCKET = "turf-shed-images";
+
 const SETTINGS = {
   CLOUDFLARE_ACCOUNT_ID: /^[0-9a-f]{32}$/,
   SHED_DATABASE_ID: /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/,
