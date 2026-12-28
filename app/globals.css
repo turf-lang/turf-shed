@@ -120,7 +120,19 @@ html {
   --on-danger: light-dark(#fff, #4c0905);
 }
 
-/* Phones draw their own over the page, and one from here would take up room there. */
+/* Shed shows its own scrollbar or none. On a phone it would take up room, and some browsers do not let it be drawn. */
+@media not (pointer: fine) {
+  ::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: none;
+  }
+}
+
 @media (pointer: fine) {
   ::-webkit-scrollbar {
     width: 10px;
@@ -141,14 +153,6 @@ html {
 
   ::-webkit-scrollbar-corner {
     background: transparent;
-  }
-
-  /* Where these are known too, they would switch off the ones above. */
-  @supports not selector(::-webkit-scrollbar) {
-    * {
-      scrollbar-color: color-mix(in oklab, var(--quiet) 60%, transparent) transparent;
-      scrollbar-width: thin;
-    }
   }
 }
 
@@ -3779,10 +3783,15 @@ code .removed {
   background: var(--page);
 }
 
-/* Half a row shows at the end when there are more. */
+/* Half a row shows at the end when there are more, in place of a scrollbar. */
 .composer .mention-list {
   max-height: min(427px, 55dvh);
   overflow-y: auto;
+}
+
+.composer .mention-list,
+.floating:has(.mention-list) {
+  scrollbar-width: none;
 }
 
 .mention-list .listening {

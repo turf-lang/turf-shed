@@ -749,8 +749,9 @@ How it works:
   and touch screens keep the browser's menu, for spelling, pasting and selecting, and Shift with a right click always opens
   it. The menu is a shortcut: replying and deleting stay reachable without it.
 - **Every screen works on a phone**, including review and publish.
-- **One thin scrollbar everywhere**, upright or lying, in the colours of the theme, and wider under the pointer.
-  Only images opened large have none, because their arrows and their count say the same. Phones keep their own, which takes no room.
+- **Shed's own thin scrollbar or none**, in the colours of the theme, upright or lying, and wider under the pointer. The browser's own never
+  shows, so there is none on phones, nor in Firefox, which does not let a page draw one. The @ list has none, because it would take
+  room from the names, and neither do images opened large.
 - **Jumps are instant.** Opening a channel or a found message shows it at once, instead of scrolling past everything in between.
   "New messages" glides, but over one screen at most.
 - **Notes show the Markdown agents write most**: headings, lists, fenced code, bold, italics and links. The app reads it
