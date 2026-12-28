@@ -29,7 +29,7 @@ starts once a maintainer has approved the plan.
 12. Notifications while Shed is closed (deployed, being tried by the team)
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (deployed, being tried by the team)
 14. Replying to a message in the channel itself, with a thread as a separate choice (deployed, being tried by the team)
-15. Images in messages, made smaller before they are sent (built, waiting for R2 to be turned on)
+15. Images in messages, made smaller before they are sent (deployed, being tried by the team)
 16. New settings (asked for, plan not agreed yet): a row of themes to slide through, with a pure black one among them, and a
     choice of fonts. Some fonts come with Shed. Others are named by the member, and a default shows where one is missing
 17. Code in the colours of its language, when the three backticks that open it name one, such as ```` ```rust ```` (asked for,
@@ -301,7 +301,7 @@ How it works:
 
 ## Images in messages
 
-Built, not deployed yet. What people get:
+What people get:
 
 - **An image is part of a message, like its text.** Whoever can delete the message deletes its images with it, and nobody else can.
   It behaves as in other chat apps, so that there is nothing to learn.
