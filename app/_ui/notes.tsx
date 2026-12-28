@@ -1,7 +1,8 @@
 import type { NoteBlock } from "../_lib/notes.ts";
 import { parseNotes } from "../_lib/notes.ts";
 import type { Target } from "../_lib/references.ts";
-import { Parts, WithGaps } from "./parts.tsx";
+import { Code } from "./code.tsx";
+import { Parts } from "./parts.tsx";
 
 type Reader = {
   viewer?: string;
@@ -25,7 +26,7 @@ function Blocks({ blocks, ...reader }: Reader & { blocks: NoteBlock[] }) {
       return (
         <pre key={index} className="post-code" tabIndex={0}>
           <code>
-            <WithGaps text={block.text} />
+            <Code text={block.text} language={block.language} />
           </code>
         </pre>
       );

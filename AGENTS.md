@@ -63,6 +63,9 @@ maintainer has approved that exact command.
   taking a photo with `camera-box.tsx`. `app/_lib/images.ts`: which ones are taken, and making them smaller.
   `app/_lib/waiting-images.ts`: those that were not sent yet.
 - `app/channels/message-images.tsx`: the images of a message. `app/_ui/image-viewer.tsx`: where they open large.
+- `app/_ui/code.tsx`: code in the colours of its language. `app/_lib/code-colours.ts`: the languages, and which words get which
+  colour. `app/_lib/use-painter.ts`: loading them when they are needed. `app/_lib/turf.tmLanguage.json`: Turf's grammar, a copy
+  of the one on its website.
 - `app/channels/reactions.tsx`: the reactions on a message, and the ways to choose one. `app/_lib/reactions.ts`: how they look
   and who is named.
 - `app/_lib/device.ts`: turning notifications on and off in this browser, and signing out, which turns them off.

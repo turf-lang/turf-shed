@@ -7,13 +7,14 @@ export type NotePart = Part | ReferencePart | { kind: "strong" | "em"; parts: No
 
 export type NoteBlock =
   | { kind: "text" | "heading"; parts: NotePart[] }
-  | { kind: "code"; text: string }
+  | { kind: "code"; text: string; language: string | null }
   | { kind: "list"; start: number | null; items: NoteBlock[][] };
 
 /** Lists inside lists stop here, or one message of only dashes could freeze the page for everyone. */
 const MAX_DEPTH = 6;
 
-const FENCE = /^ {0,3}```[^`]*$/;
+/** Agents also write more after the language, as in `rust,ignore`. */
+const FENCE = /^ {0,3}``` *([\w+#.-]*)[^`]*$/;
 const FENCE_END = /^ {0,3}```\s*$/;
 const HEADING = /^#{1,6} +(.+)$/;
 const ITEM = /^( {0,3})([-*+]|\d{1,9}[.)]) +(\S.*)$/;
@@ -33,12 +34,13 @@ export function parseNotes(text: string, names: string[] = [], depth = 0): NoteB
 
   for (let at = 0; at < lines.length; at++) {
     const line = lines[at]!;
-    const fenceEnd = FENCE.test(line) ? isEnd.indexOf(true, at + 1) : -1;
+    const fence = FENCE.exec(line);
+    const fenceEnd = fence ? isEnd.indexOf(true, at + 1) : -1;
     const heading = HEADING.exec(line);
     const item = depth < MAX_DEPTH ? ITEM.exec(line) : null;
     if (fenceEnd > at) {
       endParagraph();
-      blocks.push({ kind: "code", text: lines.slice(at + 1, fenceEnd).join("\n") });
+      blocks.push({ kind: "code", text: lines.slice(at + 1, fenceEnd).join("\n"), language: fence![1]!.toLowerCase() || null });
       at = fenceEnd;
     } else if (heading) {
       endParagraph();

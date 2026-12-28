@@ -251,7 +251,7 @@ test.each([
 test("fenced code is kept exactly, apart from the text around it", () => {
   expect(parseNotes("Before\n```rust\nlet a = 1;\n\n  b\n```\nAfter")).toEqual([
     { kind: "text", parts: [{ kind: "text", text: "Before" }] },
-    { kind: "code", text: "let a = 1;\n\n  b" },
+    { kind: "code", text: "let a = 1;\n\n  b", language: "rust" },
     { kind: "text", parts: [{ kind: "text", text: "After" }] },
   ]);
   expect(parseNotes("```\nnever closed")).toEqual([
@@ -297,7 +297,7 @@ test("notes keep their headings, nested lists and code", () => {
       start: 1,
       items: [
         [plain("Parser"), { kind: "list", start: null, items: [[plain("spans")], [plain("errors")]] }],
-        [plain("Tests"), { kind: "code", text: "pnpm test\n  -x" }],
+        [plain("Tests"), { kind: "code", text: "pnpm test\n  -x", language: null }],
       ],
     },
     plain("After\nthat"),

@@ -2637,6 +2637,38 @@ button.answered:hover .answered-start {
   white-space: pre;
 }
 
+.code-comment {
+  color: var(--quiet);
+}
+
+.code-keyword {
+  color: var(--code-keyword);
+}
+
+.code-string {
+  color: var(--code-string);
+}
+
+.code-number {
+  color: var(--code-number);
+}
+
+.code-type {
+  color: var(--code-type);
+}
+
+.code-function {
+  color: var(--code-function);
+}
+
+.code-added {
+  color: var(--code-added);
+}
+
+.code-removed {
+  color: var(--danger);
+}
+
 .post a:not(.post-action, .handoff-card) {
   color: var(--accent);
   text-underline-offset: 3px;

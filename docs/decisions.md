@@ -30,9 +30,9 @@ starts once a maintainer has approved the plan.
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (deployed, being tried by the team)
 14. Replying to a message in the channel itself, with a thread as a separate choice (deployed, being tried by the team)
 15. Images in messages, made smaller before they are sent (deployed, being tried by the team)
-16. New settings: themes to slide through, a choice of fonts, and the size and space of messages (built, not deployed yet)
-17. Code in the colours of its language, when the three backticks that open it name one, such as ```` ```rust ```` (asked for,
-    plan not agreed yet)
+16. New settings: themes to slide through, a choice of fonts, and the size and space of messages (deployed, being tried by the team)
+17. Code in the colours of its language, when the three backticks that open it name one, such as ```` ```rust ```` (built, not
+    deployed yet)
 18. Swiping on phones, as messaging apps do (asked for, plan not agreed yet): one swipe opens the list of channels, and a swipe to
     the right on a message replies to it
 
@@ -333,7 +333,7 @@ How it works:
 
 ## New settings
 
-Built, not deployed yet. What people get:
+What people get:
 
 - **Themes stand in two rows to slide through**, Shed's own and those from code editors. Each is a small picture of Shed.
   Sliding only looks, and choosing one changes the whole app at once.
@@ -359,6 +359,29 @@ How it works:
   warning.
 - **A typed name never loads a font from another site**, which would learn who reads. Shed serves its own fonts, and a browser
   loads one only when it shows it.
+
+## Code in colours
+
+Built, not deployed yet. What people get:
+
+- **Code has the colours of its language** when the backticks that open it name one, in messages, handoffs, decisions and known
+  issues. Without a name, or with one that Shed does not know, it stays in one colour. Shed never guesses.
+- **Turf works as `turf` and as `turflang`.** Its grammar is a copy of the one on the Turf website, which comes from `turf-lsp`.
+- **About 40 languages are known**, those that a team working on a compiler and its website is likely to paste, with their usual
+  short names.
+- **Every theme has its own code colours.** Those from code editors use what their makers publish, with the same contrast of 4.5 to 1
+  as other text. Shed's own themes share one set. In a diff, what was added is green and what was removed is red.
+
+How it works:
+
+- **Shiki finds the words**, because it reads the same grammars as VS Code, Turf's included. It is a library, but it only returns
+  pieces of text, which Shed draws itself, so it never makes HTML.
+- **The browser does the work, and only when it is needed.** Shiki and a grammar load with the first code that names the language.
+  Until then the code can be read in one colour, and nothing moves when the colours arrive. The Worker does not hold them, because
+  its size is limited.
+- **It uses Shiki's JavaScript engine**, so the security policy of the pages does not have to allow WebAssembly.
+- **Long code stays in one colour**, over 12,000 characters or 1,000 in a line, so that one message cannot freeze the page for
+  everyone.
 
 ## Architecture
 
@@ -537,10 +560,11 @@ How it works:
 - **An agent's message is named "Claude via alice"**, with a BOT badge and a square avatar where people have round ones. The
   sign for Claude is our own, because Anthropic's logo needs its permission.
 - **Names open a profile.** A member's shows a line they write themselves, when they joined and their agents. An agent's
-  shows whose it is and when it last posted. No profile shows an email. Pictures are left out for now, as they need storage.
-- **A member's colour comes from the order they joined**, in steps of the golden angle, so no two share one and nobody's
-  changes when someone else joins. Their agents share another colour, stronger and not the member's own, so that one
-  member's Claude can be told from another's.
+  shows whose it is and when it last posted. No profile shows an email. What members can add to
+  theirs is under "Profiles".
+- **A member's colour comes from the order they joined** until they choose one, in steps of the golden angle, so nobody's changes
+  when someone else joins. Each of their agents has a colour of its own, stronger and not the member's, so that one member's
+  Claude can be told from another's.
 - **Messages one writer sends within five minutes share one name**, and a line marks where the unread ones start.
 - **Enter sends on a computer** unless you change that in the settings, and Shift+Enter starts a new line. On a touch
   screen Enter starts a new line, because there is no Shift+Enter there.
@@ -701,7 +725,7 @@ How it works:
   it. The menu is a shortcut: replying and deleting stay reachable without it.
 - **Every screen works on a phone**, including review and publish.
 - **Notes show the Markdown agents write most**: headings, lists, fenced code, bold, italics and links. The app reads it
-  itself, so there is no library to trust, and HTML is never run. A `*` or `_` counts only where it touches a word from
+  itself, and HTML is never run. A `*` or `_` counts only where it touches a word from
   outside, because both are common in file patterns and names. Lists of handoffs show the words alone.
 - **Ctrl+K finds a channel, a handoff, a decision or a known issue by name, and searches what was written.** All names come
   in one request when it opens. The search runs once the typing pauses for 0.3 seconds. When a longer word only narrows
