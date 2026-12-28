@@ -31,8 +31,8 @@ starts once a maintainer has approved the plan.
 14. Replying to a message in the channel itself, with a thread as a separate choice (deployed, being tried by the team)
 15. Images in messages, made smaller before they are sent (deployed, being tried by the team)
 16. New settings: themes to slide through, a choice of fonts, and the size and space of messages (deployed, being tried by the team)
-17. Code in the colours of its language, when the three backticks that open it name one, such as ```` ```rust ```` (built, not
-    deployed yet)
+17. Code in the colours of its language, when the three backticks that open it name one, such as ```` ```rust ```` (deployed,
+    being tried by the team)
 18. Swiping on phones, as messaging apps do (asked for, plan not agreed yet): one swipe opens the list of channels, and a swipe to
     the right on a message replies to it
 
@@ -362,7 +362,7 @@ How it works:
 
 ## Code in colours
 
-Built, not deployed yet. What people get:
+What people get:
 
 - **Code has the colours of its language** when the backticks that open it name one, in messages, handoffs, decisions and known
   issues. Without a name, or with one that Shed does not know, it stays in one colour. Shed never guesses.
