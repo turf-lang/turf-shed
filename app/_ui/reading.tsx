@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useId, useState } from "react";
+import { type CSSProperties, useEffect, useId, useState, useSyncExternalStore } from "react";
 import { hasFont } from "../_lib/fonts.ts";
 import { cleanFontName, type CodeFont, type HeadingFont, MAX_FONT_NAME, type TextFont } from "../_lib/preferences.ts";
 import { formatTime } from "../_lib/time.ts";
@@ -104,8 +104,15 @@ export function Reading() {
   );
 }
 
+const SAMPLE_TIME = new Date(2026, 0, 1, 14, 5).toISOString();
+
+/** The server does not know which clock the browser uses. If they wrote different times, React would build the whole page
+ * again, without the theme. */
+const useSampleTime = () => useSyncExternalStore(() => () => {}, () => formatTime(SAMPLE_TIME), () => "");
+
 /** A heading, and a message with the letters and digits that some fonts draw alike. */
 function Sample() {
+  const time = useSampleTime();
   return (
     <div className="sample" role="img" aria-label="A heading and a message as they look with these settings">
       <span className="sample-heading">Parser: ready for review</span>
@@ -114,7 +121,7 @@ function Sample() {
       </span>
       <div>
         <p className="post-by">
-          <strong>bob</strong> <time className="quiet">{formatTime(new Date(2026, 0, 1, 14, 5).toISOString())}</time>
+          <strong>bob</strong> <time className="quiet">{time}</time>
         </p>
         <div className="notes post-body">
           <p>The parser reads 0–9 and Il1 without a mistake now.</p>
