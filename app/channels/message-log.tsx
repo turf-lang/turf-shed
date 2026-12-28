@@ -1,4 +1,5 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { Icon } from "../_ui/icon.tsx";
 import { isCalm } from "../_ui/touch.ts";
 
 const NEAR_BOTTOM_PX = 80;
@@ -18,6 +19,7 @@ export function MessageLog({ label, newestId, oldestId, loadEarlier, top, childr
   const isAtBottom = useRef(true);
   const distanceToEnd = useRef<number | null>(null);
   const [hasNewBelow, setHasNewBelow] = useState(false);
+  const [isFarUp, setIsFarUp] = useState(false);
   const [earlier, setEarlier] = useState<"idle" | "loading" | "failed">("idle");
 
   function scrollToEnd() {
@@ -33,7 +35,6 @@ export function MessageLog({ label, newestId, oldestId, loadEarlier, top, childr
     const { scrollHeight, clientHeight } = element;
     element.scrollTop = Math.max(element.scrollTop, scrollHeight - 2 * clientHeight);
     element.scrollTo({ top: scrollHeight, behavior: "smooth" });
-    setHasNewBelow(false);
   }
 
   useLayoutEffect(() => {
@@ -90,7 +91,9 @@ export function MessageLog({ label, newestId, oldestId, loadEarlier, top, childr
         aria-label={label}
         tabIndex={0}
         onScroll={({ currentTarget: element }) => {
-          isAtBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < NEAR_BOTTOM_PX;
+          const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
+          isAtBottom.current = distance < NEAR_BOTTOM_PX;
+          setIsFarUp(distance > element.clientHeight / 2);
           if (isAtBottom.current) setHasNewBelow(false);
         }}
       >
@@ -102,9 +105,17 @@ export function MessageLog({ label, newestId, oldestId, loadEarlier, top, childr
         )}
         {children}
       </div>
-      {hasNewBelow && (
-        <button className="button primary log-newest" onClick={glideToEnd}>
-          New messages
+      {(hasNewBelow || isFarUp) && (
+        <button
+          className="log-newest"
+          data-new={hasNewBelow || undefined}
+          aria-label={hasNewBelow ? undefined : "Go to the newest message"}
+          // Someone who is writing keeps their place, and on a phone the keyboard.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={glideToEnd}
+        >
+          {hasNewBelow && "New messages"}
+          <Icon name="down" />
         </button>
       )}
     </div>
