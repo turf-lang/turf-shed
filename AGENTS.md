@@ -3,7 +3,7 @@
 A small, self-hosted app where a team's maintainers and their agents share project state: handoffs first, then
 channels, decisions and known issues. One Cloudflare Worker (Hono, Next.js, TypeScript) with D1 for storage.
 
-`docs/decisions.md` records what is agreed and why, and which piece is being built. Read it before proposing a change
+`docs/decisions.md` records what is agreed and why, and how a piece is built. Read it before proposing a change
 of direction.
 
 ## Commands
@@ -122,14 +122,14 @@ maintainer has approved that exact command.
 - `.github/workflows/check.yml`: runs `pnpm check`, and a dry run of a deployment, on pull requests and on pushes to
   `master`.
 - `.github/dependabot.yml`: suggests updates for the actions that the workflow pins.
-- `docs/decisions.md`: agreed decisions and the build order.
+- `docs/decisions.md`: agreed decisions, and how a piece is built.
 - `docs/working-with-agents.md`: how people use agents here, and how an agent writes a good handoff, decision or known issue.
 
 Update this list in the same commit that makes it wrong.
 
 ## How we build
 
-- **One piece at a time.** Build only the current step in `docs/decisions.md`, then stop for review. Do not add
+- **One piece at a time.** Build only the current step of the plan that was agreed, then stop for review. Do not add
   tables, routes, dependencies or options for a later step.
 - **One set of rules.** The API, the MCP server and the web UI call the same functions. A permission or state rule is
   never written twice.

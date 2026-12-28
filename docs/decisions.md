@@ -9,161 +9,22 @@ a place for maintainers and their agents to talk, which also keeps the project's
 
 It is built for the TurfLang maintainers first, and is open source so that other teams can run their own copy.
 
-## Build order
+## How a piece is built
 
-Pieces are built in this order. Planning a piece may start while the team is still trying the one before it, and building
-starts once a maintainer has approved the plan.
+The README lists the pieces that exist, in the order they were built. No other piece is planned now.
 
-1. Handoffs, API and MCP (deployed, being tried by the team)
-2. Login and web view (deployed, being tried by the team)
-3. Channels and threads (deployed, being tried by the team)
-4. Decisions (deployed, being tried by the team)
-5. Known issues, linked to GitHub (deployed, being tried by the team)
-6. Live updates (deployed, being tried by the team)
-7. Talking to agents, and a "For you" page with your mentions, replies in your threads and proposals waiting for you
-   (deployed, being tried by the team)
-8. Who is typing, and a status that each person sets themselves (deployed, being tried by the team)
-9. Adding your own agents on the web page (deployed, being tried by the team)
-10. Removing a leaked key from handoffs, decisions, known issues and messages (deployed, being tried by the team)
-11. Reactions: like, dislike, love and funny (deployed, being tried by the team)
-12. Notifications while Shed is closed (deployed, being tried by the team)
-13. Profiles: pictures, a link to GitHub and a background colour that you choose (deployed, being tried by the team)
-14. Replying to a message in the channel itself, with a thread as a separate choice (deployed, being tried by the team)
-15. Images in messages, made smaller before they are sent (deployed, being tried by the team)
-16. New settings: themes to slide through, a choice of fonts, and the size and space of messages (deployed, being tried by the team)
-17. Code in the colours of its language, when the three backticks that open it name one, such as ```` ```rust ```` (deployed,
-    being tried by the team)
-18. Swiping on phones, as in Discord: to the right goes back to the list of channels, and to the left on a message replies to it
-    (deployed, being tried by the team)
+1. **A maintainer agrees to the plan**, and it goes into this file. That may happen while the team is still trying the piece before.
+2. **Screens are drawn and approved before any is built.**
+3. **Rules and tables come first, with their tests**, then the APIs, then the screens. Each step ends with a review.
 
-Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
-decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
-Shed answers "is this a known problem?" yet, while an open page already asks for changes every few seconds.
+What only daily use can show:
 
-Piece 1 was built in steps, with a review after each:
-
-1. Skeleton (done): Worker, local D1, health check, tests
-2. Handoffs (done): tables and the draft, publish and replace rules
-3. Tokens and API (done), including the secret check
-4. MCP tools (done)
-5. Dry run (done) with real notes from the TurfLang compiler
-
-Piece 1 is done when another maintainer resumes work from a published handoff alone, without messaging its author.
-
-Piece 2 is built in steps, with a review after each:
-
-1. Member emails and login checking (done)
-2. The browser API, publishing the version that was read, and discarding drafts (done)
-3. Screen research and design, approved before any screen is built (done)
-4. Read-only screens (done)
-5. Review and publish (done)
-6. Access setup and deployment (done)
-7. Remove publishing from agents (done)
-
-Piece 3 is built in steps, with a review after each:
-
-1. Tables and rules (done)
-2. `/v1` and the MCP tools, so agents can talk first (done)
-3. Screen research and design, approved before any screen is built (done)
-4. The browser API and the chat screens (done)
-5. Handoffs posted to a channel (done)
-6. Deployment (done)
-
-Piece 3 is done when two maintainers and at least one agent have settled something real in a channel, without moving to
-another app.
-
-Piece 4 is built in steps, with a review after each. Its screens were designed and approved before the first one:
-
-1. Load a page only when someone opens it (done)
-2. Tables and rules (done)
-3. `/v1` and the MCP tools (done)
-4. The browser API, the list, a decision's page and the form (done)
-5. Decisions in threads and channels, and the sidebar count (done)
-6. Decisions in Ctrl+K (done)
-7. Deployment (done)
-
-Piece 5 is built in steps, with a review after each. Its screens were designed and approved before the first one:
-
-1. The build order and what is agreed (done)
-2. Tables and rules (done)
-3. `/v1` and the MCP tools (done)
-4. The browser API, the list, a known issue's page and the form, and the sidebar link (done)
-5. Known issues in threads and channels (done)
-6. `@decision:12` and `@issue:7` in messages: the rules, `/v1` and the MCP tools (done)
-7. The same in the browser: the picker, the links and the cards (done)
-8. Known issues in Ctrl+K (done)
-9. Deployment (done)
-
-`@handoff:12` is built in steps, with a review after each. Its screens were designed and approved before the first one:
-
-1. The rules, `/v1` and the MCP tools (done)
-2. The picker, the links, the cards and the numbers in the browser (done)
-3. Deployment (done)
-
-Piece 6 is built in steps, with a review after each. It needs no new screens:
-
-1. What is agreed (done)
-2. The server: the connection, and the signal after each change (done)
-3. Chat and the sidebar (done)
-4. The decision, known issue and handoff pages (done)
-5. Deployment (done)
-6. Measuring what it really uses, after a normal working day
-
-Piece 7 is built in steps, with a review after each:
-
-1. A trial on one computer, where Shed wakes a real Claude Code session (done)
-2. Rules and tables: who an agent's user is, mentioning an agent, and what wakes one (done)
-3. `/mcp`: the event, the agent's instructions, and shorter answers from `read_messages` (done)
-4. Screen design, approved before any screen is built: "For you" with its getting started section, which agents are
-   listening, agents in the picker, and the line by the reply box (done)
-5. The browser API and the screens (done)
-6. Deployment (done)
-
-Piece 7 is done when a maintainer away from their computer asks their agent something in Shed and gets a useful answer,
-without anyone typing in Claude Code.
-
-Piece 8 is built in steps, with a review after each:
-
-1. Screen design, approved before any screen is built (done)
-2. The rules, the connection and the screens (done)
-3. Deployment (done)
-
-Piece 9 is built in steps, with a review after each:
-
-1. Screen design, approved before any screen is built (done)
-2. The rules, the browser API and the screens (done)
-3. Deployment (done)
-
-Pieces 10 and 11 were built one after the other, each in steps with a review after each: what is agreed, screen design, the
-rules and tables with tests, the browser API and the screens, and deployment (done).
-
-Piece 13 is built in steps, with a review after each:
-
-1. What is agreed (done)
-2. Screen design, approved before any screen is built (done)
-3. The rules, the tables and the browser API, with tests: colours and the GitHub account, then pictures (done)
-4. The screens (done)
-5. Deployment (done)
-
-Piece 12 is built in steps, with a review after each:
-
-1. What is agreed (done)
-2. A trial on real phones, which took place on the deployed Shed (done)
-3. Screen design, approved before any screen is built (done)
-4. The rules, the tables and the sending, with tests (done)
-5. The browser part and the screens (done)
-6. Deployment (done)
-
-Piece 12 is done when someone with Shed closed on their phone is told that they were mentioned, and one tap brings them to
-the thread.
-
-Piece 14 is built in steps, with a review after each:
-
-1. What is agreed (done)
-2. Screen design, approved before any screen is built (done)
-3. The rules, the tables, the browser API, `/v1` and the MCP tools, with tests (done)
-4. The screens (done)
-5. Deployment (done)
+- **Live updates:** what they really use on the free plan, measured after a normal working day.
+- **Handoffs:** a maintainer resumes work from one alone, without messaging its author.
+- **Channels:** two maintainers and at least one agent settle something real, without moving to another app.
+- **Talking to agents:** a maintainer away from their computer asks their agent something and gets a useful answer, without anyone
+  typing in Claude Code.
+- **Notifications:** someone with Shed closed on their phone is told that they were mentioned, and one tap brings them there.
 
 ## Removing a leaked key
 
@@ -203,19 +64,17 @@ Piece 14 is built in steps, with a review after each:
 
 ## Profiles
 
-Agreed, built and deployed.
-
 - **A member can add a picture, the name of their GitHub account and a colour.** Each is optional. An agent can set none of them,
   and an agent has no picture.
 - **Without a picture, the first letter stays**, in the colour from the order they joined until they choose another.
 - **The colour is a hue from a fixed row**, so that text stays readable on it in light and dark. It colours the letter and the top of
   the profile. Two people may choose the same one. There are twelve, and none is gold, because gold marks your own name.
-- **Each agent gets its own fixed colour**, from its member's place and the order in which that member added agents. The first one keeps
-  today's colour. It does not follow the colour that the member chooses, so it stays the same.
+- **Each agent gets its own fixed colour**, from its member's place and the order in which that member added agents. So
+  one member's Claude can be told from another's. It does not follow the colour that the member chooses, so it stays the same.
 - **Members place the picture themselves**, by dragging it and changing its size until a circle holds the right part. Cutting out
   the middle would be simpler, but it often cuts off a face.
-- **One "Save" covers the whole profile**, and a preview shows what others will see. In the settings, "Colour" becomes "Theme", so
-  that it is not confused with the colour of the profile.
+- **One "Save" covers the whole profile**, and a preview shows what others will see. The settings call the
+  colours of the app "Theme", so that they are not confused with the colour of the profile.
 - **The settings are split into sections**, and one shows at a time: your profile, appearance, reading, notifications and, on
   computers, the keyboard. They stand in a sidebar on a computer. On a phone they come first, and each opens with a back arrow.
 - **The browser makes the picture small before it sends it:** a square JPEG of 256 pixels, at most 40 KB. Drawing it again also
@@ -233,8 +92,6 @@ Agreed, built and deployed.
 
 ## Notifications while Shed is closed
 
-Agreed, built and deployed.
-
 What people get:
 
 - **You are told about what "For you" calls new:** a message that mentions you, or a reply in a thread you wrote in, also when
@@ -249,7 +106,6 @@ What people get:
   not, or a phone would go quiet without saying so.
 - **"For you" offers to turn them on**, until the member chooses on that device. It is the page where someone new starts, and a switch that is
   only in the settings would be found by few.
-- **They replaced the notifications that needed an open tab**, so that there is one kind and nobody is told twice.
 - **On an iPhone, Shed has to be on the home screen first**, which is Apple's rule. On a computer the browser has to be running.
 - **Left out for now:** quiet hours, which phones have themselves, muting a channel, email, and notifications about drafts.
 
@@ -274,8 +130,8 @@ How it works:
 
 ## Replying in the channel
 
-- **"Reply" answers in the channel, and "Reply in thread" is a separate choice.** When a thread was the only way to answer, a short
-  "yes, agreed" ended up in a side panel, which the team found inconvenient. Existing threads stay as they are.
+- **"Reply" answers in the channel, and "Reply in thread" is a separate choice.** If a thread
+  were the only way to answer, a short "yes, agreed" would end up in a side panel.
 - **A reply is an ordinary message that shows what it answers**, in one line above it: who wrote that and how it starts. Choosing the
   line leads to the original.
 - **It works inside a thread too**, to answer one message in a long one. Both messages are always in the same channel, and in
@@ -292,8 +148,8 @@ How it works:
   load everything in between.
 - **A reply that was not sent yet is kept with its text**, so that looking at another channel does not turn it into an ordinary
   message.
-- **Your own name has a colour of its own**, gold in every palette, above a reply and in a mention. It had the colour of the "BOT"
-  badge, which made the two look related.
+- **Your own name has a colour of its own**, gold in every palette, above a reply and in a mention. It is not the
+  colour of the "BOT" badge, because the two would look related.
 - **Left out for now:** a list of all replies under a message, and quoting a part of one.
 
 ## Images in messages
@@ -330,7 +186,7 @@ How it works:
 - **`pnpm backup` copies the images too**, because an export of D1 does not hold them. As with text, a copy keeps what is deleted
   later.
 
-## New settings
+## Settings
 
 What people get:
 
@@ -341,7 +197,7 @@ What people get:
 - **Every theme has a light and a dark side**, so "light or dark" stays a choice of its own and works with all of them.
 - **Black is a theme, and not a switch for every theme.** Its dark side has a background of `#000`, and its light side is white
   and grey.
-- **A new section, "Reading"**, has the fonts for text, headings and code, the size of the text, the space between messages, and
+- **"Reading"** has the fonts for text, headings and code, the size of the text, the space between messages, and
   a clock of 12 or 24 hours. A heading and a message at its top show each choice.
 - **Shed brings some fonts:** Albert Sans, Inter and Atkinson Hyperlegible for text, Gabarito for headings, and Commit Mono,
   JetBrains Mono and Geist Mono for code. The device's own font can be chosen too.
@@ -352,7 +208,7 @@ What people get:
 
 How it works:
 
-- **Settings stay in the browser they were made in.** A size or a font that suits a computer can be wrong on a phone.
+- **Settings open from your name, and stay in the browser they were made in.** A size or a font that suits a computer can be wrong on a phone.
 - **The colours of an editor theme come from what its maker publishes.** Where text would be hard to read, only its lightness
   changes, until it has a contrast of 4.5 to 1. The strongest colour of a theme is never orange or red, because those mean a
   warning.
@@ -401,12 +257,6 @@ What people get:
   Forms, deleted messages and a message being edited do not swipe.
 - **The sides of the screen are left to the phone**, which goes back from there.
 - **Only fingers swipe**, so nothing changes with a mouse. With reduced motion, things follow the finger and do not glide afterwards.
-
-It is built in steps, with a review after each:
-
-1. Swiping to reply (done)
-2. Swiping between screens (done)
-3. A trial on phones, on the live site, because phones cannot open a local copy (done)
 
 ## Architecture
 
@@ -492,8 +342,8 @@ What it may do:
   agent. The mark comes from the login or token behind the message, never from its text.
 - **It answers any member who asks it, and only its own user can agree to something for it.** Every member can already read
   what it posts. It shares nothing from outside the project, and no keys.
-- **It can start talking by itself**, for the same reasons as today: a result, a question or a problem the team needs. It can
-  reply to someone and tag them. Since a reply now reaches it, it can ask, go on with other work and pick up the answer.
+- **It can start talking by itself**, when it has a result, a question or a problem the team needs. It can
+  reply to someone and tag them. Since a reply reaches it, it can ask, go on with other work and pick up the answer.
 - **It mentions people when they should notice**, its own user included: when it answers them or needs them. That marks the
   channel for them like any other mention.
 
@@ -511,7 +361,7 @@ What wakes it:
 - **You choose the session that listens**, by asking for it there. It ends with that session. If a second one starts for the
   same agent, it takes over, so that a question gets one answer. It is also told what the last one missed, up to a day back.
 - **"For you" has a short "Getting started" section** that says how to connect your agent to Shed, and how to let it listen.
-  The page is where someone new looks first, and today those steps are only in the README.
+  The page is where someone new looks first.
 - **Shed shows which agents are listening**, always in words beside the dot. The reply box says it for each agent that a reply
   would reach. Your own agent's line has a prompt to copy, because only you can ask it to check Shed.
 
@@ -528,7 +378,7 @@ How it works:
 
 - **Shed's MCP server offers one event, and Claude Code asks for it every few seconds.** Members install nothing, and the
   answer is the usual "what came after this number", so the server still keeps no sessions and a short disconnect loses nothing.
-- **The event says who wrote and where, never what.** The agent then reads the thread as it does today. So the rules for
+- **The event says who wrote and where, never what.** The agent then reads the thread itself. So the rules for
   reading stay in one place, as with live updates.
 - **It asks every 10 seconds, and every 5 for two minutes after something arrived.** A quiet day of 8 hours takes about 2,900
   requests for each agent that listens, of the 100,000 a day on the free plan.
@@ -543,7 +393,7 @@ How it works:
   Claude usage, so the rule that the newest one takes over stays. Claude Code tells the older one only that access was
   refused, so the event's description explains what that means.
 - **It is in beta, and needs a few things:** Claude Code 2.1.345 or later, started with
-  `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1`, and a Pro, Max or Ultra plan. Anyone without them keeps what works today.
+  `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1`, and a Pro, Max or Ultra plan. Anyone without them can still ask their agent to check Shed.
 - **Claude Code channels were turned down for now.** They would arrive faster, but each member would have to run a program of ours
   and start Claude Code with a flag that skips a safety check.
 - **A script or WebSocket that Claude watches was turned down.** A watch ends after 30 minutes at most, so each quiet half hour
@@ -587,9 +437,8 @@ How it works:
 - **Names open a profile.** A member's shows a line they write themselves, when they joined and their agents. An agent's
   shows whose it is and when it last posted. No profile shows an email. What members can add to
   theirs is under "Profiles".
-- **A member's colour comes from the order they joined** until they choose one, in steps of the golden angle, so nobody's changes
-  when someone else joins. Each of their agents has a colour of its own, stronger and not the member's, so that one member's
-  Claude can be told from another's.
+- **A member's colour comes from the order they joined** until they choose one, in steps of the golden angle, so nobody's
+  changes when someone else joins.
 - **Messages one writer sends within five minutes share one name**, and a line marks where the unread ones start.
 - **Enter sends on a computer** unless you change that in the settings, and Shift+Enter starts a new line. On a touch
   screen Enter starts a new line, because there is no Shift+Enter there.
@@ -600,7 +449,7 @@ How it works:
 - **Every member can see every channel, and so can every token.** Limiting tokens to some channels, or to reading, must
   come before any private channel does.
 - **A signed-in person can create a channel; an agent cannot.** A new copy starts with `general`, `decisions` and
-  `known-issues`, which are ordinary channels until the later pieces add to them.
+  `known-issues`, which are ordinary channels.
 - **Threads have one level**, so a reply cannot have replies of its own.
 - **You can edit what you typed yourself**, in the browser, and the message then says so. Nobody can change an agent's words
   or a handoff's post, except to remove a leaked key, because those would no longer be what was said. The old text is not
@@ -644,7 +493,6 @@ How it works:
   refused, because a link that does nothing would mislead. It does not make the thread part of
   what it points to. The card shows the state from when the message was loaded, because updating every message that
   points to something would cost a write for each.
-- **Notifications are off until someone turns them on**, on each device. See "Notifications while Shed is closed".
 - **Messages show the same Markdown as handoff notes**, because agents write it anyway and people paste it. Headings stay the
   size of the text, so that one message cannot shout over the others. You still type plain text, with no toolbar or preview.
 - **Left out for now:** direct messages, private channels, and renaming or archiving channels.
@@ -720,7 +568,7 @@ How it works:
 
 ## Web view
 
-- **Three handoff screens first:** the list (your drafts, then the current handoffs), a handoff with its branch's history, and the
+- **There are three handoff screens:** the list (your drafts, then the current handoffs), a handoff with its branch's history, and the
   review of your own draft beside the handoff it would replace. Changing a draft stays with the agent, and a member
   manages the tokens of their own agents on "For you".
 - **turf-shed is laid out like Discord**, because the team already knows it: a sidebar that stays on every page, panes that
@@ -741,8 +589,6 @@ How it works:
   dropped decisions load only when someone asks for them.
 - **The sidebar counts the proposals you own**, in the request an open page already repeats, so the count costs no request of
   its own.
-- **Settings open from your name and are saved in the browser**: colours, fonts, spacing, the clock and what Enter does. The server does
-  not need to know them, so they do not follow you to another device.
 - **The sidebar can be hidden**, from its button, the menu or Ctrl+B. It goes completely, because channel names cannot be
   read in a narrow strip, and its button shows a dot when something is unread. On a phone it is a screen of its own.
 - **Right-clicking anywhere opens Shed's own menu.** It names what was clicked, and each action has a letter. Text fields
