@@ -2,11 +2,12 @@ import { InputError } from "../src/input.ts";
 import { generateSigningKey } from "../src/push.ts";
 import { TOKEN_DAYS } from "../src/token.ts";
 import { DAY_MS, generateToken, hashToken, parseAgentName } from "../src/tokens.ts";
-import { quote, removeAccess } from "./admin-sql.ts";
+import { quote, removeAccess, renameMember } from "./admin-sql.ts";
 import { fail, hasSecret, parseTarget, query as runQuery, saveSecret } from "./wrangler.ts";
 
 const USAGE = `Usage (add --remote for the deployed database):
   pnpm admin add-member <name>
+  pnpm admin rename-member <member> <new name>
   pnpm admin set-email <member> <email>
   pnpm admin clear-email <member>
   pnpm admin remove-access <member>
@@ -30,6 +31,15 @@ if (command === "add-member" && args.length === 1) {
   );
   if (added.length === 0) fail(`There is already a member called ${name}.`);
   console.log(`Added ${name}.`);
+} else if (command === "rename-member" && args.length === 2) {
+  const [member, name] = args as [string, string];
+  const [owner] = query(`SELECT name FROM members WHERE name = ${quote(name)} AND name <> ${quote(member)}`);
+  if (owner) fail(`There is already a member called ${owner.name}.`);
+
+  const renamed = query(renameMember(member, name));
+  if (renamed.length === 0) fail(`There is no member called ${member}.`);
+  console.log(`${member} is now called ${name}. Their sign-in and their agents' tokens still work.
+Messages that mention @${member} keep the old name as plain text.`);
 } else if (command === "set-email" && args.length === 2) {
   const [member, email] = args as [string, string];
   if (!/^[^\s@]+@[^\s@]+$/.test(email)) fail("That does not look like an email address.");
