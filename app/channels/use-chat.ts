@@ -257,8 +257,10 @@ export function useChat(channel: string | null) {
 
   const refresh = useCallback(() => refreshNow.current(), []);
 
-  const conversation = (channel !== null && conversations.get(channel)) || null;
-  return { channels, toDecide, conversation, problem, refresh, receive, loadEarlier, post, edit, pin, react, remove, markChannelRead };
+  /** What is loaded of a channel, which can be out of date when it is not the open one. */
+  const loadedOf = useCallback((name: string) => conversations.get(name) ?? null, [conversations]);
+  const conversation = channel === null ? null : loadedOf(channel);
+  return { channels, toDecide, conversation, loadedOf, problem, refresh, receive, loadEarlier, post, edit, pin, react, remove, markChannelRead };
 }
 
 /** Loads a thread into the conversation. `receive` must keep its identity between renders. */

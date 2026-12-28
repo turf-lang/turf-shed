@@ -390,7 +390,8 @@ What people get:
   computer too, and an iPhone's own way back also goes to the right. Replying to the right, as WhatsApp does, was considered: messages
   fill the screen, so the list would then have to open to the left, away from where it is.
 - **A swipe to the right does what the arrow at the top left does.** A channel or a page goes to the channels, a thread to its channel,
-  and a handoff to all handoffs. The page follows the finger and shows what is underneath. Letting go early brings it back, and a
+  and a handoff to all handoffs. The page follows the finger and shows what is underneath.
+  Between a handoff and all handoffs the header is the same, so only what is below it moves. Letting go early brings it back, and a
   quick flick is enough.
 - **From the list, a swipe to the left returns** to the channel that was open last.
 - **A swipe to the left on a message pulls it aside and brings in an arrow**, which lights up once it is far enough. Letting go then does
@@ -404,7 +405,7 @@ What people get:
 It is built in steps, with a review after each:
 
 1. Swiping to reply (done)
-2. Swiping between screens
+2. Swiping between screens (done)
 3. A trial on an iPhone and an Android phone, before it is deployed
 
 ## Architecture
