@@ -30,7 +30,7 @@ starts once a maintainer has approved the plan.
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (deployed, being tried by the team)
 14. Replying to a message in the channel itself, with a thread as a separate choice (deployed, being tried by the team)
 15. Images in messages, made smaller before they are sent (deployed, being tried by the team)
-16. New settings: themes to slide through, a choice of fonts, and the size and space of messages (built, not deployed yet)
+16. New settings: themes to slide through, a choice of fonts, and the size and space of messages (deployed, being tried by the team)
 17. Code in the colours of its language, when the three backticks that open it name one, such as ```` ```rust ```` (asked for,
     plan not agreed yet)
 18. Swiping on phones, as messaging apps do (asked for, plan not agreed yet): one swipe opens the list of channels, and a swipe to
@@ -333,7 +333,7 @@ How it works:
 
 ## New settings
 
-Built, not deployed yet. What people get:
+What people get:
 
 - **Themes stand in two rows to slide through**, Shed's own and those from code editors. Each is a small picture of Shed.
   Sliding only looks, and choosing one changes the whole app at once.
