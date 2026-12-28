@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import { createDraft, publishDraft, searchHandoffs } from "../src/handoffs.ts";
 import { deleteMessage, editMessage, postMessage, searchMessages } from "../src/messages.ts";
 import { parseSearch, SEARCH_LIMIT } from "../src/search.ts";
-import { db, resetDatabase } from "./database.ts";
+import { bucket, db, resetDatabase } from "./database.ts";
 
 const alice = { memberId: "alice", agent: null, tokenId: null };
 
@@ -49,7 +49,7 @@ test("deleted messages and earlier texts are gone from the results", async () =>
   const message = await post("secretive plan");
   await editMessage(db, "alice", message.id, { body: "public plan" });
   expect(await find("secretive")).toEqual([]);
-  await deleteMessage(db, "alice", message.id);
+  await deleteMessage(db, bucket, "alice", message.id);
   expect(await find("plan")).toEqual([]);
 });
 

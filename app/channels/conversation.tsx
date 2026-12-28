@@ -117,7 +117,7 @@ export function Conversation({ channel, conversation, chat, viewer, target, goTo
             channel={channel}
             label={answering.to ? `Reply in #${channel}` : `Message #${channel}`}
             answering={answering}
-            send={(body, replyTo) => chat.post(channel, body, { replyTo })}
+            send={(body, replyTo, images) => chat.post(channel, body, { replyTo }, images)}
             editLast={() => editing.set(lastEditable(entries.map((entry) => entry.message), viewer)?.id ?? null)}
           />
         </>

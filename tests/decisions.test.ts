@@ -23,7 +23,7 @@ import {
   searchMessages,
 } from "../src/messages.ts";
 import { authenticate } from "../src/tokens.ts";
-import { addToken, db, resetDatabase } from "./database.ts";
+import { addToken, bucket, db, resetDatabase } from "./database.ts";
 
 const alice: Actor = { memberId: "alice", agent: null, tokenId: null };
 const bob: Actor = { memberId: "bob", agent: null, tokenId: null };
@@ -339,7 +339,7 @@ describe("the posts about a decision", () => {
 
   test("can be deleted, which leaves the decision as it was", async () => {
     const proposal = await propose();
-    await deleteMessage(db, "alice", proposal.threadId);
+    await deleteMessage(db, bucket, "alice", proposal.threadId);
     expect(await getDecision(db, proposal.id)).toEqual(proposal);
     expect((await settle(proposal)).outcome).toBe("settled");
   });

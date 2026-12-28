@@ -37,5 +37,7 @@
       // Local development works with this placeholder; a deployment needs its own id.
       "database_id": "00000000-0000-0000-0000-000000000000"
     }
-  ]
+  ],
+  // The files of images in messages. The bucket has no public address.
+  "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "turf-shed-images" }]
 }

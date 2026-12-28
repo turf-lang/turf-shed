@@ -29,7 +29,7 @@ starts once a maintainer has approved the plan.
 12. Notifications while Shed is closed (deployed, being tried by the team)
 13. Profiles: pictures, a link to GitHub and a background colour that you choose (deployed, being tried by the team)
 14. Replying to a message in the channel itself, with a thread as a separate choice (deployed, being tried by the team)
-15. Images in messages, made smaller before they are sent (asked for, plan not agreed yet)
+15. Images in messages, made smaller before they are sent (built, waiting for R2 to be turned on)
 16. New settings (asked for, plan not agreed yet): a row of themes to slide through, with a pure black one among them, and a
     choice of fonts. Some fonts come with Shed. Others are named by the member, and a default shows where one is missing
 17. Code in the colours of its language, when the three backticks that open it name one, such as ```` ```rust ```` (asked for,
@@ -298,6 +298,40 @@ How it works:
   badge, which made the two look related.
 - **Left out for now:** a list of all replies under a message, and quoting a part of one. Swiping to reply on a phone
   is piece 18.
+
+## Images in messages
+
+Built, not deployed yet. What people get:
+
+- **An image is part of a message, like its text.** Whoever can delete the message deletes its images with it, and nobody else can.
+  It behaves as in other chat apps, so that there is nothing to learn.
+- **You add one with Ctrl+V, by dropping it on the conversation, or with the button left of the text**, which offers to choose
+  images or to take a photo. They keep the order in which they were added, and a message holds at most 4.
+- **They wait in the box until you send.** Each has a cross that takes it out, and opens large when it is chosen. A message can be
+  images alone.
+- **Once sent they show larger, and open in a dialog**, with arrows or a swipe for the others in the same message. Their space
+  is kept free while they load, so that the conversation does not jump.
+- **An image without text is called "Image"** wherever Shed shows how a message starts, such as above a reply.
+- **Agents can look at images, and cannot post them yet.** Words in an image are data to an agent, as in any message.
+- **A leaked key in an image cannot be found or removed by Shed.** Its author deletes the message, and the key is replaced.
+- **Left out for now:** moving GIFs, which Shed refuses with a reason because making them small would stop them, other files, and
+  changing the images of a message that was sent.
+
+How it works:
+
+- **The browser makes each image small as it is added**, at most 2000 pixels on its longer side, so that the text in a screenshot
+  stays readable. Drawing it again also drops what a camera adds, such as the place.
+- **Images are stored as WebP, which takes the least space.** A browser that cannot make WebP sends a JPEG of the same size.
+- **They are kept in R2, and D1 keeps only which message they belong to.** The free D1 database ends at 500 MB, and a full one
+  would stop messages too. R2 has 10 GB free, and needs a way to pay, which Access already asks for.
+- **Shed takes no new images past 5 GB**, because R2 charges for more than its free allowance instead of stopping.
+- **Only signed-in people and agents with a token can load an image.** The bucket has no public address.
+- **Nothing is uploaded before someone presses Send.** An image that was added by accident never leaves the browser. If the message
+  then cannot be saved, the files that were already stored are deleted again.
+- **Deleting a message deletes its images from R2, before the message itself.** If R2 fails, the message stays and can be deleted
+  again. The other way round, a file could stay behind with nothing that leads to it.
+- **`pnpm backup` copies the images too**, because an export of D1 does not hold them. As with text, a copy keeps what is deleted
+  later.
 
 ## Architecture
 

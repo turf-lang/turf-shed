@@ -16,6 +16,8 @@ function pagePolicy(nonce: string, isDevelopment: boolean): string {
     // React uses eval in development only, for its error messages.
     `script-src 'self' 'nonce-${nonce}'${isDevelopment ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
+    // An image that waits in the message box is still a file in the browser.
+    "img-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

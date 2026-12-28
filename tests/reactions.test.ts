@@ -18,7 +18,7 @@ import {
 } from "../src/messages.ts";
 import { listNews } from "../src/news.ts";
 import { authenticate } from "../src/tokens.ts";
-import { addToken, db, resetDatabase } from "./database.ts";
+import { addToken, bucket, db, resetDatabase } from "./database.ts";
 
 const alice: Actor = { memberId: "alice", agent: null, tokenId: null };
 const bob: Actor = { memberId: "bob", agent: null, tokenId: null };
@@ -130,7 +130,7 @@ describe("a message", () => {
   test("loses its reactions when it is deleted, and takes no more", async () => {
     const { id } = await post(alice, "Regret");
     await like("bob", id);
-    await deleteMessage(db, "alice", id);
+    await deleteMessage(db, bucket, "alice", id);
     expect(await countStored()).toBe(0);
     expect((await listMessages(db, "general"))!.messages[0]!.reactions).toEqual([]);
 

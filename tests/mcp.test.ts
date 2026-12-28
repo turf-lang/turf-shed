@@ -8,7 +8,7 @@ import type { Call } from "../src/calls.ts";
 import { closeKnownIssue } from "../src/known-issues.ts";
 import { postMessage, react } from "../src/messages.ts";
 import { app } from "./app.ts";
-import { addToken, db, resetDatabase } from "./database.ts";
+import { addToken, bucket, db, resetDatabase } from "./database.ts";
 
 const content = {
   repo: "example/compiler",
@@ -64,6 +64,7 @@ test("agents are offered no way to publish, settle decisions, close known issues
   expect(tools.map((tool) => tool.name).sort()).toEqual([
     "get_decision",
     "get_handoff",
+    "get_image",
     "get_known_issue",
     "list_channels",
     "list_decisions",
@@ -356,4 +357,16 @@ test("known issue mistakes are explained", async () => {
   await closeKnownIssue(db, "alice", id, { ending: "Fixed" });
   expect((await call(alice, "save_known_issue", { id, revision, workaround: "Late" })).text).toContain("has to reopen it");
   expect((await call(alice, "get_known_issue", { id: 999 })).failed).toBe(true);
+});
+
+test("an agent finds the images of a message and looks at one", async () => {
+  const file = new TextEncoder().encode("RIFF....WEBP and the rest");
+  const image = { id: crypto.randomUUID(), type: "image/webp", width: 800, height: 600, file: file.buffer };
+  await postMessage(db, { memberId: "bob", agent: null, tokenId: null }, "general", { body: "" }, { bucket, images: [image] });
+
+  const { messages } = await callOk(alice, "read_messages", { channel: "general" });
+  expect(messages[0]).toMatchObject({ body: "Image", isOnlyImages: true, images: [{ id: image.id, width: 800, height: 600 }] });
+  const seen = await alice.callTool({ name: "get_image", arguments: { id: image.id } });
+  expect(seen.content).toEqual([{ type: "image", mimeType: "image/webp", data: btoa("RIFF....WEBP and the rest") }]);
+  expect((await call(alice, "get_image", { id: "other" })).failed).toBe(true);
 });

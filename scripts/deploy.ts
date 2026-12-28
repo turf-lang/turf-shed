@@ -1,9 +1,13 @@
-import { buildWorker, parseTarget, remoteConfigArgs, runScript, runWrangler, targetArgs } from "./wrangler.ts";
+import { buildWorker, IMAGE_BUCKET, parseTarget, remoteConfigArgs, runScript, runWrangler, targetArgs } from "./wrangler.ts";
 
 const { remote } = parseTarget(process.argv.slice(2));
 
 const config = remoteConfigArgs();
-if (remote) runScript("check");
+if (remote) {
+  // A deployment without the bucket would fail only after the migrations.
+  runWrangler(["r2", "bucket", "info", IMAGE_BUCKET, ...config]);
+  runScript("check");
+}
 buildWorker();
 
 if (remote) {

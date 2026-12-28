@@ -7,6 +7,7 @@ import { parseState } from "./handoff-input.ts";
 import { parseDecisionFilter } from "./decision-input.ts";
 import { CHANGE_ERRORS, changeProposal, getDecision, listDecisions, type ProposeResult, proposeDecision } from "./decisions.ts";
 import { getHandoff, listHandoffs } from "./handoffs.ts";
+import { readImage } from "./images.ts";
 import { InputError } from "./input.ts";
 import type { KnownIssue } from "./known-issue.ts";
 import { announces } from "./live.ts";
@@ -19,8 +20,11 @@ import {
   getKnownIssue,
   listKnownIssues,
 } from "./known-issues.ts";
-import { getMessage, listChannels, NO_SUCH_MESSAGES, POST_ERRORS, postMessage, readMessages } from "./messages.ts";
+import { getMessage, listChannels, NO_SUCH_MESSAGES, POST_ERRORS, postMessage, type PostResult, readMessages } from "./messages.ts";
 import { LimitError } from "./tokens.ts";
+
+/** For files that never change. A new one gets a new address. */
+export const KEPT_BY_BROWSERS = "private, max-age=31536000, immutable";
 
 export const limitBody = bodyLimit({
   maxSize: MAX_BODY_BYTES,
@@ -52,9 +56,20 @@ channelRoutes.get("/channels/:name/messages", async (c) => {
 });
 
 channelRoutes.post("/channels/:name/messages", announces("messages"), async (c) => {
-  const result = await postMessage(c.env.DB, c.var.actor, c.req.param("name"), await readJson(c.req.raw));
+  return answerPost(c, await postMessage(c.env.DB, c.var.actor, c.req.param("name"), await readJson(c.req.raw)));
+});
+
+export function answerPost(c: Context, result: PostResult) {
   if (result.outcome === "posted") return c.json({ message: result.message }, 201);
-  return c.json({ error: POST_ERRORS[result.outcome] }, result.outcome === "too_many" ? 429 : 404);
+  const status = { too_many: 429, no_room: 409 } as const;
+  return c.json({ error: POST_ERRORS[result.outcome] }, result.outcome in status ? status[result.outcome as "no_room"] : 404);
+}
+
+// Browsers may keep these, or a channel would load them all again. An image never changes.
+channelRoutes.get("/images/:id", async (c) => {
+  const image = await readImage(c.env.IMAGES, c.req.param("id"));
+  if (!image) return c.json({ error: "There is no such image" }, 404);
+  return c.body(image.file.body, 200, { "Content-Type": image.type, "Cache-Control": KEPT_BY_BROWSERS });
 });
 
 export const decisionRoutes = new Hono<AuthenticatedEnv>();
@@ -113,8 +128,12 @@ knownIssueRoutes.patch("/known-issues/:id", announces("known-issues"), async (c)
 });
 
 export async function readJson(request: Request): Promise<unknown> {
+  return parseJson(await request.text());
+}
+
+export function parseJson(text: unknown): unknown {
   try {
-    return await request.json();
+    return JSON.parse(String(text));
   } catch (error) {
     if (error instanceof SyntaxError) throw new InputError(["the body must be valid JSON"]);
     throw error;

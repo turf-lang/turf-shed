@@ -7,7 +7,8 @@ const FIELDS = ["body", "thread", "replyTo"];
 
 export type MessageContent = { body: string; thread?: number; replyTo?: number };
 
-export function parseMessage(input: unknown, allowed = FIELDS): MessageContent {
+/** With `hasImages`, the body may be empty. */
+export function parseMessage(input: unknown, { allowed = FIELDS, hasImages = false } = {}): MessageContent {
   const fields = asObject(input);
   const { body, thread, replyTo } = fields;
   const problems: string[] = [];
@@ -15,7 +16,7 @@ export function parseMessage(input: unknown, allowed = FIELDS): MessageContent {
   if (Object.keys(fields).some((name) => !allowed.includes(name))) {
     problems.push(`there is an unknown field; allowed: ${allowed.join(", ")}`);
   }
-  if (!isText(body) || isBlank(body)) problems.push("body must be text and not empty");
+  if (!isText(body) || (isBlank(body) && !hasImages)) problems.push("body must be text and not empty");
   else problems.push(...findTextProblems("body", body, MAX_BODY_LENGTH));
   if (thread !== undefined && !Number.isSafeInteger(thread)) problems.push("thread must be the id of a message");
   if (replyTo !== undefined && !Number.isSafeInteger(replyTo)) problems.push("replyTo must be the id of a message");
@@ -25,7 +26,7 @@ export function parseMessage(input: unknown, allowed = FIELDS): MessageContent {
 }
 
 export function parseEdit(input: unknown): string {
-  return parseMessage(input, ["body"]).body;
+  return parseMessage(input, { allowed: ["body"] }).body;
 }
 
 export function parseReaction(input: unknown): ReactionKind {

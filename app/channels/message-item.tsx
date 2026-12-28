@@ -19,6 +19,7 @@ import { ThreadKnownIssueState } from "../_ui/known-issue-state.tsx";
 import Link from "../_ui/link.tsx";
 import { MessageBody } from "./message-body.tsx";
 import { MessageEditor } from "./message-editor.tsx";
+import { MessageImages } from "./message-images.tsx";
 import { ReactionChoices, ReactionPanel, Reactions, useReacting } from "./reactions.tsx";
 import { countReplies } from "./thread.tsx";
 import type { Chat } from "./use-chat.ts";
@@ -104,7 +105,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
         icon: "known-issue",
         run: () => router.push(`/known-issues/${knownIssueId}`),
       },
-      {
+      !message.isOnlyImages && {
         label: "Copy text",
         shortcut: "c",
         icon: "copy",
@@ -199,7 +200,14 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
           </p>
           {deletedAt && <p className="quiet">Message deleted</p>}
           {isEditing && (
-            <MessageEditor body={body} save={(next) => chat.edit(message, next)} close={() => editing.set(null)} />
+            <>
+              <MessageEditor
+                body={message.isOnlyImages ? "" : body}
+                save={(next) => chat.edit(message, next)}
+                close={() => editing.set(null)}
+              />
+              <MessageImages message={message} />
+            </>
           )}
           {!deletedAt && !isEditing && <MessageBody message={message} viewer={viewer} />}
           {!deletedAt && !isEditing && (editedAt || pinnedAt || redactedAt) && (

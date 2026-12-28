@@ -137,7 +137,7 @@ export function Thread({ id, conversation, chat, viewer, target, goTo }: Props) 
             thread={id}
             label="Reply"
             answering={answering}
-            send={(body, replyTo) => chat.post(channel, body, { thread: id, replyTo })}
+            send={(body, replyTo, images) => chat.post(channel, body, { thread: id, replyTo }, images)}
             editLast={() => editing.set(lastEditable(entries.map((entry) => entry.message), viewer)?.id ?? null)}
           />
         </>

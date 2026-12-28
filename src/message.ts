@@ -1,5 +1,6 @@
 import type { ThreadDecision } from "./decision.ts";
 import type { Handoff } from "./handoff.ts";
+import type { MessageImage } from "./image.ts";
 import type { ThreadKnownIssue } from "./known-issue.ts";
 import type { Redaction } from "./leak.ts";
 
@@ -49,6 +50,10 @@ export type Message = Redaction & {
   agent: string | null;
   /** Empty once the message is deleted. */
   body: string;
+  /** In the order they were added. */
+  images: MessageImage[];
+  /** Whether nobody typed the body. It then only names the images, for places that show text. */
+  isOnlyImages: boolean;
   /** The handoff it announces. */
   handoff: MessageHandoff | null;
   /** The decision this post is about, when it only says what happened to one. */
