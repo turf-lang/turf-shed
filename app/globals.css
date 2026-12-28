@@ -1179,8 +1179,10 @@ h2.next {
   background: var(--side);
 }
 
+/* Without a width its contents get taller than the window, which would then scroll. */
 [data-sidebar="hidden"] .sidebar {
   visibility: hidden;
+  overflow: hidden;
 }
 
 /* One button in both states, so it keeps the focus when the sidebar goes. */
