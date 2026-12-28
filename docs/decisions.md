@@ -406,8 +406,7 @@ It is built in steps, with a review after each:
 
 1. Swiping to reply (done)
 2. Swiping between screens (done)
-3. A trial on an iPhone and an Android phone, on the live site, because phones cannot open a local copy. Every button still works
-   without the swipes.
+3. A trial on phones, on the live site, because phones cannot open a local copy (done)
 
 ## Architecture
 
@@ -750,6 +749,10 @@ How it works:
   and touch screens keep the browser's menu, for spelling, pasting and selecting, and Shift with a right click always opens
   it. The menu is a shortcut: replying and deleting stay reachable without it.
 - **Every screen works on a phone**, including review and publish.
+- **One thin scrollbar everywhere**, upright or lying, in the colours of the theme, and wider under the pointer.
+  Only images opened large have none, because their arrows and their count say the same. Phones keep their own, which takes no room.
+- **Jumps are instant.** Opening a channel or a found message shows it at once, instead of scrolling past everything in between.
+  "New messages" glides, but over one screen at most.
 - **Notes show the Markdown agents write most**: headings, lists, fenced code, bold, italics and links. The app reads it
   itself, and HTML is never run. A `*` or `_` counts only where it touches a word from
   outside, because both are common in file patterns and names. Lists of handoffs show the words alone.
