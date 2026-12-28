@@ -17,6 +17,7 @@ type Props = {
 export function MessageLog({ label, newestId, oldestId, loadEarlier, top, children }: Props) {
   const log = useRef<HTMLDivElement>(null);
   const isAtBottom = useRef(true);
+  const glidesTo = useRef<number | null>(null);
   const distanceToEnd = useRef<number | null>(null);
   const [hasNewBelow, setHasNewBelow] = useState(false);
   const [isFarUp, setIsFarUp] = useState(false);
@@ -34,6 +35,7 @@ export function MessageLog({ label, newestId, oldestId, loadEarlier, top, childr
     const element = log.current!;
     const { scrollHeight, clientHeight } = element;
     element.scrollTop = Math.max(element.scrollTop, scrollHeight - 2 * clientHeight);
+    glidesTo.current = scrollHeight - clientHeight;
     element.scrollTo({ top: scrollHeight, behavior: "smooth" });
   }
 
@@ -95,6 +97,12 @@ export function MessageLog({ label, newestId, oldestId, loadEarlier, top, childr
           isAtBottom.current = distance < NEAR_BOTTOM_PX;
           setIsFarUp(distance > element.clientHeight / 2);
           if (isAtBottom.current) setHasNewBelow(false);
+        }}
+        // The end may have moved during the glide.
+        onScrollEnd={(event) => {
+          if (glidesTo.current === null || Math.abs(event.currentTarget.scrollTop - glidesTo.current) > 1) return;
+          glidesTo.current = null;
+          scrollToEnd();
         }}
       >
         {top}
