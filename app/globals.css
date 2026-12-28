@@ -1366,10 +1366,13 @@ button.sidebar-link {
   font-weight: 400;
 }
 
-.menu.status-menu {
+.floating > .menu {
   position: static;
-  width: 224px;
   box-shadow: none;
+}
+
+.menu.status-menu {
+  width: 224px;
 }
 
 .status-menu .menu-item:focus {

@@ -41,6 +41,7 @@ maintainer has approved that exact command.
 - `app/_lib/use-search.ts`: how every search waits for a pause in the typing and avoids asking twice.
 - `app/_ui/finder.tsx`: the box that Ctrl+K and Ctrl+F open, with its keys and results.
 - `app/_ui/status.tsx`: how a status looks. `app/_ui/status-menu.tsx`: where a member sets their own.
+- `app/_ui/floating-menu.tsx`: a short menu that a button opens, with its keys.
 - `app/_ui/hint.tsx`: the few words that show beside a button when it is pointed at.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
 - `app/_ui/settings.tsx`: the settings and their sections. `app/_ui/profile-editor.tsx`: where a member changes their profile.
