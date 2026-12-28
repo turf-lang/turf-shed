@@ -1,5 +1,5 @@
 import { useRouter } from "next/navigation";
-import { type ComponentProps, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type MouseEvent, type RefObject, useEffect, useRef, useState } from "react";
 import type { ThreadDecision } from "../../src/decision.ts";
 import type { ThreadKnownIssue } from "../../src/known-issue.ts";
 import { type Answered, type Message, type MessageHandoff, REACTIONS } from "../../src/message.ts";
@@ -13,7 +13,7 @@ import { Avatar } from "../_ui/avatar.tsx";
 import { Author, Name, Profile } from "../_ui/people.tsx";
 import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
 import { ThreadDecisionState } from "../_ui/decision-state.tsx";
-import { useHint } from "../_ui/hint.tsx";
+import { canHover, useHint } from "../_ui/hint.tsx";
 import { Icon, type IconName } from "../_ui/icon.tsx";
 import { useLeakBox } from "../_ui/leak-box.tsx";
 import { ThreadKnownIssueState } from "../_ui/known-issue-state.tsx";
@@ -61,9 +61,11 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
   const openLeakBox = useLeakBox();
   const post = useRef<HTMLElement>(null);
   const actions = useRef<HTMLDivElement>(null);
+  const counts = useRef<HTMLDivElement>(null);
   const reacting = useReacting(message, viewer, chat.react);
   const swipe = useSwipeToReply(post, canAnswer && !isEditing ? () => answer(message) : null);
-  const [isPanelOpen, setIsPanelOpen] = useState(false);
+  const [panelAt, setPanelAt] = useState<RefObject<HTMLElement | null> | null>(null);
+  const [isTapped, setIsTapped] = useState(false);
   const { mentionedDecision, mentionedKnownIssue } = message;
   // The thread already shows what came of it.
   const decision = message.decisions.some((one) => one.id === mentionedDecision?.id) ? null : mentionedDecision;
@@ -76,6 +78,27 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
     post.current!.dataset.found = "";
     chosen.reached();
   }, [chosen]);
+
+  useEffect(() => {
+    if (!isTapped) return;
+    actions.current?.scrollIntoView({ block: "nearest" });
+    function closeOutside(event: Event) {
+      if (!post.current!.contains(event.target as Node)) setIsTapped(false);
+    }
+    document.addEventListener("pointerdown", closeOutside, true);
+    return () => document.removeEventListener("pointerdown", closeOutside, true);
+  }, [isTapped]);
+
+  /** Without a mouse to point with, a tap on a message shows its actions, and another one hides them. */
+  function onClick({ target }: MouseEvent) {
+    if (canHover() || deletedAt || isEditing || !getSelection()!.isCollapsed) return;
+    if (!(target as Element).closest("a, button, dialog, [popover], .post-actions")) setIsTapped(!isTapped);
+  }
+
+  function reply() {
+    setIsTapped(false);
+    answer(message);
+  }
 
   function menuItems(): MenuItem[] {
     if (deletedAt) return [];
@@ -157,6 +180,8 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
         className="post"
         onAnimationEnd={(event) => event.target === event.currentTarget && delete event.currentTarget.dataset.found}
         data-grouped={isGrouped || undefined}
+        data-tapped={isTapped || undefined}
+        onClick={onClick}
         {...swipe.handlers}
         onContextMenu={(event) =>
           openMenu(event, {
@@ -229,7 +254,11 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
           {!isInThread && message.decisions.map((decision) => <DecisionCard key={decision.id} decision={decision} />)}
           {!isInThread &&
             message.knownIssues.map((knownIssue) => <KnownIssueCard key={knownIssue.id} knownIssue={knownIssue} />)}
-          {!deletedAt && <Reactions reacting={reacting} viewer={viewer} openPanel={() => setIsPanelOpen(true)} />}
+          {!deletedAt && (
+            <div ref={counts}>
+              <Reactions reacting={reacting} viewer={viewer} openPanel={() => setPanelAt(counts)} />
+            </div>
+          )}
           {!isInThread && message.replyCount > 0 && (
             <Link className="post-thread" href={threadHref}>
               {countReplies(message.replyCount)}
@@ -245,17 +274,35 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
               label="React"
               className="open-reactions"
               aria-haspopup="dialog"
-              onClick={() => setIsPanelOpen(true)}
+              onClick={() => setPanelAt(actions)}
             />
-            {canAnswer && <Action icon="reply" label="Reply" onClick={() => answer(message)} />}
-            {canStartThread && <ThreadLink href={threadHref} />}
-            {isEditable && <Action icon="edit" label="Edit" onClick={() => editing.set(id)} />}
+            {canAnswer && <Action icon="reply" label="Reply" onClick={reply} />}
+            {canStartThread && <ThreadLink href={threadHref} close={() => setIsTapped(false)} />}
+            {isEditable && (
+              <Action
+                icon="edit"
+                label="Edit"
+                onClick={() => {
+                  setIsTapped(false);
+                  editing.set(id);
+                }}
+              />
+            )}
             <PinButton isPinned={pinnedAt !== null} pin={(isPinned) => chat.pin(message, isPinned)} />
             {canDelete && <DeleteButton remove={() => chat.remove(message)} />}
-            {isPanelOpen && (
-              <ReactionPanel anchor={actions} reacting={reacting} viewer={viewer} close={() => setIsPanelOpen(false)} />
-            )}
           </div>
+        )}
+        {!deletedAt && !isEditing && panelAt && (
+          <ReactionPanel
+            anchor={panelAt}
+            prefersBelow={panelAt === counts}
+            reacting={reacting}
+            viewer={viewer}
+            close={() => {
+              setPanelAt(null);
+              setIsTapped(false);
+            }}
+          />
         )}
         {swipe.arrow}
       </article>
@@ -351,11 +398,15 @@ function Action({ icon, label, className = "", onClick, ...button }: ActionProps
   );
 }
 
-function ThreadLink({ href }: { href: string }) {
+function ThreadLink({ href, close }: { href: string; close: () => void }) {
   const { target, hint, hide } = useHint("Reply in thread");
+  function leave() {
+    hide();
+    close();
+  }
   return (
     <>
-      <Link className="post-action as-icon" href={href} aria-label="Reply in thread" onClick={hide} {...target}>
+      <Link className="post-action as-icon" href={href} aria-label="Reply in thread" onClick={leave} {...target}>
         <Icon name="thread" />
       </Link>
       {hint}

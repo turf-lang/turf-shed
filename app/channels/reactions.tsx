@@ -170,10 +170,10 @@ function Choice({ kind, isMine, isTabStop, choose }: ChoiceProps) {
   );
 }
 
-type PanelProps = { anchor: RefObject<HTMLElement | null>; reacting: Reacting; viewer: string; close: () => void };
+type PanelProps = { anchor: RefObject<HTMLElement | null>; prefersBelow: boolean; reacting: Reacting; viewer: string; close: () => void };
 
 /** For touch screens: the four choices, and who reacted. */
-export function ReactionPanel({ anchor, reacting, viewer, close }: PanelProps) {
+export function ReactionPanel({ anchor, prefersBelow, reacting, viewer, close }: PanelProps) {
   const { people } = usePeople();
   const panel = useRef<HTMLDivElement>(null);
   const closeRef = useRef(close);
@@ -204,7 +204,7 @@ export function ReactionPanel({ anchor, reacting, viewer, close }: PanelProps) {
   }, []);
 
   return (
-    <Floating anchor={anchor} prefersBelow>
+    <Floating anchor={anchor} prefersBelow={prefersBelow}>
       <div ref={panel} className="reaction-panel" role="dialog" aria-label="Reactions">
         <ReactionChoices
           mine={reacting.mine}

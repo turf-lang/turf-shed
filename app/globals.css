@@ -2856,17 +2856,31 @@ button.answered:hover .answered-start {
   text-decoration: none;
 }
 
+/* Hidden without `display`, so that a screen reader still finds them. */
 .post-actions {
-  flex-basis: 100%;
+  position: absolute;
+  right: var(--gutter);
+  bottom: calc(100% - 4px);
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding-left: calc(var(--post-avatar) - 12px + var(--post-gap));
+  max-width: calc(100% - 2 * var(--gutter));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--sheet);
+  box-shadow: 0 2px 10px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.5));
+  opacity: 0;
+  pointer-events: none;
+  scroll-margin: 8px;
 }
 
-.post[data-grouped] .post-actions {
-  padding-left: 0;
-  translate: -12px 0;
+.post[data-tapped] > .post-actions,
+.post-actions:has(:focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.post[data-tapped] {
+  background: var(--hover);
 }
 
 .post-action {
@@ -4186,21 +4200,10 @@ code .removed {
   }
 
   .post-actions {
-    position: absolute;
     top: -16px;
-    right: var(--gutter);
+    bottom: auto;
+    gap: 4px;
     padding: 2px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-small);
-    background: var(--sheet);
-    box-shadow: 0 2px 10px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.5));
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .post[data-grouped] .post-actions {
-    padding: 2px;
-    translate: none;
   }
 
   .post:hover .post-actions,

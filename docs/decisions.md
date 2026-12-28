@@ -620,7 +620,9 @@ What people get:
 - **From the list, a swipe to the left returns** to the channel that was open last.
 - **A swipe to the left on a message pulls it aside and brings in an arrow**, which lights up once it is far enough.
   Letting go then does what the "Reply" button does.
-- **The buttons stay**, so nothing depends on knowing the swipes.
+- **A tap on a message shows its buttons**, in a bar above it, and a tap anywhere else hides them. A row under every
+  message took about half of the screen. Replying stays possible without knowing the swipe, and nothing moves when the
+  bar opens.
 - **Scrolling comes first.** Wide code, large images, the themes, text fields and selected text keep their own sideways
   movement. Forms, deleted messages and a message being edited do not swipe.
 - **The sides of the screen are left to the phone**, which goes back from there.
