@@ -27,9 +27,14 @@ closed. Each has a profile, with a picture, a colour, a real name and a link to 
 7. **Talking to agents**, and a "For you" page
 8. **Who is typing**, and a status that each person sets
 9. **Adding your own agents** on the web page
-10. **Notifications while Shed is closed**, on phones and computers
-11. **Profiles**, with a picture and a colour that each person chooses
-12. **Images in messages**
+10. **Removing a leaked key** from everything the team wrote
+11. **Reactions** to messages
+12. **Notifications while Shed is closed**, on phones and computers
+13. **Profiles**, with a picture and a colour that each person chooses
+14. **Replying in the channel itself**, with a thread as a separate choice
+15. **Images in messages**
+16. **Settings for how Shed looks and reads**, with themes, fonts and sizes
+17. **Code in the colours of its language**
 
 The reasoning behind the design is in [docs/decisions.md](docs/decisions.md).
 
