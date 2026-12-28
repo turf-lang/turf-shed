@@ -33,8 +33,8 @@ starts once a maintainer has approved the plan.
 16. New settings: themes to slide through, a choice of fonts, and the size and space of messages (deployed, being tried by the team)
 17. Code in the colours of its language, when the three backticks that open it name one, such as ```` ```rust ```` (deployed,
     being tried by the team)
-18. Swiping on phones, as in Discord (being built): to the right goes back to the list of channels, and to the left on a message
-    replies to it
+18. Swiping on phones, as in Discord: to the right goes back to the list of channels, and to the left on a message replies to it
+    (deployed, being tried by the team)
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
 decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
@@ -406,7 +406,8 @@ It is built in steps, with a review after each:
 
 1. Swiping to reply (done)
 2. Swiping between screens (done)
-3. A trial on an iPhone and an Android phone, before it is deployed
+3. A trial on an iPhone and an Android phone, on the live site, because phones cannot open a local copy. Every button still works
+   without the swipes.
 
 ## Architecture
 

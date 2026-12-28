@@ -35,6 +35,7 @@ closed. Each has a profile, with a picture, a colour, a real name and a link to 
 15. **Images in messages**
 16. **Settings for how Shed looks and reads**, with themes, fonts and sizes
 17. **Code in the colours of its language**
+18. **Swiping on phones**, to reply and to go back
 
 The reasoning behind the design is in [docs/decisions.md](docs/decisions.md).
 
