@@ -1,4 +1,5 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { isCalm } from "../_ui/touch.ts";
 
 const NEAR_BOTTOM_PX = 80;
 
@@ -22,6 +23,16 @@ export function MessageLog({ label, newestId, oldestId, loadEarlier, top, childr
   function scrollToEnd() {
     const element = log.current!;
     element.scrollTop = element.scrollHeight;
+    setHasNewBelow(false);
+  }
+
+  /** Glides over the last screen at most, however far away the end is. */
+  function glideToEnd() {
+    if (isCalm()) return scrollToEnd();
+    const element = log.current!;
+    const { scrollHeight, clientHeight } = element;
+    element.scrollTop = Math.max(element.scrollTop, scrollHeight - 2 * clientHeight);
+    element.scrollTo({ top: scrollHeight, behavior: "smooth" });
     setHasNewBelow(false);
   }
 
@@ -92,7 +103,7 @@ export function MessageLog({ label, newestId, oldestId, loadEarlier, top, childr
         {children}
       </div>
       {hasNewBelow && (
-        <button className="button primary log-newest" onClick={scrollToEnd}>
+        <button className="button primary log-newest" onClick={glideToEnd}>
           New messages
         </button>
       )}

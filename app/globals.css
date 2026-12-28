@@ -120,6 +120,38 @@ html {
   --on-danger: light-dark(#fff, #4c0905);
 }
 
+/* Phones draw their own over the page, and one from here would take up room there. */
+@media (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 5px;
+    background: color-mix(in oklab, var(--quiet) 60%, transparent) content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    border-width: 2px;
+    background-color: var(--quiet);
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* Where these are known too, they would switch off the ones above. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-color: color-mix(in oklab, var(--quiet) 60%, transparent) transparent;
+      scrollbar-width: thin;
+    }
+  }
+}
+
 *,
 *::before,
 *::after {
@@ -1926,7 +1958,6 @@ a.settings-link {
   overscroll-behavior-x: contain;
   scroll-padding-inline: 4px var(--gutter);
   scroll-snap-type: x proximity;
-  scrollbar-width: none;
 }
 
 .theme {
@@ -2298,13 +2329,6 @@ a.settings-link {
   padding-block: 16px;
   overflow: hidden auto;
   overscroll-behavior: contain;
-}
-
-.log,
-.sidebar-scroll,
-.post-code {
-  scrollbar-color: var(--quiet) transparent;
-  scrollbar-width: thin;
 }
 
 .log-earlier {
@@ -3707,7 +3731,6 @@ code .removed {
   font: inherit;
   line-height: 1.5;
   resize: none;
-  scrollbar-width: thin;
   field-sizing: content;
 }
 
@@ -3756,15 +3779,10 @@ code .removed {
   background: var(--page);
 }
 
-/* Half a row shows at the end when there are more, in place of a scrollbar. */
+/* Half a row shows at the end when there are more. */
 .composer .mention-list {
   max-height: min(427px, 55dvh);
   overflow-y: auto;
-}
-
-.composer .mention-list,
-.floating:has(.mention-list) {
-  scrollbar-width: none;
 }
 
 .mention-list .listening {
