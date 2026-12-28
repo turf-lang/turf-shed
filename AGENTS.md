@@ -59,6 +59,8 @@ maintainer has approved that exact command.
   arrives or time has passed.
 - `app/channels/use-answering.ts`: which message the box answers. `app/channels/use-target.ts`: bringing one message into view,
   however far back. `app/_ui/message-link.tsx`: the address that names it.
+- `app/channels/use-swipe-to-reply.tsx`: pulling a message aside to reply to it. `app/_lib/swipe.ts`: which movements count, and how far
+  the message goes.
 - `app/channels/use-images.ts`: pasting and dropping images into a message box. `app/channels/image-button.tsx`: choosing them, or
   taking a photo with `camera-box.tsx`. `app/_lib/images.ts`: which ones are taken, and making them smaller.
   `app/_lib/waiting-images.ts`: those that were not sent yet.

@@ -2296,7 +2296,7 @@ a.settings-link {
   flex: 1;
   align-content: safe end;
   padding-block: 16px;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
 }
 
@@ -2365,6 +2365,32 @@ a.settings-link {
   flex-wrap: wrap;
   gap: 0 var(--post-gap);
   padding: 4px var(--gutter);
+  touch-action: pan-y pinch-zoom;
+}
+
+/* Waits past the right edge, and comes in with the message that is pulled aside. */
+.swipe-reply {
+  position: absolute;
+  left: 100%;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: 12px;
+  border-radius: var(--radius-small);
+  background: var(--soft);
+  color: var(--quiet);
+  translate: 0 -50%;
+}
+
+.swipe-reply svg {
+  width: 20px;
+  height: 20px;
+}
+
+.post[data-replies] > .swipe-reply {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* Where a link or a search led, so that the eye finds it among the others. */
@@ -2635,6 +2661,18 @@ button.answered:hover .answered-start {
 
 .post-code code {
   white-space: pre;
+}
+
+.post .post-code {
+  container-type: scroll-state;
+}
+
+/* Some browsers keep every sideways movement on code for scrolling it, even when all of it fits. */
+@container not scroll-state(scrollable: x) {
+  .post .post-code code {
+    display: block;
+    touch-action: pan-y pinch-zoom;
+  }
 }
 
 .code-comment {

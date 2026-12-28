@@ -24,6 +24,7 @@ import { MessageImages } from "./message-images.tsx";
 import { ReactionChoices, ReactionPanel, Reactions, useReacting } from "./reactions.tsx";
 import { countReplies } from "./thread.tsx";
 import type { Chat } from "./use-chat.ts";
+import { useSwipeToReply } from "./use-swipe-to-reply.tsx";
 import type { Target } from "./use-target.ts";
 
 /** Which message is being edited in this pane, if any. */
@@ -61,6 +62,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
   const post = useRef<HTMLElement>(null);
   const actions = useRef<HTMLDivElement>(null);
   const reacting = useReacting(message, viewer, chat.react);
+  const swipe = useSwipeToReply(post, canAnswer && !isEditing ? () => answer(message) : null);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const { mentionedDecision, mentionedKnownIssue } = message;
   // The thread already shows what came of it.
@@ -155,6 +157,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
         className="post"
         onAnimationEnd={(event) => event.target === event.currentTarget && delete event.currentTarget.dataset.found}
         data-grouped={isGrouped || undefined}
+        {...swipe.handlers}
         onContextMenu={(event) =>
           openMenu(event, {
             label: `Message from ${agent ?? author}`,
@@ -254,6 +257,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
             )}
           </div>
         )}
+        {swipe.arrow}
       </article>
     </>
   );
