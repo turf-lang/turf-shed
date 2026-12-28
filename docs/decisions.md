@@ -33,8 +33,8 @@ starts once a maintainer has approved the plan.
 16. New settings: themes to slide through, a choice of fonts, and the size and space of messages (deployed, being tried by the team)
 17. Code in the colours of its language, when the three backticks that open it name one, such as ```` ```rust ```` (deployed,
     being tried by the team)
-18. Swiping on phones, as messaging apps do (asked for, plan not agreed yet): one swipe opens the list of channels, and a swipe to
-    the right on a message replies to it
+18. Swiping on phones, as in Discord (being built): to the right goes back to the list of channels, and to the left on a message
+    replies to it
 
 Channels come before decisions because handoffs alone give nobody a reason to open the app every day, and because
 decisions usually come out of a discussion they can link back to. Known issues come before live updates because nothing in
@@ -294,8 +294,7 @@ How it works:
   message.
 - **Your own name has a colour of its own**, gold in every palette, above a reply and in a mention. It had the colour of the "BOT"
   badge, which made the two look related.
-- **Left out for now:** a list of all replies under a message, and quoting a part of one. Swiping to reply on a phone
-  is piece 18.
+- **Left out for now:** a list of all replies under a message, and quoting a part of one.
 
 ## Images in messages
 
@@ -382,6 +381,31 @@ How it works:
 - **It uses Shiki's JavaScript engine**, so the security policy of the pages does not have to allow WebAssembly.
 - **Long code stays in one colour**, over 12,000 characters or 1,000 in a line, so that one message cannot freeze the page for
   everyone.
+
+## Swiping on phones
+
+What people get:
+
+- **The directions are Discord's:** right opens the list of channels, and left on a message replies. The list is on the left on a
+  computer too, and an iPhone's own way back also goes to the right. Replying to the right, as WhatsApp does, was considered: messages
+  fill the screen, so the list would then have to open to the left, away from where it is.
+- **A swipe to the right does what the arrow at the top left does.** A channel or a page goes to the channels, a thread to its channel,
+  and a handoff to all handoffs. The page follows the finger and shows what is underneath. Letting go early brings it back, and a
+  quick flick is enough.
+- **From the list, a swipe to the left returns** to the channel that was open last.
+- **A swipe to the left on a message pulls it aside and brings in an arrow**, which lights up once it is far enough. Letting go then does
+  what the "Reply" button does.
+- **The buttons stay**, so nothing depends on knowing the swipes.
+- **Scrolling comes first.** Wide code, large images, the themes, text fields and selected text keep their own sideways movement.
+  Forms, deleted messages and a message being edited do not swipe.
+- **The sides of the screen are left to the phone**, which goes back from there.
+- **Only fingers swipe**, so nothing changes with a mouse. With reduced motion, things follow the finger and do not glide afterwards.
+
+It is built in steps, with a review after each:
+
+1. Swiping to reply (done)
+2. Swiping between screens
+3. A trial on an iPhone and an Android phone, before it is deployed
 
 ## Architecture
 
