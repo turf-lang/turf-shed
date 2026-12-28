@@ -24,9 +24,11 @@ type Props = {
   target: Target | null;
   goTo: GoTo;
   openFinder: () => void;
+  /** Hidden behind the list of channels, until a swipe brings it back. */
+  isPeek: boolean;
 };
 
-export function Conversation({ channel, conversation, chat, viewer, target, goTo, openFinder }: Props) {
+export function Conversation({ channel, conversation, chat, viewer, target, goTo, openFinder, isPeek }: Props) {
   const entries = useMemo(
     () =>
       conversation
@@ -49,8 +51,8 @@ export function Conversation({ channel, conversation, chat, viewer, target, goTo
     },
   );
   return (
-    <main className="pane chat-main">
-      <PageTitle>{`#${channel}`}</PageTitle>
+    <main className="pane chat-main" data-peek={isPeek || undefined}>
+      {!isPeek && <PageTitle>{`#${channel}`}</PageTitle>}
       <header className="pane-header">
         <Link className="icon-button pane-back" href="/channels" aria-label="All channels">
           <Chevron direction="left" />

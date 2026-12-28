@@ -4,6 +4,7 @@ import { useParams, usePathname, useRouter } from "next/navigation";
 import { type MouseEvent, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson } from "../_lib/api.ts";
 import { messagePath } from "../_lib/chat.ts";
+import { lastChannel } from "../_lib/last-channel.ts";
 import { live } from "../_lib/live.ts";
 import { useDraftCount } from "../_lib/use-draft-count.ts";
 import { useApi } from "../_lib/use-api.ts";
@@ -30,6 +31,7 @@ import { PeopleProvider, usePeople } from "./people.tsx";
 import { Settings, type SettingsSection } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
 import { Switcher } from "./switcher.tsx";
+import { useSwipeScreens } from "./use-swipe-screens.ts";
 import { ViewerContext } from "./viewer.tsx";
 
 const SECTIONS = ["for-you", "handoffs", "decisions", "known-issues"] as const;
@@ -91,6 +93,9 @@ function Shell({ children }: { children: ReactNode }) {
 
   const { isLoaded: arePeopleLoaded } = usePeople();
   const isReady = viewer !== null && channels !== null && arePeopleLoaded;
+  const last = isChat && isReady && channel === null ? lastChannel() : null;
+  // Stays in place between a channel and the list, so that a swipe finds it as it was left.
+  const shown = channel ?? channels?.find(({ name }) => name === last)?.name ?? null;
   const chatView = channel === null ? "channels" : threadId === null ? "channel" : "thread";
 
   const isRefused = problem === "signed-out" || problem === "not-linked";
@@ -104,6 +109,8 @@ function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const openMenu = usePageMenu();
   const openLeakBox = useLeakBox();
+  const shell = useRef<HTMLDivElement>(null);
+  const swipe = useSwipeScreens(shell, () => shown !== null && router.push(`/channels/${encodeURIComponent(shown)}`));
   const [isAdding, setIsAdding] = useState(false);
   const [isFinding, setIsFinding] = useState(false);
   const [isFindingHere, setIsFindingHere] = useState(false);
@@ -212,7 +219,13 @@ function Shell({ children }: { children: ReactNode }) {
   const toggleLabel = isHidden ? "Show sidebar" : "Hide sidebar";
   return (
     <UnreadContext value={unread.length}>
-      <div className="shell" data-view={isChat && !failure ? chatView : "page"} onContextMenu={openPageMenu}>
+      <div
+        ref={shell}
+        className="shell"
+        data-view={isChat && !failure ? chatView : "page"}
+        onContextMenu={openPageMenu}
+        {...swipe}
+      >
         <button
           className="icon-button sidebar-toggle"
           aria-label={hasHiddenUnread ? `${toggleLabel}, unread messages` : toggleLabel}
@@ -255,11 +268,12 @@ function Shell({ children }: { children: ReactNode }) {
             <p className="quiet">Choose a channel to start reading.</p>
           </main>
         )}
-        {isReady && channel !== null && (
-          <CrashGuard key={channel} className="chat-main" title={`#${channel}`}>
+        {isReady && shown !== null && (
+          <CrashGuard key={shown} className="chat-main" title={`#${shown}`}>
             <Conversation
-              channel={channel}
-              conversation={conversation}
+              channel={shown}
+              conversation={chat.loadedOf(shown)}
+              isPeek={channel === null}
               chat={chat}
               viewer={viewer}
               target={target?.thread === null ? target : null}
