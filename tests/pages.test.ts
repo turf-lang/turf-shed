@@ -261,12 +261,28 @@ test("fenced code is kept exactly, apart from the text around it", () => {
 
 test("saved preferences are kept, and anything missing or unknown falls back to its default", () => {
   const defaults = parsePreferences(null);
-  const chosen = { palette: "plum", appearance: "dark", enterSends: false, hidesOffer: true, sidebar: "hidden" };
+  const chosen = {
+    palette: "tokyo-night",
+    appearance: "dark",
+    sidebar: "hidden",
+    textFont: "named",
+    textFontName: "Fira Sans",
+    headingFont: "atkinson",
+    headingFontName: "Lora",
+    codeFont: "geist",
+    codeFontName: "Iosevka",
+    textSize: "large",
+    spacing: "compact",
+    clock: "24",
+    enterSends: false,
+    hidesOffer: true,
+  };
   expect(parsePreferences(JSON.stringify(chosen))).toEqual(chosen);
   expect(parsePreferences(JSON.stringify({ palette: "neon", appearance: "dark" }))).toEqual({
     ...defaults,
     appearance: "dark",
   });
+  expect(defaults).toMatchObject({ palette: "turf", textFont: "albert", headingFont: "gabarito", codeFont: "commit", textSize: "normal", clock: "device" });
   for (const broken of ["", "{", "null", "7", "[]"]) expect(parsePreferences(broken)).toEqual(defaults);
 });
 

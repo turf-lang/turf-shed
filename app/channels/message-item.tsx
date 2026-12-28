@@ -8,6 +8,7 @@ import { canEdit, type Entry } from "../_lib/chat.ts";
 import { plainText } from "../_lib/notes.ts";
 import { REACTION_LOOKS } from "../_lib/reactions.ts";
 import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
+import { useClock } from "../_lib/use-preferences.ts";
 import { Avatar } from "../_ui/avatar.tsx";
 import { Author, Name, Profile } from "../_ui/people.tsx";
 import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
@@ -44,6 +45,7 @@ type Props = {
 };
 
 export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer, isInThread = false }: Props) {
+  useClock();
   const { message, startsDay, startsNew, isGrouped } = entry;
   const { id, author, agent, body, createdAt, editedAt, pinnedAt, deletedAt, redactedAt } = message;
   const threadHref = `/channels/${message.channel}/${id}`;

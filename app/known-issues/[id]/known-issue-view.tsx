@@ -7,6 +7,7 @@ import { githubUrl } from "../../_lib/known-issues.ts";
 import { type LoadedKnownIssue, loadKnownIssue } from "../../_lib/load-known-issues.ts";
 import { shownName, writerOf } from "../../_lib/people.ts";
 import { formatAge, formatMoment } from "../../_lib/time.ts";
+import { useClock } from "../../_lib/use-preferences.ts";
 import { useNews } from "../../_lib/use-news.ts";
 import { Avatar } from "../../_ui/avatar.tsx";
 import { BackLink } from "../../_ui/back-link.tsx";
@@ -123,6 +124,7 @@ export function KnownIssueView({ loaded }: { loaded: LoadedKnownIssue }) {
 }
 
 function KnownIssueSheet({ knownIssue, thread }: { knownIssue: KnownIssue; thread: Message }) {
+  useClock();
   const { id, repo, github, problem, symptoms, workaround, state, ending, author } = knownIssue;
   const { people } = usePeople();
   const latest = describeLatest(knownIssue, people);

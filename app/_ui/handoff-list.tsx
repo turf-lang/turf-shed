@@ -1,6 +1,7 @@
 import type { Handoff } from "../../src/handoff.ts";
 import { plainText } from "../_lib/notes.ts";
 import { formatAge, formatMoment } from "../_lib/time.ts";
+import { useClock } from "../_lib/use-preferences.ts";
 import { Avatar } from "./avatar.tsx";
 import { Chevron } from "./chevron.tsx";
 import { copyLink, openInNewTab, useContextMenu } from "./context-menu.tsx";
@@ -20,6 +21,7 @@ export function HandoffSection({ title, handoffs }: { title: string; handoffs: H
 }
 
 export function HandoffList({ handoffs }: { handoffs: Handoff[] }) {
+  useClock();
   return (
     <ul>
       {handoffs.map((handoff) => (

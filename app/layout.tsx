@@ -5,6 +5,7 @@ import { FONT_CLASSES } from "./_fonts/fonts.ts";
 import { PREFERENCES_SCRIPT } from "./_lib/preferences.ts";
 import { AppShell } from "./_ui/app-shell.tsx";
 import "./globals.css";
+import "./themes.css";
 
 export const viewport: Viewport = {
   colorScheme: "light dark",

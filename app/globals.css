@@ -8,6 +8,7 @@ html {
   --radius-small: 4px;
   --gutter: 16px;
   --post-gap: 16px;
+  --post-avatar: 40px;
   --header: 48px;
   --control: 44px;
   --sidebar: 240px;
@@ -15,6 +16,63 @@ html {
   --text: var(--font-emoji), var(--font-text), system-ui, sans-serif;
   --heading: var(--font-emoji), var(--font-heading), var(--font-text), system-ui, sans-serif;
   --mono: var(--font-emoji), "Commit Mono", ui-monospace, monospace;
+}
+
+:root[data-text-font="inter"] {
+  --text: var(--font-emoji), var(--font-inter), system-ui, sans-serif;
+}
+
+:root[data-text-font="atkinson"] {
+  --text: var(--font-emoji), var(--font-atkinson), system-ui, sans-serif;
+}
+
+:root[data-text-font="device"] {
+  --text: var(--font-emoji), system-ui, sans-serif;
+}
+
+/* Shed's own fonts stand behind a named one, for a device that does not have it. */
+:root[data-text-font="named"] {
+  --text: var(--font-emoji), var(--named-text, var(--font-text)), var(--font-text), system-ui, sans-serif;
+}
+
+:root[data-heading-font="text"] {
+  --heading: var(--text);
+}
+
+:root[data-heading-font="inter"] {
+  --heading: var(--font-emoji), var(--font-inter), system-ui, sans-serif;
+}
+
+:root[data-heading-font="atkinson"] {
+  --heading: var(--font-emoji), var(--font-atkinson), system-ui, sans-serif;
+}
+
+:root[data-heading-font="device"] {
+  --heading: var(--font-emoji), system-ui, sans-serif;
+}
+
+:root[data-heading-font="named"] {
+  --heading: var(--font-emoji), var(--named-heading, var(--font-heading)), var(--font-heading), system-ui, sans-serif;
+}
+
+:root[data-code-font="jetbrains"] {
+  --mono: var(--font-emoji), var(--font-jetbrains), ui-monospace, monospace;
+}
+
+:root[data-code-font="geist"] {
+  --mono: var(--font-emoji), var(--font-geist), ui-monospace, monospace;
+}
+
+:root[data-code-font="named"] {
+  --mono: var(--font-emoji), var(--named-code, "Commit Mono"), "Commit Mono", ui-monospace, monospace;
+}
+
+:root[data-text-size="small"] {
+  font-size: 93.75%;
+}
+
+:root[data-text-size="large"] {
+  font-size: 112.5%;
 }
 
 :root[data-appearance="light"] {
@@ -60,24 +118,6 @@ html {
   --busy: light-dark(oklch(0.55 0.19 27), oklch(0.7 0.17 25));
   --danger: light-dark(#b3261e, #ffb4ab);
   --on-danger: light-dark(#fff, #4c0905);
-}
-
-[data-palette="lagoon"] {
-  --hue: 205;
-}
-
-[data-palette="dusk"] {
-  --hue: 264;
-}
-
-[data-palette="plum"] {
-  --hue: 318;
-}
-
-[data-palette="slate"] {
-  --hue: 260;
-  --tint: 0.2;
-  --vivid: 0.15;
 }
 
 *,
@@ -1839,57 +1879,258 @@ a.settings-link {
   font-size: 0.875rem;
 }
 
-.palettes {
+.theme-row {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
 }
 
-.palette {
+.theme-row + .theme-row {
+  margin-top: 14px;
+}
+
+.theme-row > header {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+.theme-row h3 {
+  margin-right: auto;
+  color: var(--quiet);
+  font: 500 0.875rem / 1.4 var(--text);
+}
+
+.theme-row .icon-button {
+  width: 32px;
+  height: 32px;
+  color: var(--quiet);
+}
+
+.theme-row .icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.theme-row .icon-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* The space around the cards keeps the outline of the chosen one from being cut off. */
+.themes {
+  display: flex;
+  gap: 12px;
+  margin: 0 calc(-1 * var(--gutter)) 0 -4px;
+  padding: 4px var(--gutter) 4px 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 4px var(--gutter);
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.theme {
   position: relative;
+  flex: 0 0 148px;
   display: grid;
-  gap: 4px;
+  gap: 6px;
+  scroll-snap-align: start;
   font-size: 0.875rem;
   font-weight: 500;
-  text-align: center;
   cursor: pointer;
 }
 
-.palette-preview {
-  position: relative;
-  height: 56px;
+.theme:has(:checked) {
+  font-weight: 700;
+}
+
+.theme:has(:checked) .theme-picture {
+  outline: 2px solid var(--chosen);
+  outline-offset: 1px;
+}
+
+.theme:has(:focus-visible) .theme-picture {
+  outline: 3px solid var(--chosen);
+  outline-offset: 1px;
+}
+
+/* The picture has the colours of its own theme, so the outline takes its colour from here. */
+.theme-row {
+  --chosen: var(--ink);
+}
+
+/* Shed in small: the sidebar, two messages and the message box. */
+.theme-picture {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  height: 92px;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: linear-gradient(to right, var(--side) 32%, var(--page) 32%);
+  background: var(--page);
 }
 
-.palette-preview::before,
-.palette-preview::after {
-  content: "";
-  position: absolute;
-  right: 8px;
-  left: calc(32% + 8px);
-  height: 8px;
+.theme-picture i {
+  display: block;
+  height: 5px;
   border-radius: 2px;
+  background: var(--quiet);
 }
 
-.palette-preview::before {
-  top: 14px;
-  background: var(--soft);
+.theme-sidebar {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 9px 7px;
+  border-right: 1px solid var(--line);
+  background: var(--side);
 }
 
-.palette-preview::after {
-  bottom: 14px;
+.theme-sidebar i:not(:nth-child(2)) {
+  opacity: 0.55;
+}
+
+.theme-sidebar i:nth-child(2) {
   background: var(--accent);
 }
 
-.palette:has(:checked) .palette-preview {
-  outline: 2px solid var(--accent);
+.theme-chat {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 9px;
 }
 
-.palette:has(:focus-visible) .palette-preview {
+.theme-message {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 5px 7px;
+}
+
+.theme-message b {
+  grid-row: span 2;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.theme-message b + i {
+  width: 45%;
+  background: var(--ink);
+}
+
+.theme-message i:last-child {
+  width: 88%;
+}
+
+.theme-box {
+  display: flex;
+  justify-content: flex-end;
+  height: 18px;
+  margin-top: 11px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--sheet);
+}
+
+.theme-box i {
+  width: 20px;
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Stays in view, because it shows what each choice below it does. */
+.sample {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--post-gap);
+  margin-inline: var(--gutter);
+  padding: 12px 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--page);
+  box-shadow: 0 0 0 var(--gutter) var(--page);
+}
+
+.sample-heading {
+  flex: 0 0 100%;
+  font: 600 1.125rem / 1.4 var(--heading);
+}
+
+.sample .avatar {
+  margin-top: 4px;
+}
+
+.sample > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.sample .post-code {
+  margin-bottom: 0;
+}
+
+.fonts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.font {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-height: 72px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--sheet);
+  cursor: pointer;
+}
+
+.font:has(:checked) {
+  background: var(--page);
   outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline-offset: -1px;
+}
+
+.font:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+}
+
+.font strong {
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.font .quiet {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.font-name {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 0.875rem;
+}
+
+.font-name label {
+  font-weight: 500;
+}
+
+.font-name .text-field {
+  font-size: 1rem;
+}
+
+.font-name [data-missing] {
+  color: var(--warning);
 }
 
 .choices {
@@ -2145,7 +2386,7 @@ a.settings-link {
 
 .post[data-grouped] {
   padding-block: 2px;
-  padding-left: calc(var(--gutter) + 40px + var(--post-gap));
+  padding-left: calc(var(--gutter) + var(--post-avatar) + var(--post-gap));
 }
 
 .answered {
@@ -2156,7 +2397,7 @@ a.settings-link {
   gap: 6px;
   min-height: 24px;
   margin-bottom: 2px;
-  padding: 0 0 0 calc(40px + var(--post-gap));
+  padding: 0 0 0 calc(var(--post-avatar) + var(--post-gap));
   border: 0;
   background: none;
   color: var(--quiet);
@@ -2174,8 +2415,8 @@ button.answered {
   position: absolute;
   top: 11px;
   bottom: -3px;
-  left: 19px;
-  width: calc(17px + var(--post-gap));
+  left: calc(var(--post-avatar) / 2 - 1px);
+  width: calc(var(--post-avatar) / 2 - 3px + var(--post-gap));
   border: solid var(--line);
   border-width: 2px 0 0 2px;
   border-top-left-radius: var(--radius);
@@ -2495,7 +2736,7 @@ button.answered:hover .answered-start {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  padding-left: calc(28px + var(--post-gap));
+  padding-left: calc(var(--post-avatar) - 12px + var(--post-gap));
 }
 
 .post[data-grouped] .post-actions {
@@ -4049,6 +4290,40 @@ code .removed {
   }
 }
 
+/* Small titles are in the font of the text, until a member chooses one for headings. */
+[data-heading-font]:not([data-heading-font="gabarito"])
+  :is(.pane-header h1, .pane-header h2, .pane-title, .notes h3, .settings-group legend) {
+  font-family: var(--heading);
+}
+
+[data-spacing="compact"] {
+  --post-avatar: 28px;
+  --post-gap: 12px;
+}
+
+[data-spacing="compact"] :is(.post > .profile-link .avatar, .loading-message .avatar, .sample .avatar) {
+  width: var(--post-avatar);
+  height: var(--post-avatar);
+  font-size: 0.8125rem;
+}
+
+[data-spacing="compact"] .post > .profile-link .status-mark {
+  width: 10px;
+  height: 10px;
+}
+
+[data-spacing="compact"] .post {
+  padding-block: 1px;
+}
+
+[data-spacing="compact"] .post:not([data-grouped]) {
+  margin-top: 4px;
+}
+
+[data-spacing="compact"] .post-body {
+  line-height: 1.4;
+}
+
 @media (max-width: 1080px) {
   .shell[data-view="thread"] {
     grid-template-columns: var(--sidebar) minmax(0, 1fr);
@@ -4154,6 +4429,19 @@ code .removed {
 
   .picture-frame {
     aspect-ratio: 1;
+  }
+
+  /* A finger slides the themes. */
+  .theme-row .icon-button {
+    display: none;
+  }
+
+  .theme {
+    flex-basis: 136px;
+  }
+
+  .fonts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   /* A page with its own way back needs only that one. */

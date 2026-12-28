@@ -1,12 +1,14 @@
 import type { KnownIssue } from "../../src/known-issue.ts";
 import { withoutOwner } from "../_lib/known-issues.ts";
 import { formatAge, formatDate, formatMoment } from "../_lib/time.ts";
+import { useClock } from "../_lib/use-preferences.ts";
 import { Chevron } from "./chevron.tsx";
 import { copyLink, openInNewTab, useContextMenu } from "./context-menu.tsx";
 import { KnownIssueState } from "./known-issue-state.tsx";
 import Link from "./link.tsx";
 
 export function KnownIssueList({ knownIssues }: { knownIssues: KnownIssue[] }) {
+  useClock();
   return (
     <ul className="known-issues">
       {knownIssues.map((knownIssue) => (

@@ -7,6 +7,7 @@ import { lastChangedBy } from "../../_lib/leaks.ts";
 import type { LoadedDecision } from "../../_lib/load-decisions.ts";
 import { shownName, writerOf } from "../../_lib/people.ts";
 import { formatAge, formatDate, formatMoment } from "../../_lib/time.ts";
+import { useClock } from "../../_lib/use-preferences.ts";
 import { Avatar } from "../../_ui/avatar.tsx";
 import { BackLink } from "../../_ui/back-link.tsx";
 import { DecisionRow } from "../../_ui/decision-list.tsx";
@@ -94,6 +95,7 @@ export function DecisionView({ loaded }: { loaded: LoadedDecision }) {
 type SheetProps = { decision: Decision; thread: Message; headingLevel: "h1" | "h2" };
 
 function DecisionSheet({ decision, thread, headingLevel: Heading }: SheetProps) {
+  useClock();
   const { id, outcome, reason, owner, state, replaces } = decision;
   const { people } = usePeople();
   return (
