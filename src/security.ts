@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { PREFERENCES_SCRIPT } from "../app/_lib/preferences.ts";
+
 const COMMON_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "same-origin",
@@ -9,12 +12,15 @@ const COMMON_HEADERS = {
 
 const DATA_POLICY = "default-src 'none'; frame-ancestors 'none'";
 
+/** The same on every page, so it needs no nonce. */
+const PREFERENCES_HASH = `sha256-${createHash("sha256").update(PREFERENCES_SCRIPT).digest("base64")}`;
+
 /** Only scripts from this site, or marked with the page's nonce, may run. */
 function pagePolicy(nonce: string, isDevelopment: boolean): string {
   return [
     "default-src 'self'",
     // React uses eval in development only, for its error messages.
-    `script-src 'self' 'nonce-${nonce}'${isDevelopment ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' '${PREFERENCES_HASH}'${isDevelopment ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     // An image that waits in the message box is still a file in the browser.
     "img-src 'self' blob:",
@@ -33,7 +39,7 @@ export function secureData(response: Response): Response {
   return secured;
 }
 
-/** Next.js takes the nonce for its own scripts from the policy on the request. The layout reads `x-nonce`. */
+/** Next.js takes the nonce for its own scripts from the policy on the request. Built pages are marked with `x-nonce`. */
 export async function securePage(
   request: Request,
   isDevelopment: boolean,

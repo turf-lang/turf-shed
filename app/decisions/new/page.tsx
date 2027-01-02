@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useState } from "react";
+import { Suspense, useCallback, useState } from "react";
 import type { Message as ChatMessage } from "../../../src/message.ts";
 import { ApiError, createDecision, getJson } from "../../_lib/api.ts";
 import { loadDecision } from "../../_lib/load-decisions.ts";
@@ -20,8 +20,17 @@ const DEFAULT_CHANNEL = "decisions";
 
 type Source = { thread: ChatMessage | null; replaced: { id: number; outcome: string } | null };
 
-/** The address can name a `channel`, a `thread` in it, and the decision this one `replaces`. */
+/** The address is not known yet when the page is built. */
 export default function ProposePage() {
+  return (
+    <Suspense fallback={<LoadResult result={{ status: "loading" }}>{() => null}</LoadResult>}>
+      <ProposeFromAddress />
+    </Suspense>
+  );
+}
+
+/** The address can name a `channel`, a `thread` in it, and the decision this one `replaces`. */
+function ProposeFromAddress() {
   const params = useSearchParams();
   const channel = params.get("channel");
   const thread = channel === null ? null : params.get("thread");

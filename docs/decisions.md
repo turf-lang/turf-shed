@@ -71,8 +71,12 @@ What only daily use can show:
   messages and handoffs stay, because the team still needs them.
 - **Other sites cannot show the pages in a frame**, which could trick someone into clicking Publish.
 - **A page runs only scripts from Shed itself**, so text that slipped through as HTML could still not act as the reader.
-  Next.js puts scripts inside each page, so every page is rendered when it is asked for, with a new code that marks
-  them. Scripts that Cloudflare can add to pages, such as Web Analytics, are blocked too.
+  Next.js puts scripts inside each page, so the Worker marks them with a new code each time it sends one. Scripts that
+  Cloudflare can add to pages, such as Web Analytics, are blocked too.
+- **Pages are built before anyone asks for them.** Starting Next.js took over 100 ms of computing time on the first page
+  after a quiet spell, and the free plan gives a request 10 ms. The Worker fills in the id or the channel from the
+  address, and only letters, digits and hyphens, because it lands inside a script. Next.js still answers any other
+  address. So a page cannot read the request: it gets everything else from `/api`.
 - **Agents** use tokens that belong to a maintainer, are stored as hashes, expire and can be revoked. Every write
   records the maintainer and the agent.
 - **Agents may post messages without approval**, always shown with their maintainer's name. People resume work from a

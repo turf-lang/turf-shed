@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useState } from "react";
+import { Suspense, useCallback, useState } from "react";
 import type { KnownIssue } from "../../../src/known-issue.ts";
 import type { Message as ChatMessage } from "../../../src/message.ts";
 import { ApiError, createKnownIssue, getJson } from "../../_lib/api.ts";
@@ -22,8 +22,17 @@ const EMPTY = { repo: "", github: "", problem: "", symptoms: "", workaround: "" 
 
 type Source = { thread: ChatMessage | null; open: KnownIssue[] };
 
-/** The address can name a `channel` and a `thread` in it. */
+/** The address is not known yet when the page is built. */
 export default function AddPage() {
+  return (
+    <Suspense fallback={<LoadResult result={{ status: "loading" }}>{() => null}</LoadResult>}>
+      <AddFromAddress />
+    </Suspense>
+  );
+}
+
+/** The address can name a `channel` and a `thread` in it. */
+function AddFromAddress() {
   const params = useSearchParams();
   const channel = params.get("channel");
   const thread = channel === null ? null : params.get("thread");

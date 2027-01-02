@@ -5,7 +5,7 @@ import { mcp } from "./mcp.ts";
 import { secureData, securePage } from "./security.ts";
 import { webApi } from "./web-api.ts";
 
-type ServePage = (request: Request, env: Env, ctx: ExecutionContext) => Response | Promise<Response>;
+export type ServePage = (request: Request, env: Env, ctx: ExecutionContext) => Response | Promise<Response>;
 
 export function createApp(servePage: ServePage, { isDevelopment = false } = {}) {
   const app = new Hono<{ Bindings: Env }>();
