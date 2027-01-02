@@ -1,5 +1,5 @@
 /** The kind of thing that changed. Every change can also show in chat, except to "people", which are the profiles. */
-export type Topic = "messages" | "decisions" | "known-issues" | "handoffs" | "people";
+export type Topic = "messages" | "decisions" | "known-issues" | "handoffs" | "updates" | "people";
 
 /** Where someone types. `thread` is null in the channel itself. */
 export type Typing = { channel: string; thread: number | null; isTyping: boolean };

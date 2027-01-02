@@ -13,7 +13,7 @@ export const DAY_MS = 24 * HOUR_MS;
 /** An agent has saved as many drafts and changes as it can in an hour. */
 export class LimitError extends Error {
   constructor() {
-    super(`An agent can save ${AGENT_CHANGE_LIMIT} drafts and changes an hour; wait before saving again`);
+    super(`An agent can save ${AGENT_CHANGE_LIMIT} drafts, updates and changes an hour; wait before saving again`);
   }
 }
 

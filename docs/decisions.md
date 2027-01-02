@@ -11,8 +11,7 @@ It is built for the TurfLang maintainers first, and is open source so that other
 
 ## How a piece is built
 
-The README lists the pieces that exist, in the order they were built. One more is planned and
-not built yet: "Updates".
+The README lists the pieces that exist, in the order they were built.
 
 1. **A maintainer agrees to the plan**, and it goes into this file. That may happen while the team is still trying the
    piece before.
@@ -134,8 +133,8 @@ What only daily use can show:
 - **The browser is the cache.** It keeps the channels it has loaded until the page is reloaded, and asks only for what
   changed. A cache on the server would not help, because Cloudflare counts cached answers as requests too.
 - **A token can post at most 30 messages an hour**, so a looping agent cannot flood a channel. Deleted messages count.
-- **A token can save at most 60 drafts and changes an hour**, to proposals and known issues too. Every change to those
-  makes each open page ask again, so a loop there costs as much as one that posts.
+- **A token can save at most 60 drafts, updates and changes an hour**, to proposals and known issues too. Every change
+  to those makes each open page ask again, so a loop there costs as much as one that posts.
 - **Agents post when asked, or when they have a result, a question or a problem the team needs.** They do not narrate.
   An agent whose session listens to Shed hears when someone wants it. Any other sees messages when its user asks it to
   check Shed, which the reply box says.

@@ -9,6 +9,7 @@ import { plainText } from "../_lib/notes.ts";
 import { shownName, writerOf } from "../_lib/people.ts";
 import { findPlaces, listPlaces, type Names } from "../_lib/places.ts";
 import { formatAge } from "../_lib/time.ts";
+import { KIND_LABELS } from "../_lib/updates.ts";
 import { useApi } from "../_lib/use-api.ts";
 import { explainFailure, useSearch } from "../_lib/use-search.ts";
 import { Finder, FoundText, type Option } from "./finder.tsx";
@@ -52,6 +53,12 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
       const content = <FoundText source={source} title={title} text={text} words={words} />;
       return { key: href, icon: "known-issue", content, choose: () => router.push(href) };
     });
+    const updates = found.updates.map(({ id, kind, repo, title, summary, createdAt }): Option => {
+      const source = `${KIND_LABELS[kind]} in ${withoutOwner(repo)}, ${formatAge(createdAt)}`;
+      const href = `/updates/${id}`;
+      const content = <FoundText source={source} title={`${title}: `} text={plainText(summary)} words={words} />;
+      return { key: href, icon: "update", content, choose: () => router.push(href) };
+    });
     const messages = found.messages.map((message): Option => {
       const { id, threadId, channel, createdAt, body } = message;
       const source = `${channel}, ${writerOf(people, message)}, ${formatAge(createdAt)}`;
@@ -69,7 +76,7 @@ export function Switcher({ channels, close }: { channels: Channel[]; close: () =
       const content = <FoundText source={`${repo} on ${branch}, ${kind}`} title={`${title}: `} text={text} words={words} />;
       return { key: href, icon: "handoff", content, choose: () => router.push(href) };
     });
-    return [...decisions, ...knownIssues, ...messages, ...handoffs].filter(isNew);
+    return [...decisions, ...knownIssues, ...updates, ...messages, ...handoffs].filter(isNew);
   }
 
   const options: Option[] = [

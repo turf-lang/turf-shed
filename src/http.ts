@@ -22,6 +22,11 @@ import {
 } from "./known-issues.ts";
 import { getMessage, listAnswers, listChannels, NO_SUCH_MESSAGES, POST_ERRORS, postMessage, type PostResult, readMessages } from "./messages.ts";
 import { LimitError } from "./tokens.ts";
+import type { Update } from "./update.ts";
+import { parseUpdateFilter } from "./update-input.ts";
+import { getUpdate, listUpdates, postUpdate } from "./updates.ts";
+
+export const NO_SUCH_UPDATE = "There is no update with this id";
 
 /** For files that never change. A new one gets a new address. */
 export const KEPT_BY_BROWSERS = "private, max-age=31536000, immutable";
@@ -132,6 +137,21 @@ knownIssueRoutes.patch("/known-issues/:id", announces("known-issues"), async (c)
   return result.outcome === "not_found" ? c.json({ error }, 404) : c.json({ error, knownIssue: result.knownIssue }, 409);
 });
 
+export const updateRoutes = new Hono<AuthenticatedEnv>();
+
+updateRoutes.get("/updates", async (c) =>
+  c.json({ updates: await listUpdates(c.env.DB, parseUpdateFilter(c.req.query())) }),
+);
+
+updateRoutes.get("/updates/:id", async (c) => {
+  const update = await getUpdate(c.env.DB, Number(c.req.param("id")));
+  return update ? c.json({ update }) : c.json({ error: NO_SUCH_UPDATE }, 404);
+});
+
+updateRoutes.post("/updates", announces("updates"), async (c) =>
+  c.json(withUpdateUrl(await postUpdate(c.env.DB, c.var.actor, await readJson(c.req.raw)), c.req.url), 201),
+);
+
 export async function readJson(request: Request): Promise<unknown> {
   return parseJson(await request.text());
 }
@@ -158,6 +178,11 @@ export function withDecisionUrl(decision: Decision, requestUrl: string) {
 /** Only a signed-in person can close or reopen one, so whoever saves it needs to know where to send them. */
 export function withKnownIssueUrl(knownIssue: KnownIssue, requestUrl: string) {
   return { knownIssue, url: new URL(`/known-issues/${knownIssue.id}`, requestUrl).href };
+}
+
+/** Only a signed-in person can change or delete one, so whoever posts it needs to know where to send them. */
+export function withUpdateUrl(update: Update, requestUrl: string) {
+  return { update, url: new URL(`/updates/${update.id}`, requestUrl).href };
 }
 
 export function draftNotFound(c: Context) {

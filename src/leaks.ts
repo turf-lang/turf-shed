@@ -5,12 +5,13 @@ import { KEY_MIN_LENGTH, type LeakPlace, REMOVED } from "./leak.ts";
 const HANDOFF = { next: "next", blockers: "blockers", in_progress: "inProgress", gotchas: "gotchas", done: "done" };
 const DECISION = { outcome: "outcome", reason: "reason" };
 const KNOWN_ISSUE = { problem: "problem", symptoms: "symptoms", workaround: "workaround", ending: "ending" };
+const UPDATE = { title: "title", summary: "summary" };
 
 type Columns = Record<string, string>;
 
 type EntryRow = { counts: string } & (
   | { kind: "handoff"; id: string; number: number | null; repo: string; branch: string }
-  | { kind: "decision" | "known-issue"; id: number; title: string }
+  | { kind: "decision" | "known-issue" | "update"; id: number; title: string }
 );
 
 const holdsKey = (columns: Columns) => `(${Object.keys(columns).map((column) => `instr(${column}, ?1)`).join(" OR ")})`;
@@ -44,6 +45,7 @@ export async function removeLeaks(db: D1Database, memberId: string, input: unkno
     clean("handoffs", HANDOFF),
     clean("decisions", DECISION),
     clean("known_issues", KNOWN_ISSUE),
+    clean("updates", UPDATE),
     // Messages that show something cleaned above change too, or open pages would keep the old text in their cards.
     // Each takes its own number, because a reader who stops halfway goes on from the last number it saw.
     db
@@ -104,6 +106,12 @@ function searches(db: D1Database, memberId: string, key: string): D1PreparedStat
       .bind(key),
     db
       .prepare(
+        `SELECT 'update' AS kind, id, replace(title, ?1, '${REMOVED}') AS title, ${countsIn(UPDATE)} FROM updates
+        WHERE ${holdsKey(UPDATE)} ORDER BY id DESC`,
+      )
+      .bind(key),
+    db
+      .prepare(
         `SELECT 'message' AS kind, m.id, c.name AS channel, m.thread_id AS threadId, a.name AS author, m.agent,
           ${countIn("m.body")} AS count
         FROM messages m JOIN channels c ON c.id = m.channel_id JOIN members a ON a.id = m.author_id
@@ -113,8 +121,8 @@ function searches(db: D1Database, memberId: string, key: string): D1PreparedStat
   ];
 }
 
-function toPlaces([handoffs, decisions, knownIssues, messages]: D1Result[]): LeakPlace[] {
-  const entries = [handoffs, decisions, knownIssues].flatMap((found) => found!.results as EntryRow[]);
+function toPlaces([handoffs, decisions, knownIssues, updates, messages]: D1Result[]): LeakPlace[] {
+  const entries = [handoffs, decisions, knownIssues, updates].flatMap((found) => found!.results as EntryRow[]);
   return [
     ...entries.map(({ counts, ...entry }) => {
       const found = Object.entries(JSON.parse(counts) as Record<string, number | null>).filter(([, count]) => count);

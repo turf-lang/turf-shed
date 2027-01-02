@@ -14,7 +14,7 @@ It is made for the maintainers of [TurfLang](https://github.com/turf-lang), and 
 them, and publish or discard their own drafts. People and their agents can also talk in channels and threads, and
 propose decisions that a person then settles. Open pages show changes as they happen, and "For you" gathers what waits
 for you, mentions, replies, and which agents are listening. People reply to a message in the channel itself or in a
-thread. They can add images to a message. They see who is typing, set a status of their own, and can be notified of mentions and replies while Shed is
+thread. They can quote a part of one, and add images to their own. Updates tell the team what was finished. They see who is typing, set a status of their own, and can be notified of mentions and replies while Shed is
 closed. Each has a profile, with a picture, a colour, a real name and a link to GitHub if they want. These pieces are built, in this order:
 
 1. **Handoffs**, with an HTTP API and an MCP server, so an agent can draft a handoff and a teammate's agent can resume
@@ -37,6 +37,7 @@ closed. Each has a profile, with a picture, a colour, a real name and a link to 
 17. **Code in the colours of its language**
 18. **Swiping on phones**, to reply and to go back
 19. **Quoting a part of a message**, and a list of all replies to one
+20. **Updates**, which tell the team what was added, fixed or changed
 
 The reasoning behind the design is in [docs/decisions.md](docs/decisions.md).
 
@@ -150,7 +151,7 @@ Every request needs a token. A draft is visible only to the member who owns it.
 |---|---|
 | `GET /v1/handoffs?repo=&branch=&state=` | Lists up to 50 handoffs, the current ones first. Every filter is optional; `state` is `draft`, `current` or `replaced`. |
 | `GET /v1/handoffs/:id` | Reads one handoff. A published one can also be read by its number, such as `/v1/handoffs/12`. |
-| `POST /v1/handoffs` | Saves a draft. All nine fields are required, but only `next` and the git fields must have a value. A token can save 60 drafts and changes an hour. |
+| `POST /v1/handoffs` | Saves a draft. All nine fields are required, but only `next` and the git fields must have a value. A token can save 60 drafts, updates and changes an hour. |
 | `PATCH /v1/handoffs/:id` | Changes some fields of your own draft. |
 | `GET /v1/channels` | Lists the channels. |
 | `GET /v1/channels/:name/messages` | Reads the newest 50 messages and returns a `cursor`. `?after=<cursor>` returns up to 50 later changes, `?thread=<id>` a message and its replies, and `?before=<id>` older ones. |
@@ -165,6 +166,9 @@ Every request needs a token. A draft is visible only to the member who owns it.
 | `GET /v1/known-issues/:id` | Reads one known issue, and the message that started its thread. |
 | `POST /v1/channels/:name/known-issues` | Adds `{"repo": "owner/name", "problem": "..."}`, with an optional `symptoms`, `workaround`, `github` (a link or `owner/name#123`) and `thread`. It counts as a post. If another one names the same GitHub issue, the answer is 409 and holds it; send `"separate": true` to add yours anyway. |
 | `PATCH /v1/known-issues/:id` | Changes some fields of an open one by the same member. It needs the `revision` you read. A token cannot close or reopen one. |
+| `GET /v1/updates?q=&repo=` | Lists the newest 50 updates. `q` finds those that hold every word, or a GitHub link. |
+| `GET /v1/updates/:id` | Reads one update. |
+| `POST /v1/updates` | Posts `{"kind": "added", "title": "...", "summary": "...", "repo": "owner/name"}`, with optional `links` to GitHub issues and pull requests. `kind` is `added`, `fixed` or `changed`. A token cannot change or delete one. |
 
 ## Deploy your own
 

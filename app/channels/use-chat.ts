@@ -10,7 +10,7 @@ import { live } from "../_lib/live.ts";
 import { type FailureReason, failureReason } from "../_lib/use-api.ts";
 
 type Page = { messages: Message[]; cursor: number };
-type SidebarData = { channels: Channel[]; toDecide: number };
+type SidebarData = { channels: Channel[]; toDecide: number; newUpdates: number };
 
 export type Conversation = {
   channel: string;
@@ -29,6 +29,7 @@ export type Chat = ReturnType<typeof useChat>;
 export function useChat(channel: string | null) {
   const [channels, setChannels] = useState<Channel[] | null>(null);
   const [toDecide, setToDecide] = useState(0);
+  const [newUpdates, setNewUpdates] = useState(0);
   const refreshNow = useRef(() => {});
   const [conversations, setConversations] = useState<ReadonlyMap<string, Conversation>>(new Map());
   const latestConversations = useRef(conversations);
@@ -60,8 +61,9 @@ export function useChat(channel: string | null) {
     setProblem(null);
 
     async function loadList(): Promise<Channel[]> {
-      const { channels, toDecide } = await getJson<SidebarData>("/channels", signal);
+      const { channels, toDecide, newUpdates } = await getJson<SidebarData>("/channels", signal);
       setToDecide(toDecide);
+      setNewUpdates(newUpdates);
       return channels;
     }
 
@@ -98,6 +100,7 @@ export function useChat(channel: string | null) {
         // After a long time away, the newest messages cost less than everything that was missed.
         if (isReopening && isFull) return open(name);
         setToDecide(page.toDecide);
+        setNewUpdates(page.newUpdates);
         cursor = page.cursor;
         if (page.messages.length > 0 || isReopening) {
           const readThrough = isReopening ? lastReadIn(page.channels, name) : null;
@@ -260,7 +263,7 @@ export function useChat(channel: string | null) {
   /** What is loaded of a channel, which can be out of date when it is not the open one. */
   const loadedOf = useCallback((name: string) => conversations.get(name) ?? null, [conversations]);
   const conversation = channel === null ? null : loadedOf(channel);
-  return { channels, toDecide, conversation, loadedOf, problem, refresh, receive, loadEarlier, post, edit, pin, react, remove, markChannelRead };
+  return { channels, toDecide, newUpdates, conversation, loadedOf, problem, refresh, receive, loadEarlier, post, edit, pin, react, remove, markChannelRead };
 }
 
 /** Loads a thread into the conversation. `receive` must keep its identity between renders. */

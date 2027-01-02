@@ -3,8 +3,15 @@ import type { Handoff } from "../../src/handoff.ts";
 import type { KnownIssue } from "../../src/known-issue.ts";
 import type { Message } from "../../src/message.ts";
 import { SEARCH_LIMIT } from "../../src/search.ts";
+import type { Update } from "../../src/update.ts";
 
-export type Found = { messages: Message[]; handoffs: Handoff[]; decisions: Decision[]; knownIssues: KnownIssue[] };
+export type Found = {
+  messages: Message[];
+  handoffs: Handoff[];
+  decisions: Decision[];
+  knownIssues: KnownIssue[];
+  updates: Update[];
+};
 
 /** `words` are those that were searched for, and `path` is where. */
 export type Answer = { path: string; words: string[]; found: Partial<Found> };
@@ -32,7 +39,7 @@ export function isAnswered(answer: Answer | null, path: string, words: string[])
 }
 
 export function narrow(found: Partial<Found>, words: string[]): Found {
-  const { messages = [], handoffs = [], decisions = [], knownIssues = [] } = found;
+  const { messages = [], handoffs = [], decisions = [], knownIssues = [], updates = [] } = found;
   return {
     messages: messages.filter(({ body }) => holdsEvery(body, words)),
     handoffs: handoffs.filter(({ repo, branch, next, inProgress, blockers, gotchas, done }) =>
@@ -41,6 +48,9 @@ export function narrow(found: Partial<Found>, words: string[]): Found {
     decisions: decisions.filter(({ id, outcome, reason }) => holdsEvery(`decision ${id} ${outcome} ${reason}`, words)),
     knownIssues: knownIssues.filter(({ id, repo, github, problem, symptoms, workaround, ending }) =>
       holdsEvery(["known issue", id, repo, github, problem, symptoms, workaround, ending].join(" "), words),
+    ),
+    updates: updates.filter(({ id, kind, repo, title, summary, links }) =>
+      holdsEvery(["update", id, kind, repo, title, summary, ...links].join(" "), words),
     ),
   };
 }

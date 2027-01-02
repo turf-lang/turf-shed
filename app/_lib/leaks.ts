@@ -17,6 +17,8 @@ const FIELD_NAMES: Record<string, string> = {
   symptoms: "How to recognise it",
   workaround: "Workaround",
   ending: "How it ended",
+  title: "the title",
+  summary: "the summary",
 };
 
 /** Who made the latest change to an entry, whether they edited it or took a key out. */
@@ -25,6 +27,7 @@ export function lastChangedBy(entry: Redaction & { editedAt: string | null; edit
   return redactedAt !== null && redactedAt > (editedAt ?? "") ? redactedBy : editedBy;
 }
 
+const ENTRY_NAMES = { decision: "Decision", "known-issue": "Known issue", update: "Update" };
 const NAMES_SHOWN = 3;
 const list = new Intl.ListFormat("en-GB");
 
@@ -43,7 +46,7 @@ export function leakRows(places: LeakPlace[], people: Person[]): LeakRow[] {
       const name = place.number === null ? "Your draft" : `Handoff ${place.number}`;
       rows.push({ key, kind: place.kind, name, about: `${place.repo} on ${place.branch}`, where });
     } else {
-      const name = `${place.kind === "decision" ? "Decision" : "Known issue"} ${place.id}`;
+      const name = `${ENTRY_NAMES[place.kind]} ${place.id}`;
       rows.push({ key, kind: place.kind, name, about: place.title, where });
     }
   }

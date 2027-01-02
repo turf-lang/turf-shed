@@ -17,6 +17,8 @@ import { nameThem } from "../app/_lib/reactions.ts";
 import { type Answer, isAnswered, isSearchable, narrow, searchLoaded, wordsIn } from "../app/_lib/search.ts";
 import { threadSubject } from "../app/_lib/threads.ts";
 import { formatAge, formatDay, formatDaysUntil } from "../app/_lib/time.ts";
+import { addLinks, groupByDay } from "../app/_lib/updates.ts";
+import type { Update } from "../src/update.ts";
 import type { Decision } from "../src/decision.ts";
 import type { Handoff, HandoffState } from "../src/handoff.ts";
 import { type KnownIssue, shortenGithubLink } from "../src/known-issue.ts";
@@ -800,4 +802,26 @@ test("the end of a token is told in calendar days", () => {
   const now = new Date(2026, 5, 15, 22, 0);
   const until = (day: number, hour: number) => formatDaysUntil(new Date(2026, 5, day, hour).toISOString(), now, "en");
   expect([until(15, 23), until(16, 1), until(21, 9), until(14, 9)]).toEqual(["today", "tomorrow", "in 6 days", "today"]);
+});
+
+const pullLink = (number: number) => `https://github.com/acme/compiler/pull/${number}`;
+
+test("updates are listed under the day they were posted", () => {
+  const posted = (id: number, createdAt: Date) => ({ id, createdAt: createdAt.toISOString() }) as Update;
+  const list = [posted(3, new Date(2026, 5, 15, 9)), posted(2, new Date(2026, 5, 15, 8)), posted(1, new Date(2026, 5, 14, 23))];
+  const days = groupByDay(list, new Date(2026, 5, 15, 12)).map(({ day, updates }) => [day, updates.map(({ id }) => id)]);
+  expect(days).toEqual([["Today", [3, 2]], ["Yesterday", [1]]]);
+});
+
+test("pasted links are added once each, and never more than an update can hold", () => {
+  expect(addLinks([pullLink(1)], ` ${pullLink(2)}/files\n${pullLink(1)} `)).toEqual({ links: [pullLink(1), pullLink(2)] });
+  expect(addLinks([], `${pullLink(1)} and more`)).toEqual({ problem: expect.stringContaining("isn’t a link") });
+  expect(addLinks([], "")).toHaveProperty("problem");
+  expect(addLinks([1, 2, 3, 4, 5].map(pullLink), pullLink(6))).toEqual({ problem: expect.stringContaining("up to 5") });
+});
+
+test("a search that is narrowed keeps the updates that hold every word", () => {
+  const update = { id: 7, kind: "fixed", repo: "acme/compiler", title: "Builds link", summary: "On macOS.", links: [pullLink(415)] };
+  const count = (typed: string) => narrow({ updates: [update as Update] }, wordsIn(typed)).updates.length;
+  expect([count("fixed macos"), count("update 7"), count("pull/415"), count("linux")]).toEqual([1, 1, 1, 0]);
 });

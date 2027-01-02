@@ -15,9 +15,11 @@ import {
   KEPT_BY_BROWSERS,
   knownIssueRoutes,
   limitBody,
+  NO_SUCH_UPDATE,
   parseJson,
   readJson,
   readRoutes,
+  updateRoutes,
 } from "./http.ts";
 import { IMAGE_BYTES, IMAGE_LIMIT } from "./image.ts";
 import { parseImages } from "./images.ts";
@@ -51,6 +53,7 @@ import { publicKeyOf, readSigningKey } from "./push.ts";
 import { parseSearch, SEARCH_LIMIT } from "./search.ts";
 import { TOKEN_LIMIT } from "./token.ts";
 import { createToken, listTokens, revokeToken } from "./tokens.ts";
+import { changeUpdate, countNewUpdates, deleteUpdate, listUpdates, markUpdatesRead } from "./updates.ts";
 
 const limitImages = bodyLimit({
   maxSize: IMAGE_LIMIT * IMAGE_BYTES + MAX_BODY_BYTES,
@@ -150,17 +153,22 @@ webApi.get("/members", async (c) => c.json({ members: (await listMembers(c.env.D
 
 /** What the sidebar shows, for the requests that an open page repeats. */
 async function readSidebar(db: D1Database, memberId: string) {
-  const [channels, toDecide] = await Promise.all([listChannels(db, memberId), countProposals(db, memberId)]);
-  return { channels, toDecide };
+  const [channels, toDecide, newUpdates] = await Promise.all([
+    listChannels(db, memberId),
+    countProposals(db, memberId),
+    countNewUpdates(db, memberId),
+  ]);
+  return { channels, toDecide, newUpdates };
 }
 
-// Comes before the shared route of the same name, which has no count.
+// Comes before the shared route of the same name, which has no counts.
 webApi.get("/channels", async (c) => c.json(await readSidebar(c.env.DB, c.var.actor.memberId)));
 
 webApi.route("/", readRoutes);
 webApi.route("/", channelRoutes);
 webApi.route("/", decisionRoutes);
 webApi.route("/", knownIssueRoutes);
+webApi.route("/", updateRoutes);
 
 webApi.post("/decisions/:id/settle", announces("decisions"), async (c) => {
   const { state, revision } = parseSettlement(await readJson(c.req.raw));
@@ -200,15 +208,41 @@ function answerTurn(c: Context, result: TurnResult) {
   return c.json({ error: `This known issue is already ${knownIssue.state}`, knownIssue }, 409);
 }
 
+// Announces nothing, as with reading a channel.
+webApi.post("/updates/read", async (c) => {
+  const { id } = asObject(await readJson(c.req.raw));
+  if (!Number.isSafeInteger(id)) throw new InputError(["id must be the id of an update"]);
+  await markUpdatesRead(c.env.DB, c.var.actor.memberId, id as number);
+  return c.body(null, 204);
+});
+
+webApi.patch("/updates/:id", announces("updates"), async (c) => {
+  const result = await changeUpdate(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")), await readJson(c.req.raw));
+  switch (result.outcome) {
+    case "saved":
+      return c.json({ update: result.update });
+    case "changed":
+      return c.json({ error: "The update has changed since you read it", update: result.update }, 409);
+    case "not_found":
+      return c.json({ error: NO_SUCH_UPDATE }, 404);
+  }
+});
+
+webApi.delete("/updates/:id", announces("updates"), async (c) => {
+  const isDeleted = await deleteUpdate(c.env.DB, c.var.actor.memberId, Number(c.req.param("id")));
+  return isDeleted ? c.body(null, 204) : c.json({ error: NO_SUCH_UPDATE }, 404);
+});
+
 webApi.get("/search", async (c) => {
   const words = parseSearch(c.req.query("q"));
-  const [messages, handoffs, decisions, knownIssues] = await Promise.all([
+  const [messages, handoffs, decisions, knownIssues, updates] = await Promise.all([
     searchMessages(c.env.DB, words),
     searchHandoffs(c.env.DB, c.var.actor.memberId, words),
     listDecisions(c.env.DB, DECISION_STATES, words, SEARCH_LIMIT),
     listKnownIssues(c.env.DB, { states: KNOWN_ISSUE_STATES, words }, SEARCH_LIMIT),
+    listUpdates(c.env.DB, { words }, SEARCH_LIMIT),
   ]);
-  return c.json({ messages, handoffs, decisions, knownIssues });
+  return c.json({ messages, handoffs, decisions, knownIssues, updates });
 });
 
 // The key comes in the body, because addresses are written to logs and histories.
