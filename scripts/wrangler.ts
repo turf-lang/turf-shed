@@ -35,6 +35,8 @@ export function runWrangler(args: string[]): void {
 
 export function buildWorker(): void {
   run("opennextjs-cloudflare", ["exec", "opennextjs-cloudflare", "build"]);
+  // Puts the built pages among the assets, where only the Worker can read them.
+  run("opennextjs-cloudflare", ["exec", "opennextjs-cloudflare", "populateCache", "local"]);
 }
 
 /** Runs one of the scripts in package.json. */

@@ -89,6 +89,8 @@ maintainer has approved that exact command.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
 - `src/login.ts`: verifying a Cloudflare Access login. `src/access-keys.ts`: fetching and keeping the keys that sign it. `src/members.ts`: finding the member it belongs to, and everyone's profiles. `src/person.ts`: the shape of a profile, shared with the pages. `src/pictures.ts`: the pictures of members.
 - `src/security.ts`: the security headers on every response, and the nonce that lets a page run its own scripts.
+- `src/built-pages.ts`: serving pages that were built ahead of time, with their address and nonce filled in.
+  `src/stand-ins.ts`: what stands in their place until then, shared with the pages.
 - `src/local.ts`: whether a request is to the developer's own computer.
 - `src/handoff.ts`: the shape of a handoff, shared with the pages.
 - `src/handoffs.ts`: every handoff rule and query. Doors to the app call these functions and add no rules of their own.
