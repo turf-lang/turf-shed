@@ -42,6 +42,7 @@ maintainer has approved that exact command.
 - `app/_ui/finder.tsx`: the box that Ctrl+K and Ctrl+F open, with its keys and results.
 - `app/_ui/status.tsx`: how a status looks. `app/_ui/status-menu.tsx`: where a member sets their own.
 - `app/_ui/floating-menu.tsx`: a short menu that a button opens, with its keys.
+- `app/_ui/use-dismiss.ts`: closing what floats above the page when something else is pressed.
 - `app/_ui/hint.tsx`: the few words that show beside a button when it is pointed at.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.
 - `app/_ui/settings.tsx`: the settings and their sections. `app/_ui/appearance.tsx`: the themes, whose colours are in
@@ -59,6 +60,8 @@ maintainer has approved that exact command.
   arrives or time has passed.
 - `app/channels/use-answering.ts`: which message the box answers. `app/channels/use-target.ts`: bringing one message into view,
   however far back. `app/_ui/message-link.tsx`: the address that names it.
+- `app/channels/quote-button.tsx`: quoting the selected part of a message. `app/_lib/quotes.ts`: finding that part in the text as it
+  was typed. `app/channels/answers.tsx`: how many messages answer one, and the list of them.
 - `app/_ui/use-swipe-screens.ts`: swiping between screens on a phone. `app/channels/use-swipe-to-reply.tsx`: pulling a message aside to
   reply to it. `app/_lib/swipe.ts`: which movements count, and how far and how fast things go. `app/_ui/touch.ts`: where a finger is
   left alone.

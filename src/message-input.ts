@@ -1,16 +1,16 @@
 import { asObject, assertValid, findTextProblems, isBlank, isText } from "./input.ts";
-import { REACTIONS, type ReactionKind } from "./message.ts";
+import { QUOTE_LIMIT, REACTIONS, type ReactionKind } from "./message.ts";
 
 const MAX_BODY_LENGTH = 4_000;
 const MAX_NAME_LENGTH = 40;
-const FIELDS = ["body", "thread", "replyTo"];
+const FIELDS = ["body", "thread", "replyTo", "quote"];
 
-export type MessageContent = { body: string; thread?: number; replyTo?: number };
+export type MessageContent = { body: string; thread?: number; replyTo?: number; quote?: string };
 
 /** With `hasImages`, the body may be empty. */
 export function parseMessage(input: unknown, { allowed = FIELDS, hasImages = false } = {}): MessageContent {
   const fields = asObject(input);
-  const { body, thread, replyTo } = fields;
+  const { body, thread, replyTo, quote } = fields;
   const problems: string[] = [];
 
   if (Object.keys(fields).some((name) => !allowed.includes(name))) {
@@ -20,6 +20,11 @@ export function parseMessage(input: unknown, { allowed = FIELDS, hasImages = fal
   else problems.push(...findTextProblems("body", body, MAX_BODY_LENGTH));
   if (thread !== undefined && !Number.isSafeInteger(thread)) problems.push("thread must be the id of a message");
   if (replyTo !== undefined && !Number.isSafeInteger(replyTo)) problems.push("replyTo must be the id of a message");
+  if (quote !== undefined) {
+    if (!isText(quote) || isBlank(quote)) problems.push("quote must be text and not empty");
+    else problems.push(...findTextProblems("quote", quote, QUOTE_LIMIT));
+    if (replyTo === undefined) problems.push("quote needs replyTo, the id of the message it comes from");
+  }
 
   assertValid(problems);
   return fields as MessageContent;

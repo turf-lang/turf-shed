@@ -11,8 +11,8 @@ It is built for the TurfLang maintainers first, and is open source so that other
 
 ## How a piece is built
 
-The README lists the pieces that exist, in the order they were built. Two more are planned, in this order, and neither
-is built yet: "Quotes and lists of replies", then "Updates".
+The README lists the pieces that exist, in the order they were built. One more is planned and
+not built yet: "Updates".
 
 1. **A maintainer agrees to the plan**, and it goes into this file. That may happen while the team is still trying the
    piece before.

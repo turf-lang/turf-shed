@@ -44,7 +44,7 @@ describe("what a reply shows", () => {
   test("it is a message in the channel that says who and what it answers, wherever it is read", async () => {
     const asked = await post(alice, "Is main frozen?");
     const reply = await post(bob, "Until Friday", asked.id);
-    const replyTo = { id: asked.id, author: "Alice", agent: null, start: "Is main frozen?" };
+    const replyTo = { id: asked.id, author: "Alice", agent: null, start: "Is main frozen?", quote: null, answerCount: 1 };
     expect(reply).toMatchObject({ threadId: null, replyTo });
     const page = (await listMessages(db, "general"))!;
     expect(page.messages.map((message) => message.replyTo)).toEqual([null, replyTo]);
@@ -54,7 +54,7 @@ describe("what a reply shows", () => {
   test("it names an agent, and holds only the start of a long text", async () => {
     const report = await post(await agentOf("alice"), "a".repeat(4_000));
     const { replyTo } = await post(bob, "Too long", report.id);
-    expect(replyTo).toEqual({ id: report.id, author: "Alice", agent: "Claude", start: "a".repeat(200) });
+    expect(replyTo).toEqual({ id: report.id, author: "Alice", agent: "Claude", start: "a".repeat(200), quote: null, answerCount: 1 });
   });
 
   test("an edit and a deletion of what it answers reach pages that are open", async () => {
@@ -72,7 +72,7 @@ describe("what a reply shows", () => {
     await deleteMessage(db, bucket, "alice", asked.id);
     changed = await changedSince(cursor);
     expect(changed.map(({ id }) => id)).toEqual([asked.id, ...ids]);
-    expect(changed[1]!.replyTo).toEqual({ id: asked.id, author: "Alice", agent: null, start: "" });
+    expect(changed[1]!.replyTo).toEqual({ id: asked.id, author: "Alice", agent: null, start: "", quote: null, answerCount: 2 });
   });
 
   test("someone else's attempt to edit or delete changes nothing", async () => {

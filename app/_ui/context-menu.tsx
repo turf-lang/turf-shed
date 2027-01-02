@@ -41,7 +41,14 @@ type OpenMenu = MenuContent & { x: number; y: number; isFromPointer: boolean; ta
 
 type Open = (event: MouseEvent<HTMLElement>, content: MenuContent) => void;
 
-const MenuContext = createContext<{ openFor: Open; openAnywhere: Open }>({ openFor: () => {}, openAnywhere: () => {} });
+type Menus = {
+  openFor: Open;
+  openAnywhere: Open;
+  /** Adds an item to the menu of selected text, and returns how to take it out again. */
+  offer: (item: MenuItem) => () => void;
+};
+
+const MenuContext = createContext<Menus>({ openFor: () => {}, openAnywhere: () => {}, offer: () => () => {} });
 
 /** Returns a function for `onContextMenu` on one thing. Links and selected text inside it are left to the page's menu. */
 export function useContextMenu() {
@@ -53,10 +60,17 @@ export function usePageMenu() {
   return useContext(MenuContext).openAnywhere;
 }
 
+/** Puts one more thing to do first in the menu of selected text. Null while there is nothing to offer. */
+export function useSelectionItem(item: MenuItem | null) {
+  const { offer } = useContext(MenuContext);
+  useEffect(() => (item ? offer(item) : undefined), [item, offer]);
+}
+
 export function ContextMenuProvider({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const openCount = useRef(0);
   const hadSelection = useRef(false);
+  const offered = useRef(new Set<MenuItem>());
 
   // On a Mac, the right click itself selects a word, so only a selection made before it counts.
   useEffect(() => {
@@ -89,14 +103,19 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
       const clicked = event.target as Element;
       const link = clicked.closest<HTMLAnchorElement>("a");
       const selected = hadSelection.current && selectionTouches(clicked) ? getSelection()!.toString() : "";
-      const extra = selected.trim() ? selectionItems(selected) : link ? linkItems(link.href) : [];
+      const extra = selected.trim() ? [...offered.current, ...selectionItems(selected)] : link ? linkItems(link.href) : [];
       const letters = new Set(extra.map((item) => item.shortcut));
       const rest = content.items.filter((item) => !letters.has(item.shortcut));
       if (extra.length > 0 && rest[0]) rest[0] = { ...rest[0], startsGroup: true };
       show(event, { ...content, items: [...extra, ...rest] }, link ?? event.currentTarget);
     }
 
-    return { openFor, openAnywhere };
+    function offer(item: MenuItem) {
+      offered.current.add(item);
+      return () => void offered.current.delete(item);
+    }
+
+    return { openFor, openAnywhere, offer };
   }, []);
 
   return (

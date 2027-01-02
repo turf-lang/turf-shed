@@ -14,6 +14,7 @@ import { Composer, draftKeyOf } from "./composer.tsx";
 import { type GoTo, MessageItem } from "./message-item.tsx";
 import { MessageLog } from "./message-log.tsx";
 import { MissingPane } from "./missing-pane.tsx";
+import { QuoteButton } from "./quote-button.tsx";
 import { useAnswering } from "./use-answering.ts";
 import { type Chat, type Conversation, useThread } from "./use-chat.ts";
 import { type Target, useTarget } from "./use-target.ts";
@@ -25,6 +26,7 @@ export function Thread({ id, conversation, chat, viewer, target, goTo }: Props) 
   const thread = useThread(channel, id, chat.receive);
   const router = useRouter();
   const heading = useRef<HTMLHeadingElement>(null);
+  const pane = useRef<HTMLElement>(null);
   const start = messages.get(id);
   const channelHref = `/channels/${channel}`;
   const source = new URLSearchParams({ channel, thread: `${id}` });
@@ -45,6 +47,7 @@ export function Thread({ id, conversation, chat, viewer, target, goTo }: Props) 
 
   return (
     <aside
+      ref={pane}
       className="pane chat-thread"
       aria-label="Thread"
       onKeyDown={(event) => event.key === "Escape" && router.push(channelHref)}
@@ -99,7 +102,7 @@ export function Thread({ id, conversation, chat, viewer, target, goTo }: Props) 
             top={
               <>
                 <MessageItem
-                  entry={{ message: start, startsDay: false, startsNew: false, isGrouped: false }}
+                  entry={{ message: start, startsDay: false, startsNew: false, isGrouped: false, showsAnswers: false }}
                   viewer={viewer}
                   chat={chat}
                   editing={editing}
@@ -126,6 +129,7 @@ export function Thread({ id, conversation, chat, viewer, target, goTo }: Props) 
               />
             ))}
           </MessageLog>
+          <QuoteButton pane={pane} messages={messages} quote={answering.choose} />
           <AgentHint
             agents={agentsIn([start, ...entries.map(({ message }) => message)])}
             viewer={viewer}
@@ -137,7 +141,7 @@ export function Thread({ id, conversation, chat, viewer, target, goTo }: Props) 
             thread={id}
             label="Reply"
             answering={answering}
-            send={(body, replyTo, images) => chat.post(channel, body, { thread: id, replyTo }, images)}
+            send={(body, answers, images) => chat.post(channel, body, { thread: id, ...answers }, images)}
             editLast={() => editing.set(lastEditable(entries.map((entry) => entry.message), viewer)?.id ?? null)}
           />
         </>

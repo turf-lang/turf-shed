@@ -10,6 +10,7 @@ import { REACTION_LOOKS } from "../_lib/reactions.ts";
 import { formatDay, formatMoment, formatTime } from "../_lib/time.ts";
 import { useClock } from "../_lib/use-preferences.ts";
 import { Avatar } from "../_ui/avatar.tsx";
+import { WithGaps } from "../_ui/parts.tsx";
 import { Author, Name, Profile } from "../_ui/people.tsx";
 import { copyLink, type MenuItem, useContextMenu } from "../_ui/context-menu.tsx";
 import { ThreadDecisionState } from "../_ui/decision-state.tsx";
@@ -18,11 +19,11 @@ import { Icon, type IconName } from "../_ui/icon.tsx";
 import { useLeakBox } from "../_ui/leak-box.tsx";
 import { ThreadKnownIssueState } from "../_ui/known-issue-state.tsx";
 import Link from "../_ui/link.tsx";
+import { Answers } from "./answers.tsx";
 import { MessageBody } from "./message-body.tsx";
 import { MessageEditor } from "./message-editor.tsx";
 import { MessageImages } from "./message-images.tsx";
 import { ReactionChoices, ReactionPanel, Reactions, useReacting } from "./reactions.tsx";
-import { countReplies } from "./thread.tsx";
 import type { Chat } from "./use-chat.ts";
 import { useSwipeToReply } from "./use-swipe-to-reply.tsx";
 import type { Target } from "./use-target.ts";
@@ -47,7 +48,7 @@ type Props = {
 
 export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer, isInThread = false }: Props) {
   useClock();
-  const { message, startsDay, startsNew, isGrouped } = entry;
+  const { message, startsDay, startsNew, isGrouped, showsAnswers } = entry;
   const { id, author, agent, body, createdAt, editedAt, pinnedAt, deletedAt, redactedAt } = message;
   const threadHref = `/channels/${message.channel}/${id}`;
   const canStartThread = !isInThread && !deletedAt && message.replyCount === 0;
@@ -178,6 +179,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
       <article
         ref={post}
         className="post"
+        data-id={id}
         onAnimationEnd={(event) => event.target === event.currentTarget && delete event.currentTarget.dataset.found}
         data-grouped={isGrouped || undefined}
         data-tapped={isTapped || undefined}
@@ -229,6 +231,11 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
             </time>
           </p>
           {deletedAt && <p className="quiet">Message deleted</p>}
+          {message.replyTo?.quote && (
+            <button type="button" className="quote" onClick={() => goTo({ ...message, id: message.replyTo!.id })}>
+              <WithGaps text={plainText(message.replyTo.quote)} />
+            </button>
+          )}
           {isEditing && (
             <>
               <MessageEditor
@@ -259,11 +266,11 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
               <Reactions reacting={reacting} viewer={viewer} openPanel={() => setPanelAt(counts)} />
             </div>
           )}
-          {!isInThread && message.replyCount > 0 && (
-            <Link className="post-thread" href={threadHref}>
-              {countReplies(message.replyCount)}
-              {message.lastReplyAt && `, last ${formatLast(message.lastReplyAt)}`}
-            </Link>
+          {((showsAnswers && !deletedAt) || (!isInThread && message.replyCount > 0)) && (
+            <div className="post-links">
+              {showsAnswers && !deletedAt && <Answers message={message} goTo={goTo} />}
+              {!isInThread && message.replyCount > 0 && <ThreadReplies message={message} href={threadHref} />}
+            </div>
           )}
         </div>
         {!deletedAt && !isEditing && (
@@ -312,7 +319,7 @@ export function MessageItem({ entry, viewer, chat, editing, target, goTo, answer
 
 /** What a message answers, in one line that leads there. */
 function AnsweredLine({ answered, viewer, go }: { answered: Answered; viewer: string; go: (id: number) => void }) {
-  const { id, author, agent, start } = answered;
+  const { id, author, agent, start, quote } = answered;
   if (!start) {
     return (
       <p className="answered">
@@ -332,8 +339,21 @@ function AnsweredLine({ answered, viewer, go }: { answered: Answered; viewer: st
       ) : (
         <strong>{agent ?? <Name of={author} />}</strong>
       )}
-      <span className="answered-start">{plainText(start)}</span>
+      <span className="answered-start">{quote ? "wrote" : plainText(start)}</span>
     </button>
+  );
+}
+
+/** On a phone only the number stays when the count of answers stands beside it. */
+function ThreadReplies({ message: { replyCount, lastReplyAt }, href }: { message: Message; href: string }) {
+  return (
+    <Link className="post-thread" href={href}>
+      <span>
+        {replyCount}
+        <span className="if-room">{replyCount === 1 ? " reply" : " replies"}</span> in thread
+        {lastReplyAt && <span className="if-room">, last {formatLast(lastReplyAt)}</span>}
+      </span>
+    </Link>
   );
 }
 

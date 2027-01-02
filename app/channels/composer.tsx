@@ -2,7 +2,7 @@ import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useId, useR
 import { createPortal } from "react-dom";
 import { IMAGE_LIMIT } from "../../src/image.ts";
 import type { Answered } from "../../src/message.ts";
-import { ApiError } from "../_lib/api.ts";
+import { ApiError, type Place } from "../_lib/api.ts";
 import type { SmallImage, WaitingImage } from "../_lib/images.ts";
 import { plainText } from "../_lib/notes.ts";
 import { keepUnsent, readUnsent } from "../_lib/unsent.ts";
@@ -22,7 +22,7 @@ type Props = {
   thread?: number;
   label: string;
   answering: Answering;
-  send: (body: string, replyTo: number | undefined, images: SmallImage[]) => Promise<void>;
+  send: (body: string, answers: Pick<Place, "replyTo" | "quote">, images: SmallImage[]) => Promise<void>;
   editLast: () => void;
 };
 
@@ -83,7 +83,8 @@ export function Composer({ channel, thread, label, answering, send, editLast }: 
     try {
       while (waiting.current[0] !== undefined) {
         const { body, answered, images } = waiting.current[0];
-        await send(body, answered?.id, await Promise.all(images.map(({ small }) => small)));
+        const answers = { replyTo: answered?.id, quote: answered?.quote ?? undefined };
+        await send(body, answers, await Promise.all(images.map(({ small }) => small)));
         waitingImages.forget(images);
         waiting.current.shift();
       }
@@ -185,7 +186,11 @@ function ReplyingTo({ answered, cancel }: { answered: Answered; cancel: () => vo
       <p>
         Replying to <strong><Writer of={answered} /></strong>
       </p>
-      <p className="quiet">{answered.start ? plainText(answered.start) : "Message deleted"}</p>
+      {answered.quote ? (
+        <p className="quiet quoted">{plainText(answered.quote)}</p>
+      ) : (
+        <p className="quiet">{answered.start ? plainText(answered.start) : "Message deleted"}</p>
+      )}
       <button type="button" className="icon-button" aria-label="Cancel the reply" onClick={cancel}>
         <Icon name="close" />
       </button>

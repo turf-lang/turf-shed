@@ -4,6 +4,7 @@ import { nameThem, REACTION_LOOKS, reactionOf, withReaction } from "../_lib/reac
 import { Floating } from "../_ui/floating.tsx";
 import { canHover, useHint } from "../_ui/hint.tsx";
 import { usePeople } from "../_ui/people.tsx";
+import { useDismiss } from "../_ui/use-dismiss.ts";
 
 export type Reacting = {
   /** What to show, with a choice that is still being saved. */
@@ -176,32 +177,7 @@ type PanelProps = { anchor: RefObject<HTMLElement | null>; prefersBelow: boolean
 export function ReactionPanel({ anchor, prefersBelow, reacting, viewer, close }: PanelProps) {
   const { people } = usePeople();
   const panel = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(close);
-  closeRef.current = close;
-
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    const element = panel.current!;
-    function dismissOutside(event: Event) {
-      if (!element.contains(event.target as Node)) closeRef.current();
-    }
-    function onKeyDown(event: globalThis.KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      // In a thread, Escape would also close the thread.
-      event.stopPropagation();
-      event.preventDefault();
-      closeRef.current();
-    }
-    document.addEventListener("pointerdown", dismissOutside, true);
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", dismissOutside, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-      if (element.contains(document.activeElement) || document.activeElement === document.body) {
-        before?.focus({ preventScroll: true });
-      }
-    };
-  }, []);
+  useDismiss(panel, close);
 
   return (
     <Floating anchor={anchor} prefersBelow={prefersBelow}>

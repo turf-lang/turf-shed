@@ -142,6 +142,7 @@ function message(id: number, changes: Partial<Message> = {}): Message {
     reactions: [],
     replyCount: 0,
     lastReplyAt: null,
+    answerCount: 0,
     createdAt: new Date(2026, 5, 15, 9, id).toISOString(),
     editedAt: null,
     pinnedAt: null,
@@ -161,6 +162,22 @@ test("a reply updates the count on the message it answers", () => {
   expect(merged.get(1)).toMatchObject({ body: "1", replyCount: 1, lastReplyAt: "now" });
   expect(selectMessages(merged, null, 0).map((m) => m.id)).toEqual([1]);
   expect(selectMessages(merged, 1, 0)).toEqual([reply]);
+});
+
+const answerTo = (id: number, answerCount: number) => ({ id, author: "Alice", agent: null, start: `${id}`, quote: null, answerCount });
+
+test("an answer updates how many the message it answers has", () => {
+  const merged = mergeMessages(new Map([[1, message(1)]]), [message(2, { replyTo: answerTo(1, 1) }), message(3, { replyTo: answerTo(1, 2) })]);
+  expect(merged.get(1)).toMatchObject({ body: "1", answerCount: 2, replyCount: 0 });
+});
+
+test("the count of answers shows unless the only one is the next message", () => {
+  const shown = (...list: Message[]) => arrange(list, "Alice", 0)[0]!.showsAnswers;
+  const [next, later] = [message(2, { replyTo: answerTo(1, 1) }), message(3, { replyTo: answerTo(1, 1) })];
+  expect(shown(message(1), next)).toBe(false);
+  expect(shown(message(1, { answerCount: 1 }), next)).toBe(false);
+  expect(shown(message(1, { answerCount: 1 }), message(2), later)).toBe(true);
+  expect(shown(message(1, { answerCount: 2 }), next, later)).toBe(true);
 });
 
 test("a slow answer does not bring a deleted message back", () => {
@@ -206,7 +223,7 @@ test("messages share a name only when the same writer continues within five minu
 });
 
 test("a message that answers another one always shows its name, and the next one can share it", () => {
-  const replyTo = { id: 1, author: "Bob", agent: null, start: "Is main frozen?" };
+  const replyTo = { id: 1, author: "Bob", agent: null, start: "Is main frozen?", quote: null, answerCount: 1 };
   const entries = arrange([message(1), message(2, { replyTo }), message(3)], "Alice", 0);
   expect(entries.map((entry) => entry.isGrouped)).toEqual([false, false, true]);
 });
@@ -747,7 +764,7 @@ test("news says why it is there", () => {
   expect(describeNews({ message: reply, subject: null, start: null, newCount: 1 }, "Bob", [])).toBe(
     "Claude via Alice mentioned you in #general, just now",
   );
-  const answer = message(5, { createdAt, replyTo: { id: 1, author: "Bob", agent: null, start: "Which parser" } });
+  const answer = message(5, { createdAt, replyTo: { id: 1, author: "Bob", agent: null, start: "Which parser", quote: null, answerCount: 1 } });
   const wordsFor = (changes: Partial<Message>) =>
     describeNews({ message: { ...answer, ...changes }, subject: null, start: null, newCount: 1 }, "Bob", []);
   expect(wordsFor({})).toBe("Alice replied to you in #general, just now");

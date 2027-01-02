@@ -38,6 +38,8 @@ export type Entry = {
   startsNew: boolean;
   /** Whether the message follows closely enough on the same writer's last one to share its name. */
   isGrouped: boolean;
+  /** Whether to say how many messages answer it. A single one right below speaks for itself. */
+  showsAnswers: boolean;
 };
 
 /** Later news wins, except that a slow answer never brings back a deleted message or an older text. */
@@ -51,13 +53,15 @@ export function mergeMessages(known: Messages, incoming: Message[]): Messages {
 
     const start = message.threadId === null ? undefined : merged.get(message.threadId);
     if (start) merged.set(start.id, { ...start, replyCount: message.replyCount, lastReplyAt: message.lastReplyAt });
+    const answered = message.replyTo && merged.get(message.replyTo.id);
+    if (answered) merged.set(answered.id, { ...answered, answerCount: message.replyTo!.answerCount });
   }
   return merged;
 }
 
-/** What to show of a message that is being answered. */
-export function answeredBy({ id, author, agent, body }: Message): Answered {
-  return { id, author, agent, start: body };
+/** What to show of a message that is being answered. A quote that is not in it any more is left out. */
+export function answeredBy({ id, author, agent, body }: Message, quote: string | null = null): Answered {
+  return { id, author, agent, start: body, quote: quote !== null && body.includes(quote) ? quote : null };
 }
 
 /** Leads to the message itself, in its thread when it has one. */
@@ -103,7 +107,9 @@ export function arrange(messages: Message[], viewer: string, readThrough: number
       previous.author === message.author &&
       previous.agent === message.agent &&
       Date.parse(message.createdAt) - Date.parse(previous.createdAt) < GROUP_MS;
-    return { message, startsDay, startsNew, isGrouped };
+    const isAnsweredNext = messages[index + 1]?.replyTo?.id === message.id;
+    const showsAnswers = message.answerCount > (isAnsweredNext ? 1 : 0);
+    return { message, startsDay, startsNew, isGrouped, showsAnswers };
   });
 }
 

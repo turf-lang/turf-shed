@@ -3,7 +3,12 @@ import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 const GAP_PX = 4;
 const EDGE_PX = 8;
 
-type Props = { anchor: RefObject<HTMLElement | null>; prefersBelow?: boolean; isCentred?: boolean; children: ReactNode };
+type Props = {
+  anchor: RefObject<Pick<Element, "getBoundingClientRect"> | null>;
+ prefersBelow?: boolean;
+  isCentred?: boolean;
+  children: ReactNode;
+};
 
 /** Floats above `anchor`, or below it where there is more room, and never covers it. `prefersBelow` turns that around. */
 export function Floating({ anchor, prefersBelow = false, isCentred = false, children }: Props) {

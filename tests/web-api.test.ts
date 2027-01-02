@@ -52,6 +52,16 @@ test("a person reads their own drafts and the team's published handoffs", async 
   expect((await call("bob", "GET", `/handoffs/${draft.id}`)).body.handoff.state).toBe("current");
 });
 
+test("the answers to a message can be read by its id", async () => {
+  const posted = (await call("alice", "POST", "/channels/general/messages", { body: "Is main frozen?" })).body.message;
+  const answer = { body: "Yes", replyTo: posted.id, quote: "main frozen" };
+  const { message } = (await call("bob", "POST", "/channels/general/messages", answer)).body;
+  const { status, body } = await call("alice", "GET", `/messages/${posted.id}/answers`);
+  expect({ status, body }).toMatchObject({ status: 200, body: { messages: [{ id: message.id, replyTo: { quote: "main frozen" } }] } });
+  expect((await call("alice", "GET", "/messages/999999/answers")).status).toBe(404);
+  expect((await call("alice", "GET", "/messages/x/answers")).status).toBe(404);
+});
+
 test("a person publishes the draft they read, and it still names the agent that wrote it", async () => {
   const draft = await createDraft(db, alice, content);
   const { status, body } = await call("alice", "POST", `/handoffs/${draft.id}/publish`, {
