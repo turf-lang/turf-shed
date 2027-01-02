@@ -5,7 +5,7 @@ const EDGE_PX = 8;
 
 type Props = {
   anchor: RefObject<Pick<Element, "getBoundingClientRect"> | null>;
- prefersBelow?: boolean;
+  prefersBelow?: boolean;
   isCentred?: boolean;
   children: ReactNode;
 };

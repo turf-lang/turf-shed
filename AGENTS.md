@@ -42,6 +42,8 @@ maintainer has approved that exact command.
 - `app/_ui/finder.tsx`: the box that Ctrl+K and Ctrl+F open, with its keys and results.
 - `app/_ui/status.tsx`: how a status looks. `app/_ui/status-menu.tsx`: where a member sets their own.
 - `app/_ui/floating-menu.tsx`: a short menu that a button opens, with its keys.
+- `app/channels/channel-title.tsx`: the channel's name and its menu. `app/_ui/rename-channel.tsx`: the box that renames one.
+  `app/_lib/channels.ts`: finding a channel by a name it has or had.
 - `app/_ui/use-dismiss.ts`: closing what floats above the page when something else is pressed.
 - `app/_ui/hint.tsx`: the few words that show beside a button when it is pointed at.
 - `app/_ui/people.tsx`: everyone's profiles, loaded once, and the card that shows one.

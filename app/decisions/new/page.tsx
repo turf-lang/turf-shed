@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useState } from "react";
 import type { Message as ChatMessage } from "../../../src/message.ts";
 import { ApiError, createDecision, getJson } from "../../_lib/api.ts";
+import { type ChannelNames, findChannel } from "../../_lib/channels.ts";
 import { loadDecision } from "../../_lib/load-decisions.ts";
 import { type ApiState, useApi } from "../../_lib/use-api.ts";
 import { BackLink } from "../../_ui/back-link.tsx";
@@ -64,13 +65,13 @@ function ProposeFromAddress() {
   );
 }
 
-type ProposeProps = Source & { startChannel: string | null; viewer: string; channels: string[] };
+type ProposeProps = Source & { startChannel: string | null; viewer: string; channels: ChannelNames[] };
 
 function Propose({ thread, replaced, startChannel, viewer, channels }: ProposeProps) {
   const router = useRouter();
   const { refresh } = useViewer();
   const [channel, setChannel] = useState(
-    () => [startChannel, DEFAULT_CHANNEL].find((name) => name !== null && channels.includes(name)) ?? channels[0]!,
+    () => (findChannel(channels, startChannel) ?? findChannel(channels, DEFAULT_CHANNEL) ?? channels[0]!).name,
   );
   return (
     <div className="stack">

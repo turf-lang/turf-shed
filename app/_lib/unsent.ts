@@ -20,3 +20,18 @@ export function keepUnsent(key: string, text: string) {
     else sessionStorage.removeItem(PREFIX + key);
   } catch {}
 }
+
+/** For a channel with a new name: takes along what waits in its box and in those of its threads. */
+export function moveUnsent(from: string, to: string) {
+  let stored: string[] = [];
+  try {
+    stored = Object.keys(sessionStorage).filter((key) => key.startsWith(PREFIX)).map((key) => key.slice(PREFIX.length));
+  } catch {}
+  for (const key of new Set([...kept.keys(), ...stored])) {
+    if (key !== from && !key.startsWith(`${from}/`) && !key.startsWith(`${from}:`)) continue;
+    const moved = to + key.slice(from.length);
+    if (readUnsent(moved)) continue;
+    keepUnsent(moved, readUnsent(key));
+    keepUnsent(key, "");
+  }
+}

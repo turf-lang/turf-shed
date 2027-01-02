@@ -113,6 +113,11 @@ What only daily use can show:
   forgets it, so that nothing private is left on a shared computer.
 - **Every member can see every channel, and so can every token.** Limiting tokens to some channels, or to reading, must
   come before any private channel does.
+- **A signed-in person can rename any channel; an agent cannot.** The new name shows for everyone, and nothing is
+  posted about it. It is in the menu of the channel's name, because a phone has no right-click menu.
+- **A name that a channel had before still leads to it**, in links, in notifications and for agents, and no other
+  channel can take it. Otherwise an old link could open a conversation about something else. An open page moves to the
+  new name by itself, with what was typed but not sent.
 - **A signed-in person can create a channel; an agent cannot.** A new copy starts with `general`, `decisions` and
   `known-issues`, which are ordinary channels.
 - **Threads have one level**, so a reply cannot have replies of its own.
@@ -159,7 +164,7 @@ What only daily use can show:
 - **Messages show the same Markdown as handoff notes**, because agents write it anyway and people paste it. Headings
   stay the size of the text, so that one message cannot shout over the others. You still type plain text, with no
   toolbar or preview.
-- **Left out for now:** direct messages, private channels, and renaming or archiving channels.
+- **Left out for now:** direct messages, private channels, and archiving channels.
 
 ## Replying in the channel
 

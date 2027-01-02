@@ -2,6 +2,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";
 import type { Channel } from "../../src/message.ts";
 import { ApiError, createChannel } from "../_lib/api.ts";
+import { tidyName } from "../_lib/channels.ts";
 import { findPerson } from "../_lib/people.ts";
 import { Avatar } from "./avatar.tsx";
 import { copyLink, type MenuItem, openInNewTab, useContextMenu } from "./context-menu.tsx";
@@ -26,6 +27,7 @@ type Props = {
   /** The page that is open, when it is not a channel. */
   section: "for-you" | "handoffs" | "decisions" | "known-issues" | "updates" | null;
   markRead: (channel: Channel) => Promise<void>;
+  rename: (channel: string) => void;
   isAdding: boolean;
   setIsAdding: (isAdding: boolean) => void;
   openSettings: () => void;
@@ -33,7 +35,7 @@ type Props = {
 };
 
 export function Sidebar(props: Props) {
-  const { channels, toReview, toDecide, newUpdates, open, viewer, section, markRead, isAdding, setIsAdding, openSettings, openSwitcher } = props;
+  const { channels, toReview, toDecide, newUpdates, open, viewer, section, markRead, rename, isAdding, setIsAdding, openSettings, openSwitcher } = props;
   const openMenu = useContextMenu();
   const newsCount = channels?.reduce((sum, channel) => sum + channel.newsCount, 0) ?? 0;
 
@@ -45,6 +47,7 @@ export function Sidebar(props: Props) {
         : []),
       { label: "Open in new tab", shortcut: "o", icon: "open", run: () => openInNewTab(path) },
       { label: "Copy link", shortcut: "l", icon: "link", run: () => copyLink(path), done: "Link copied" },
+      { label: "Rename channel", shortcut: "r", icon: "edit", run: () => rename(channel.name) },
     ];
   }
 
@@ -200,7 +203,7 @@ function NewChannel({ onDone }: { onDone: () => void }) {
 
   async function create(event: FormEvent) {
     event.preventDefault();
-    const tidy = name.trim().toLowerCase().replace(/^#/, "").replace(/\s+/g, "-");
+    const tidy = tidyName(name);
     if (!tidy || isSaving) return;
     setIsSaving(true);
     try {
@@ -241,7 +244,7 @@ function NewChannel({ onDone }: { onDone: () => void }) {
 
 function explain(error: unknown): string {
   const status = error instanceof ApiError ? error.status : null;
-  if (status === 409) return "There’s already a channel with this name.";
+  if (status === 409) return "Another channel has this name, or had it before.";
   if (status === 400) return "Use lowercase letters, numbers and hyphens, up to 40 characters.";
   if (status === 401) return "You’re signed out. Reload the page to sign in again.";
   return "The channel wasn’t created. Try again.";

@@ -141,12 +141,37 @@ const toMessage = ({ changeOrder, ...row }: MessageRow): Message => ({
   mentionedHandoff: parseOrNull(row.mentionedHandoff),
 });
 
-/** Returns null when the name is taken. */
+/** SQL for the id of the channel that has the name bound to `parameter`, or had it before. */
+const channelNamed = (parameter: string) => `COALESCE(
+  (SELECT id FROM channels WHERE name = ${parameter}),
+  (SELECT channel_id FROM earlier_channel_names WHERE name = ${parameter})
+)`;
+
+/** Returns null when another channel has the name, or had it before. */
 export async function createChannel(db: D1Database, name: unknown): Promise<string | null> {
   return db
-    .prepare("INSERT INTO channels (name, created_at) VALUES (?1, ?2) ON CONFLICT (name) DO NOTHING RETURNING name")
+    .prepare(
+      `INSERT INTO channels (name, created_at) SELECT ?1, ?2 WHERE ${channelNamed("?1")} IS NULL
+      ON CONFLICT (name) DO NOTHING RETURNING name`,
+    )
     .bind(parseChannelName(name), new Date().toISOString())
     .first<string>("name");
+}
+
+/** Changes the name, and keeps the old one leading to the channel. Only for a signed-in person. */
+export async function renameChannel(
+  db: D1Database,
+  channel: string,
+  name: unknown,
+): Promise<{ outcome: "renamed"; name: string } | { outcome: "not_found" | "taken" }> {
+  const next = parseChannelName(name);
+  const id = await findChannelId(db, channel);
+  if (!id) return { outcome: "not_found" };
+  const renamed = await db
+    .prepare(`UPDATE channels SET name = ?2 WHERE id = ?1 AND COALESCE(${channelNamed("?2")}, ?1) = ?1 RETURNING name`)
+    .bind(id, next)
+    .first<string>("name");
+  return renamed === null ? { outcome: "taken" } : { outcome: "renamed", name: renamed };
 }
 
 export async function listChannels(db: D1Database, memberId: string): Promise<Channel[]> {
@@ -173,14 +198,15 @@ export async function listChannels(db: D1Database, memberId: string): Promise<Ch
               WHERE x.member_id = ?1 AND x.channel_id = c.id AND x.message_id = n.message_id
             )
           LIMIT 100
-        )) AS newsCount
+        )) AS newsCount,
+        (SELECT json_group_array(name) FROM earlier_channel_names WHERE channel_id = c.id) AS earlierNames
       FROM channels c
       LEFT JOIN channel_reads r ON r.channel_id = c.id AND r.member_id = ?1
       ORDER BY c.id`,
     )
     .bind(memberId)
-    .all<Omit<Channel, "unread"> & { unread: number }>();
-  return results.map((row) => ({ ...row, unread: row.unread === 1 }));
+    .all<Omit<Channel, "unread" | "earlierNames"> & { unread: number; earlierNames: string }>();
+  return results.map((row) => ({ ...row, unread: row.unread === 1, earlierNames: JSON.parse(row.earlierNames) }));
 }
 
 /** Reads later changes, one thread, or the newest messages, depending on the range. Returns null when the channel or
@@ -200,13 +226,13 @@ export async function listMessages(db: D1Database, channel: string, before?: num
     db
       .prepare(
         `SELECT COALESCE((SELECT MAX(change_order) FROM messages WHERE channel_id = c.id), 0) AS cursor
-        FROM channels c WHERE c.name = ?1`,
+        FROM channels c WHERE c.id = ${channelNamed("?1")}`,
       )
       .bind(channel),
     db
       .prepare(
         `${SELECT_MESSAGES}
-        WHERE c.name = ?1 AND m.thread_id IS NULL AND (?2 IS NULL OR m.id < ?2)
+        WHERE c.id = ${channelNamed("?1")} AND m.thread_id IS NULL AND (?2 IS NULL OR m.id < ?2)
         ORDER BY m.id DESC LIMIT ${MESSAGE_PAGE}`,
       )
       .bind(channel, before ?? null),
@@ -222,7 +248,7 @@ export async function listChanges(db: D1Database, channel: string, after: number
   const { results } = await db
     .prepare(
       `${SELECT_MESSAGES}
-      WHERE c.name = ?1 AND m.change_order > ?2
+      WHERE c.id = ${channelNamed("?1")} AND m.change_order > ?2
       ORDER BY m.change_order LIMIT ${MESSAGE_PAGE}`,
     )
     .bind(channel, after)
@@ -239,7 +265,7 @@ export async function readThread(
   before?: number,
 ): Promise<{ message: Message; replies: Message[] } | null> {
   const message = await db
-    .prepare(`${SELECT_MESSAGES} WHERE c.name = ?1 AND m.id = ?2 AND m.thread_id IS NULL`)
+    .prepare(`${SELECT_MESSAGES} WHERE c.id = ${channelNamed("?1")} AND m.id = ?2 AND m.thread_id IS NULL`)
     .bind(channel, id)
     .first<MessageRow>();
   if (!message) return null;
@@ -640,7 +666,7 @@ async function changeReaction(db: D1Database, id: number, ...changes: D1Prepared
 export async function listPins(db: D1Database, channel: string): Promise<Message[] | null> {
   if (!(await findChannelId(db, channel))) return null;
   const { results } = await db
-    .prepare(`${SELECT_MESSAGES} WHERE c.name = ?1 AND m.pinned_at IS NOT NULL ORDER BY m.pinned_at DESC, m.id DESC`)
+    .prepare(`${SELECT_MESSAGES} WHERE c.id = ${channelNamed("?1")} AND m.pinned_at IS NOT NULL ORDER BY m.pinned_at DESC, m.id DESC`)
     .bind(channel)
     .all<MessageRow>();
   return results.map(toMessage);
@@ -678,7 +704,7 @@ export async function markRead(db: D1Database, memberId: string, channel: string
     .prepare(
       `INSERT INTO channel_reads (member_id, channel_id, last_read_id)
       SELECT ?1, c.id, m.id FROM channels c JOIN messages m ON m.channel_id = c.id
-      WHERE c.name = ?2 AND m.change_order <= ?3
+      WHERE c.id = ${channelNamed("?2")} AND m.change_order <= ?3
       ORDER BY m.id DESC LIMIT 1
       ON CONFLICT (member_id, channel_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)`,
     )
@@ -718,8 +744,9 @@ async function referenceIn(db: D1Database, body: string): Promise<StoredReferenc
   return { ...NO_REFERENCE, [kind]: id };
 }
 
+/** Takes the name a channel has, or one it had before. */
 export async function findChannelId(db: D1Database, name: string): Promise<number | null> {
-  return db.prepare("SELECT id FROM channels WHERE name = ?1").bind(name).first<number>("id");
+  return db.prepare(`SELECT ${channelNamed("?1")} AS id`).bind(name).first<number>("id");
 }
 
 export async function startsThread(db: D1Database, channelId: number, id: number): Promise<boolean> {

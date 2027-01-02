@@ -149,6 +149,10 @@ export async function createChannel(name: string): Promise<void> {
   await request("/channels", { method: "POST", body: JSON.stringify({ name }) });
 }
 
+export async function renameChannel(channel: string, name: string): Promise<void> {
+  await request(`/channels/${encodeURIComponent(channel)}`, { method: "PATCH", body: JSON.stringify({ name }) });
+}
+
 export type DecisionDraft = { outcome: string; reason: string; owner: string; replaces: number | null };
 
 /** `isDecided` skips the proposal, for what the team has already agreed. */

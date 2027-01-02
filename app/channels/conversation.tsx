@@ -7,6 +7,7 @@ import Link from "../_ui/link.tsx";
 import { LoadingMessages } from "../_ui/loading.tsx";
 import { PageTitle } from "../_ui/page-title.tsx";
 import { AgentHint } from "./agent-hint.tsx";
+import { ChannelTitle } from "./channel-title.tsx";
 import { Composer, draftKeyOf } from "./composer.tsx";
 import { type GoTo, MessageItem } from "./message-item.tsx";
 import { MessageLog } from "./message-log.tsx";
@@ -25,11 +26,12 @@ type Props = {
   target: Target | null;
   goTo: GoTo;
   openFinder: () => void;
+  rename: () => void;
   /** Hidden behind the list of channels, until a swipe brings it back. */
   isPeek: boolean;
 };
 
-export function Conversation({ channel, conversation, chat, viewer, target, goTo, openFinder, isPeek }: Props) {
+export function Conversation({ channel, conversation, chat, viewer, target, goTo, openFinder, rename, isPeek }: Props) {
   const entries = useMemo(
     () =>
       conversation
@@ -59,10 +61,7 @@ export function Conversation({ channel, conversation, chat, viewer, target, goTo
         <Link className="icon-button pane-back" href="/channels" aria-label="All channels">
           <Chevron direction="left" />
         </Link>
-        <h1>
-          <span aria-hidden="true"># </span>
-          {channel}
-        </h1>
+        <ChannelTitle channel={channel} rename={rename} />
         {conversation && (
           <button
             className="icon-button pane-end"

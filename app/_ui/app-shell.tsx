@@ -3,15 +3,18 @@
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { type MouseEvent, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson } from "../_lib/api.ts";
+import { type ChannelNames, findChannel } from "../_lib/channels.ts";
 import { messagePath } from "../_lib/chat.ts";
 import { lastChannel } from "../_lib/last-channel.ts";
 import { live } from "../_lib/live.ts";
+import { moveUnsent } from "../_lib/unsent.ts";
 import { useDraftCount } from "../_lib/use-draft-count.ts";
 import { useApi } from "../_lib/use-api.ts";
 import { device } from "../_lib/use-device.ts";
 import { useInUse } from "../_lib/use-in-use.ts";
 import { readPreferences } from "../_lib/preferences.ts";
 import { savePreferences, usePreferences } from "../_lib/use-preferences.ts";
+import { waitingImages } from "../_lib/waiting-images.ts";
 import { ChannelFinder } from "../channels/channel-finder.tsx";
 import { Conversation } from "../channels/conversation.tsx";
 import type { GoTo } from "../channels/message-item.tsx";
@@ -28,6 +31,7 @@ import { MessageLink } from "./message-link.tsx";
 import { PageFrame } from "./page-frame.tsx";
 import { PageTitle, UnreadContext } from "./page-title.tsx";
 import { PeopleProvider, usePeople } from "./people.tsx";
+import { RenameChannel } from "./rename-channel.tsx";
 import { Settings, type SettingsSection } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
 import { Switcher } from "./switcher.tsx";
@@ -71,7 +75,7 @@ function Shell({ children }: { children: ReactNode }) {
   const { count: toReview, reload: reloadDrafts } = useDraftCount();
   const viewer = me.status === "ready" ? me.data.name : null;
   const section = SECTIONS.find((name) => pathname.startsWith(`/${name}`)) ?? null;
-  const channelNames = channels?.map(({ name }) => name).join(" ") ?? "";
+  const channelNames = JSON.stringify(channels?.map(({ name, earlierNames }) => ({ name, earlierNames })) ?? []);
   const settings = useRef<HTMLDialogElement>(null);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
   const openSettings = useCallback((name: SettingsSection | null = null) => {
@@ -79,12 +83,12 @@ function Shell({ children }: { children: ReactNode }) {
     settings.current?.showModal();
     void device.load();
   }, []);
-  // The list is loaded again with every change, and the pages only need to know when a name is added.
+  // The list is loaded again with every change, and the pages only need to know when a name changes.
   const viewerContext = useMemo(
     () => ({
       name: viewer,
       isLoading: me.status === "loading",
-      channels: channelNames.split(" ").filter(Boolean),
+      channels: JSON.parse(channelNames) as ChannelNames[],
       refresh() {
         refreshChat();
         reloadDrafts();
@@ -98,10 +102,13 @@ function Shell({ children }: { children: ReactNode }) {
   const failure = isChat ? (me.status === "failed" ? me.reason : channelsProblem) : null;
 
   const { isLoaded: arePeopleLoaded } = usePeople();
-  const isReady = viewer !== null && channels !== null && arePeopleLoaded;
+  const current = channels ? findChannel(channels, channel)?.name : undefined;
+  // The address holds a name that the channel had before.
+  const isRenamed = current !== undefined && current !== channel;
+  const isReady = viewer !== null && channels !== null && arePeopleLoaded && !isRenamed;
   const last = isChat && isReady && channel === null ? lastChannel() : null;
   // Stays in place between a channel and the list, so that a swipe finds it as it was left.
-  const shown = channel ?? channels?.find(({ name }) => name === last)?.name ?? null;
+  const shown = channel ?? findChannel(channels ?? [], last)?.name ?? null;
   const chatView = channel === null ? "channels" : threadId === null ? "channel" : "thread";
 
   const isRefused = problem === "signed-out" || problem === "not-linked";
@@ -113,11 +120,23 @@ function Shell({ children }: { children: ReactNode }) {
 
   useInUse();
   const router = useRouter();
+  useEffect(() => {
+    for (const { name, earlierNames } of JSON.parse(channelNames) as ChannelNames[]) {
+      for (const earlier of earlierNames) {
+        moveUnsent(earlier, name);
+        waitingImages.move(earlier, name);
+      }
+    }
+  }, [channelNames]);
+  useEffect(() => {
+    if (isRenamed) router.replace(`/channels/${current}${threadId === null ? "" : `/${threadId}`}${location.search}`);
+  }, [isRenamed, current, threadId, router]);
   const openMenu = usePageMenu();
   const openLeakBox = useLeakBox();
   const shell = useRef<HTMLDivElement>(null);
   const swipe = useSwipeScreens(shell, () => shown !== null && router.push(`/channels/${encodeURIComponent(shown)}`));
   const [isAdding, setIsAdding] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const [isFinding, setIsFinding] = useState(false);
   const [isFindingHere, setIsFindingHere] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
@@ -253,6 +272,7 @@ function Shell({ children }: { children: ReactNode }) {
           viewer={viewer}
           section={section}
           markRead={chat.markChannelRead}
+          rename={setRenaming}
           isAdding={isAdding}
           setIsAdding={setIsAdding}
           openSettings={() => openSettings()}
@@ -287,6 +307,7 @@ function Shell({ children }: { children: ReactNode }) {
               target={target?.thread === null ? target : null}
               goTo={goTo}
               openFinder={() => setIsFindingHere(true)}
+              rename={() => setRenaming(shown)}
             />
           </CrashGuard>
         )}
@@ -308,6 +329,7 @@ function Shell({ children }: { children: ReactNode }) {
         <ViewerContext value={viewerContext}>{children}</ViewerContext>
       </div>
       <Settings dialog={settings} viewer={viewer} section={settingsSection} open={setSettingsSection} />
+      {renaming !== null && <RenameChannel channel={renaming} refresh={refreshChat} close={() => setRenaming(null)} />}
       {isFindingHere && conversation && (
         <ChannelFinder conversation={conversation} go={goTo} close={() => setIsFindingHere(false)} />
       )}

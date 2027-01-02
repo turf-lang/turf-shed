@@ -49,4 +49,16 @@ describe("text that was not sent", () => {
     expect(page.readUnsent("general")).toBe("half a thought");
     expect(page.readUnsent("other")).toBe("");
   });
+
+  it("moves along when its channel gets a new name, and leaves other channels alone", async () => {
+    vi.stubGlobal("sessionStorage", undefined);
+    const { keepUnsent, moveUnsent, readUnsent } = await loadPage();
+    const keys = ["parser", "parser/12", "parser/12:answers", "parser-tests"];
+    for (const key of keys) keepUnsent(key, key);
+
+    moveUnsent("parser", "syntax");
+
+    expect(keys.map(readUnsent)).toEqual(["", "", "", "parser-tests"]);
+    expect(["syntax", "syntax/12", "syntax/12:answers"].map(readUnsent)).toEqual(["parser", "parser/12", "parser/12:answers"]);
+  });
 });

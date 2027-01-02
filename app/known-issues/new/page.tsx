@@ -5,6 +5,7 @@ import { Suspense, useCallback, useState } from "react";
 import type { KnownIssue } from "../../../src/known-issue.ts";
 import type { Message as ChatMessage } from "../../../src/message.ts";
 import { ApiError, createKnownIssue, getJson } from "../../_lib/api.ts";
+import { type ChannelNames, findChannel } from "../../_lib/channels.ts";
 import { loadOpenIssues } from "../../_lib/load-known-issues.ts";
 import { type ApiState, useApi } from "../../_lib/use-api.ts";
 import { BackLink } from "../../_ui/back-link.tsx";
@@ -64,10 +65,10 @@ function AddFromAddress() {
   );
 }
 
-function Add({ thread, open, startChannel, channels }: Source & { startChannel: string | null; channels: string[] }) {
+function Add({ thread, open, startChannel, channels }: Source & { startChannel: string | null; channels: ChannelNames[] }) {
   const router = useRouter();
   const [channel, setChannel] = useState(
-    () => [startChannel, DEFAULT_CHANNEL].find((name) => name !== null && channels.includes(name)) ?? channels[0]!,
+    () => (findChannel(channels, startChannel) ?? findChannel(channels, DEFAULT_CHANNEL) ?? channels[0]!).name,
   );
   return (
     <div className="stack">

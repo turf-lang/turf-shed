@@ -38,6 +38,7 @@ closed. Each has a profile, with a picture, a colour, a real name and a link to 
 18. **Swiping on phones**, to reply and to go back
 19. **Quoting a part of a message**, and a list of all replies to one
 20. **Updates**, which tell the team what was added, fixed or changed
+21. **Renaming channels**, with old links that keep working
 
 The reasoning behind the design is in [docs/decisions.md](docs/decisions.md).
 

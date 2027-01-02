@@ -86,3 +86,15 @@ test.each([
   [{ width: 300, height: 200 }, { width: 300, height: 200 }],
   [{ width: 30_000, height: 2 }, { width: 2_000, height: 1 }],
 ])("%o is sent as %o", (photo, sent) => expect(fitWithin(photo, 2_000)).toEqual(sent));
+
+test("images move along when their channel gets a new name, also while one is still being made small", async () => {
+  let finish = (_: SmallImage) => {};
+  add([png("a")], () => new Promise((resolve) => (finish = resolve)));
+  waitingImages.move(BOX, "lounge");
+  expect([namesIn(BOX), namesIn("lounge")]).toEqual([[], ["a"]]);
+  finish(small);
+  await settle();
+  expect(waitingImages.in("lounge")[0]!.isReady).toBe(true);
+  waitingImages.forget(waitingImages.take("lounge"));
+  expect(shown.size).toBe(0);
+});

@@ -43,6 +43,7 @@ import {
   markRead,
   postMessage,
   react,
+  renameChannel,
   searchMessages,
   setPinned,
   takeReactionBack,
@@ -60,6 +61,7 @@ const limitImages = bodyLimit({
   onError: (c) => c.json({ error: "The images are too large" }, 413),
 });
 
+const NAME_TAKEN = "Another channel has this name, or had it before";
 const NOT_SET_UP = "Notifications are not set up on this copy of Shed";
 
 export const webApi = new Hono<LoggedInEnv>();
@@ -301,7 +303,19 @@ webApi.delete("/handoffs/:id", async (c) => {
 
 webApi.post("/channels", announces("messages"), async (c) => {
   const name = await createChannel(c.env.DB, asObject(await readJson(c.req.raw)).name);
-  return name ? c.json({ name }, 201) : c.json({ error: "There is already a channel with this name" }, 409);
+  return name ? c.json({ name }, 201) : c.json({ error: NAME_TAKEN }, 409);
+});
+
+webApi.patch("/channels/:name", announces("messages"), async (c) => {
+  const result = await renameChannel(c.env.DB, c.req.param("name"), asObject(await readJson(c.req.raw)).name);
+  switch (result.outcome) {
+    case "renamed":
+      return c.json({ name: result.name });
+    case "taken":
+      return c.json({ error: NAME_TAKEN }, 409);
+    case "not_found":
+      return c.json({ error: "There is no such channel" }, 404);
+  }
 });
 
 // Agents cannot post images yet, so `/v1` has no such route.
