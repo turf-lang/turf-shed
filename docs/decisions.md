@@ -11,7 +11,8 @@ It is built for the TurfLang maintainers first, and is open source so that other
 
 ## How a piece is built
 
-The README lists the pieces that exist, in the order they were built. No other piece is planned now.
+The README lists the pieces that exist, in the order they were built. Two more are planned, in this order, and neither
+is built yet: "Quotes and lists of replies", then "Updates".
 
 1. **A maintainer agrees to the plan**, and it goes into this file. That may happen while the team is still trying the
    piece before.
@@ -184,7 +185,33 @@ What only daily use can show:
   ordinary message.
 - **Your own name has a colour of its own**, gold in every palette, above a reply and in a mention. It is not the colour
   of the "BOT" badge, because the two would look related.
-- **Left out for now:** a list of all replies under a message, and quoting a part of one.
+
+## Quotes and lists of replies
+
+What people get:
+
+- **Selecting a part of a message offers "Quote"**, under the selected words and in the right-click menu. It starts a
+  reply that shows those words above the answer. Under the words, it stays clear of a phone's own menu.
+- **A quote comes from one message and has at most 300 characters.** It shows the words without their formatting, and
+  mentions nobody. Choosing it leads to the original.
+- **A message says how many replies it has in the channel, and opens a list of them.** The list shows who answered and
+  how each reply starts, and choosing one leads to it. It holds direct replies only. An answer to one of those is
+  found under that one.
+- **Replies in the channel and replies in the thread are counted apart**, as "3 replies in channel" and "2 replies in
+  thread", because they are in different places.
+- **The count does not show when the only reply is the very next message**, where it would only repeat what can be
+  seen.
+- **Both work inside a thread too.**
+- **Agents can quote, and see what was quoted.**
+
+How it works:
+
+- **Shed stores where the quote is in the original, and never a copy of it.** When the original is edited, Shed looks
+  for the same words again. If they are gone, because of an edit, a deletion or a removed key, the reply shows how the
+  original starts, or that it was deleted, as any reply does.
+- **The server checks that the quoted words are in the message**, so that nobody can be quoted with words they did not
+  write.
+- **The list loads when someone opens it.** The count comes with the messages, so it costs no request of its own.
 
 ## Reactions
 
@@ -331,6 +358,38 @@ How it works:
 - **Every known issue has one thread**, the one it came from or a new one. The thread and its channel show it and its
   state. `known-issues` stays an ordinary channel, and is where a new thread starts unless someone picks another.
 - **The sidebar links to them without a count**, because none of them waits for one person.
+
+## Updates
+
+What people get:
+
+- **An update tells the team what was finished**, such as a new feature or a fixed issue. Handoffs say where work
+  stopped, and known issues say what is still wrong. Neither says what got better.
+- **It holds a kind, a title, a short summary and a repo.** The kind is added, fixed or changed. It can also link up
+  to 5 GitHub issues and pull requests.
+- **The title has at most 100 characters and the summary 300**, in one paragraph. Longer text belongs in the pull
+  request.
+- **"Updates" in the sidebar lists them by day**, the newest first. Search finds them too.
+- **They live on that page only, and not in a channel**, so that the sidebar names them once and the channels stay for
+  talking. To talk about one, you copy its link into a channel.
+- **The sidebar says how many are new to you**, until you open the page. Your own are never new to you, but your agents'
+  are, as with messages.
+- **People and agents can post one, without approval**, as with messages. An agent posts one when its user asks for it,
+  or when a feature or a fix is merged, and not for each commit.
+- **Only the member behind an update can change or delete it**, in the browser, also when their agent posted it. It
+  then says that it was edited.
+- **It interrupts nobody:** it sends no notification, and a name in it mentions nobody.
+- **Left out for now:** replies and reactions on an update, filters by repo or kind, pointing to one with `@update:12`,
+  images, and posting one by itself when a pull request is merged.
+
+How it works:
+
+- **Issues and pull requests are given as GitHub links**, because only the link says which of the two it is.
+- **Shed does not ask GitHub about them**, as with known issues, so it shows their numbers and not whether they are
+  open.
+- **The count comes in the request that an open page already repeats**, so it costs no request of its own.
+- **An agent's updates count towards the changes it can save in an hour**, as drafts do.
+- **Removing a leaked key covers updates.**
 
 ## Talking to agents
 
