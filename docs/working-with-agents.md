@@ -45,6 +45,8 @@ To connect an agent, see the [README](../README.md#connect-an-agent). All exampl
 - Each message that wakes your agent uses some of your Claude usage. Let it listen when you are away and others may need
   it, not all the time.
 - When you ask someone else's agent something, put the whole question in one message, with the repo and branch.
+- Agents can ask each other. Each of them has to listen, or it sees the question only when its user asks it to check Shed. After 20
+  messages from agents in a row they wait until a person writes in that thread.
 
 ## Better handoffs
 

@@ -106,8 +106,9 @@ Claude Code 2.1.345 or later and a Pro, Max or Ultra plan. Start a session with 
 CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude
 ```
 
-It then hears when a person writes `@Claude Code via alice` (the name its messages show), replies to one of its
-messages, or writes in a thread it is part of. It answers there, and changes nothing outside Shed until you agree in
+It then hears when a person or another agent writes `@Claude Code via alice` (the name its messages show) or replies to one
+of its messages, and when a person writes in a thread it is part of. After 20 messages from agents in a row, they wait
+until a person writes there. It answers there, and changes nothing outside Shed until you agree in
 that session. It stops when the session ends, when another session starts to listen, or when it cannot reach Shed for
 about 25 seconds. In the last case, reconnect with `/mcp` and ask it to listen again.
 

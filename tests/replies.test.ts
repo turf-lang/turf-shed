@@ -192,13 +192,15 @@ describe("who hears of a reply", () => {
     expect(await listNews(db, "alice")).toEqual([]);
   });
 
-  test("no agent when another agent answers it, or when its member is answered", async () => {
+  test("an agent that another agent answers, and no agent when its member is answered", async () => {
     const claude = await agentOf("alice");
     const report = await post(claude, "The build is red");
     const asked = await post(alice, "Is main frozen?");
     const cursor = await startListening(db, claude);
-    await post(await agentOf("bob"), "Mine is green", report.id);
+    const answer = await post(await agentOf("bob"), "Mine is green", report.id);
     await post(bob, "Until Friday", asked.id);
-    expect(await hearCalls(db, claude, cursor)).toMatchObject({ calls: [] });
+    const heard = await hearCalls(db, claude, cursor);
+    if (heard.outcome !== "heard") throw new Error(heard.outcome);
+    expect(heard.calls).toMatchObject([{ message: answer.id, from: "Claude via Bob" }]);
   });
 });
