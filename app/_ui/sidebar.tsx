@@ -19,10 +19,12 @@ type Props = {
   toReview: number;
   /** How many proposals wait for the viewer, who owns them. */
   toDecide: number;
+  /** How many updates the viewer has not seen. */
+  newUpdates: number;
   open: string | null;
   viewer: string | null;
   /** The page that is open, when it is not a channel. */
-  section: "for-you" | "handoffs" | "decisions" | "known-issues" | null;
+  section: "for-you" | "handoffs" | "decisions" | "known-issues" | "updates" | null;
   markRead: (channel: Channel) => Promise<void>;
   isAdding: boolean;
   setIsAdding: (isAdding: boolean) => void;
@@ -31,7 +33,7 @@ type Props = {
 };
 
 export function Sidebar(props: Props) {
-  const { channels, toReview, toDecide, open, viewer, section, markRead, isAdding, setIsAdding, openSettings, openSwitcher } = props;
+  const { channels, toReview, toDecide, newUpdates, open, viewer, section, markRead, isAdding, setIsAdding, openSettings, openSwitcher } = props;
   const openMenu = useContextMenu();
   const newsCount = channels?.reduce((sum, channel) => sum + channel.newsCount, 0) ?? 0;
 
@@ -85,6 +87,11 @@ export function Sidebar(props: Props) {
           >
             <Icon name="known-issue" className="sidebar-icon" />
             Known issues
+          </Link>
+          <Link className="sidebar-link" href="/updates" aria-current={section === "updates" ? "page" : undefined}>
+            <Icon name="update" className="sidebar-icon" />
+            Updates
+            {newUpdates > 0 && <span className="count">{newUpdates > 99 ? "99+" : newUpdates} new</span>}
           </Link>
         </div>
         {channels && (

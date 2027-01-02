@@ -70,15 +70,17 @@ test("agents are offered no way to publish, settle decisions, close known issues
     "list_decisions",
     "list_handoffs",
     "list_known_issues",
+    "list_updates",
     "post_message",
+    "post_update",
     "propose_decision",
     "read_messages",
     "save_draft",
     "save_known_issue",
   ]);
   expect(alice.getInstructions()).toContain("Only they can publish");
-  expect(alice.getInstructions()).toContain("Only a signed-in person can mark a proposal as decided");
-  expect(alice.getInstructions()).toContain("Only a signed-in person can close or reopen a known issue");
+  expect(alice.getInstructions()).toContain("Only a signed-in person can decide or drop it");
+  expect(alice.getInstructions()).toContain("Only a signed-in person can close or reopen it");
 });
 
 test("the instructions fit in what Claude Code keeps, and start with whom to obey", () => {
@@ -159,6 +161,17 @@ test("an agent can quote a part of what it answers, and only words that are ther
   expect(message.replyTo.quote).toBe("since when?");
   const refused = await call(bob, "post_message", { ...quoting, quote: "Since when?" });
   expect(refused).toMatchObject({ failed: true, text: expect.stringContaining("exactly as it is written") });
+});
+
+test("an agent tells the team what it finished, and a teammate's agent finds it by its link", async () => {
+  const link = "https://github.com/acme/compiler/pull/415";
+  const content = { kind: "fixed", title: "Nightly builds link again", summary: "The old image is pinned.", repo: "acme/compiler" };
+  const { update, url } = await callOk(alice, "post_update", { ...content, links: [link] });
+  expect(update).toMatchObject({ ...content, author: "Alice", agent: "Claude" });
+  expect(url).toBe(`https://shed.test/updates/${update.id}`);
+  expect((await callOk(bob, "list_updates", { query: link })).updates).toEqual([update]);
+  const refused = await call(alice, "post_update", { ...content, summary: "a".repeat(301) });
+  expect(refused).toMatchObject({ failed: true, text: expect.stringContaining("at most 300") });
 });
 
 const person = (memberId: string) => ({ memberId, agent: null, tokenId: null });

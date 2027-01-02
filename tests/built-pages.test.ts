@@ -35,6 +35,7 @@ test.each([
   ["/handoffs/c10eb889-f5a9", "/handoffs/built-id", "built-channel 7000000000000007 c10eb889-f5a9"],
   ["/decisions/3", "/decisions/built-id", "built-channel 7000000000000007 3"],
   ["/known-issues/4", "/known-issues/built-id", "built-channel 7000000000000007 4"],
+  ["/updates/5", "/updates/built-id", "built-channel 7000000000000007 5"],
 ])("%s is the built page with its own address filled in", async (path, source, text) => {
   const response = await get(path);
   expect(pathsAsked()).toEqual([source]);
@@ -46,6 +47,7 @@ test.each([
   "/channels",
   "/decisions/new",
   "/known-issues/new",
+  "/updates/new",
   "/channels/General",
   "/channels/a%22%3Cscript%3E",
   "/channels/general/x",

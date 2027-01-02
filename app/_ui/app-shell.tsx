@@ -34,8 +34,14 @@ import { Switcher } from "./switcher.tsx";
 import { useSwipeScreens } from "./use-swipe-screens.ts";
 import { ViewerContext } from "./viewer.tsx";
 
-const SECTIONS = ["for-you", "handoffs", "decisions", "known-issues"] as const;
-const SECTION_TITLES = { "for-you": "For you", handoffs: "Handoffs", decisions: "Decisions", "known-issues": "Known issues" };
+const SECTIONS = ["for-you", "handoffs", "decisions", "known-issues", "updates"] as const;
+const SECTION_TITLES = {
+  "for-you": "For you",
+  handoffs: "Handoffs",
+  decisions: "Decisions",
+  "known-issues": "Known issues",
+  updates: "Updates",
+};
 
 const loadMe = (signal: AbortSignal) => getJson<{ name: string }>("/me", signal);
 
@@ -199,6 +205,7 @@ function Shell({ children }: { children: ReactNode }) {
         icon: "known-issue",
         run: () => router.push("/known-issues"),
       },
+      section !== "updates" && { label: "Go to updates", shortcut: "u", icon: "update", run: () => router.push("/updates") },
       !isNarrow() && {
         label: isHidden ? "Show sidebar" : "Hide sidebar",
         shortcut: "b",
@@ -241,6 +248,7 @@ function Shell({ children }: { children: ReactNode }) {
           channels={channels}
           toReview={toReview}
           toDecide={chat.toDecide}
+          newUpdates={chat.newUpdates}
           open={channel}
           viewer={viewer}
           section={section}

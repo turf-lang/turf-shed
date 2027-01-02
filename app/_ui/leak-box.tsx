@@ -224,8 +224,8 @@ function PasteKey({ value, change, isMissing, isBusy, problem, find, cancel }: P
         <div className="leak-first" role="alert">
           <strong>Not found</strong>
           <p>
-            No handoff, decision, known issue or message holds exactly this text. Copy it again from where you saw it, all of it
-            and nothing else.
+            No handoff, decision, known issue, update or message holds exactly this text. Copy it again from where you saw it,
+            all of it and nothing else.
           </p>
         </div>
       ) : (

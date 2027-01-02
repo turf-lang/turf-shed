@@ -9,7 +9,7 @@ const ADDRESSES: { pattern: RegExp; path: string; names: (keyof typeof STAND_INS
     path: `/channels/${STAND_INS.channel}/${STAND_INS.thread}`,
     names: ["channel", "thread"],
   },
-  ...["handoffs", "decisions", "known-issues"].map((section) => ({
+  ...["handoffs", "decisions", "known-issues", "updates"].map((section) => ({
     pattern: new RegExp(`^/${section}/(?!new$)([A-Za-z0-9-]{1,64})$`),
     path: `/${section}/${STAND_INS.id}`,
     names: ["id" as const],

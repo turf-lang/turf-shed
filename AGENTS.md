@@ -1,7 +1,7 @@
 # turf-shed
 
 A small, self-hosted app where a team's maintainers and their agents share project state: handoffs first, then
-channels, decisions and known issues. One Cloudflare Worker (Hono, Next.js, TypeScript) with D1 for storage.
+channels, decisions, known issues and updates. One Cloudflare Worker (Hono, Next.js, TypeScript) with D1 for storage.
 
 `docs/decisions.md` records what is agreed and why, and how a piece is built. Read it before proposing a change
 of direction.
@@ -83,12 +83,13 @@ maintainer has approved that exact command.
 - `app/handoffs/`: the handoff list, and a handoff's page or review.
 - `app/decisions/`: the decision list, a decision's page, and the form that proposes or edits one.
 - `app/known-issues/`: the known issue list, a known issue's page, and the form that adds or edits one.
+- `app/updates/`: the list of updates, an update's page, and the form that posts or edits one.
 - `src/api.ts`: the HTTP API under `/v1`. It turns requests into calls and results into responses.
 - `src/mcp.ts`: the MCP server at `/mcp`: its tools, and the instructions agents receive.
 - `src/web-api.ts`: the browser's API under `/api`, for signed-in people. Publishing, discarding, creating
   channels, creating and switching off the tokens of your own agents, turning notifications on and off, closing and reopening
-  known issues, removing a leaked key, posting images, and editing, pinning, reacting to and deleting messages, exist only here.
-- `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel, decision and known issue routes, request parsing and error responses.
+  known issues, editing and deleting updates, removing a leaked key, posting images, and editing, pinning, reacting to and deleting messages, exist only here.
+- `src/http.ts`: what `/v1` and `/api` share: the handoff read routes, the channel, decision, known issue and update routes, request parsing and error responses.
 - `src/auth.ts`: the token check for `/v1` and `/mcp`, and the login check for `/api`.
 - `src/login.ts`: verifying a Cloudflare Access login. `src/access-keys.ts`: fetching and keeping the keys that sign it. `src/members.ts`: finding the member it belongs to, and everyone's profiles. `src/person.ts`: the shape of a profile, shared with the pages. `src/pictures.ts`: the pictures of members.
 - `src/security.ts`: the security headers on every response, and the nonce that lets a page run its own scripts.
@@ -102,6 +103,7 @@ maintainer has approved that exact command.
   shape and limits, shared with the pages.
 - `src/decision.ts`, `src/decisions.ts`, `src/decision-input.ts`: the same three parts for decisions.
 - `src/known-issue.ts`, `src/known-issues.ts`, `src/known-issue-input.ts`: the same three parts for known issues.
+- `src/update.ts`, `src/updates.ts`, `src/update-input.ts`: the same three parts for updates, and which ones are new to a member.
 - `src/leak.ts`, `src/leaks.ts`: removing a leaked key from everything the team wrote, and the shape of where it was found.
 - `src/news.ts`: what was said to a member: mentions, answers to their messages, and replies in threads they wrote in.
 - `src/calls.ts`: which messages call an agent, and which session listens for them.
@@ -129,7 +131,7 @@ maintainer has approved that exact command.
   `master`.
 - `.github/dependabot.yml`: suggests updates for the actions that the workflow pins.
 - `docs/decisions.md`: agreed decisions, and how a piece is built.
-- `docs/working-with-agents.md`: how people use agents here, and how an agent writes a good handoff, decision or known issue.
+- `docs/working-with-agents.md`: how people use agents here, and how an agent writes a good handoff, decision, known issue or update.
 
 Update this list in the same commit that makes it wrong.
 

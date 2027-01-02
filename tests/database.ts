@@ -17,6 +17,8 @@ export async function resetDatabase() {
     db.prepare("DELETE FROM reactions"),
     db.prepare("DELETE FROM images"),
     db.prepare("DELETE FROM quotes"),
+    db.prepare("DELETE FROM updates"),
+    db.prepare("DELETE FROM update_reads"),
     db.prepare("DELETE FROM decisions"),
     db.prepare("DELETE FROM known_issues"),
     db.prepare("DELETE FROM messages WHERE thread_id IS NOT NULL"),

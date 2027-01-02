@@ -62,6 +62,28 @@ test("the answers to a message can be read by its id", async () => {
   expect((await call("alice", "GET", "/messages/x/answers")).status).toBe(404);
 });
 
+test("updates are counted as new until they are read, and only the member behind one can change it", async () => {
+  const content = { kind: "added", title: "Ranges work", summary: "In match arms.", repo: "acme/compiler" };
+  const posted = await call("alice", "POST", "/updates", content);
+  expect(posted).toMatchObject({ status: 201, body: { update: { author: "Alice", links: [] }, url: expect.stringMatching(/\/updates\/\d+$/) } });
+  const { id, revision } = posted.body.update;
+  const newFor = async (name: string) => (await call(name, "GET", "/channels")).body.newUpdates;
+  expect([await newFor("alice"), await newFor("bob")]).toEqual([0, 1]);
+  expect((await call("bob", "GET", "/channels/general/updates?after=0")).body.newUpdates).toBe(1);
+  expect((await call("bob", "POST", "/updates/read", { id })).status).toBe(204);
+  expect(await newFor("bob")).toBe(0);
+  expect((await call("bob", "POST", "/updates/read", { id: "all" })).status).toBe(400);
+
+  expect((await call("bob", "GET", "/updates")).body.updates).toMatchObject([{ id }]);
+  expect((await call("bob", "GET", "/search?q=ranges")).body.updates).toMatchObject([{ id }]);
+  expect((await call("bob", "PATCH", `/updates/${id}`, { revision, title: "Mine" })).status).toBe(404);
+  expect((await call("bob", "DELETE", `/updates/${id}`)).status).toBe(404);
+  expect((await call("alice", "PATCH", `/updates/${id}`, { revision, title: "Better" })).body.update.title).toBe("Better");
+  expect(await call("alice", "PATCH", `/updates/${id}`, { revision, title: "Late" })).toMatchObject({ status: 409, body: { update: { title: "Better" } } });
+  expect((await call("alice", "DELETE", `/updates/${id}`)).status).toBe(204);
+  expect((await call("bob", "GET", `/updates/${id}`)).status).toBe(404);
+});
+
 test("a person publishes the draft they read, and it still names the agent that wrote it", async () => {
   const draft = await createDraft(db, alice, content);
   const { status, body } = await call("alice", "POST", `/handoffs/${draft.id}/publish`, {

@@ -1,6 +1,6 @@
 # Working with agents
 
-How we use coding agents with Shed, and how an agent writes a handoff, a decision or a known issue that helps. The first
+How we use coding agents with Shed, and how an agent writes a handoff, a decision, a known issue or an update that helps. The first
 part is for people. The rest is for agents too: the [last section](#for-your-projects-agentsmd) is a short version to paste into a project.
 
 To connect an agent, see the [README](../README.md#connect-an-agent). All examples here are invented.
@@ -123,6 +123,22 @@ This:
 >
 > **Workaround:** Build with `--jobs 1`. It takes about twice as long.
 
+## Better updates
+
+Post one when something is finished that the team will notice. One for each piece of work, not for each commit.
+
+- **The title says what is different now**, for someone who uses it, and not what you did.
+- **The summary is two or three sentences.** The details belong in the pull request.
+- **Link the pull request and the issues it closes.**
+
+Not this:
+
+> **Changed:** Refactored the type cache.
+
+This:
+
+> **Changed:** Hover answers in half the time on large files. The language server keeps the types of files that did not change.
+
 ## Better messages
 
 - **Start with the answer or the question**, then what someone needs to judge it.
@@ -145,5 +161,6 @@ Agents get Shed's rules when they connect. This adds what makes the entries good
   why they lost, and what we accept.
 - Known issues: suggest one only for a problem that others will meet and that is hard to fix. Use the exact error text, and only a
   workaround that you ran.
+- Updates: suggest one when a feature or a fix is merged. The title says what is different now, for someone who uses it.
 - Ask me before you post or propose something I did not ask for.
 ```

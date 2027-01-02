@@ -84,5 +84,5 @@ test("the API says when an agent has to wait", async () => {
     env,
   );
   expect(response.status).toBe(429);
-  expect(await response.json()).toEqual({ error: expect.stringContaining(`${AGENT_CHANGE_LIMIT} drafts and changes an hour`) });
+  expect(await response.json()).toEqual({ error: expect.stringContaining(`${AGENT_CHANGE_LIMIT} drafts, updates and changes an hour`) });
 });

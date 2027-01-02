@@ -161,6 +161,14 @@ test("each change that others can see is announced once, by its kind", async () 
   expect((await send("POST", `/api/known-issues/${knownIssue.id}/reopen`, {})).status).toBe(200);
   await expectSignal("known-issues");
 
+  const finished = { kind: "added", title: "Ranges work", summary: "In match arms.", repo: "acme/compiler" };
+  const { update } = (await send("POST", "/api/updates", finished)).body;
+  await expectSignal("updates");
+  expect((await send("PATCH", `/api/updates/${update.id}`, { title: "Better", revision: update.revision })).status).toBe(200);
+  await expectSignal("updates");
+  expect((await send("DELETE", `/api/updates/${update.id}`)).status).toBe(204);
+  await expectSignal("updates");
+
   expect((await send("PUT", "/api/me/status", { status: "away" })).status).toBe(200);
   await expectSignal("people");
 

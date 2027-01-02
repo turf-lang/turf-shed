@@ -5,6 +5,7 @@ import type { LeakPlace } from "../../src/leak.ts";
 import type { Message, ReactionKind } from "../../src/message.ts";
 import type { ChosenStatus, Profile, Status } from "../../src/person.ts";
 import type { NewToken } from "../../src/token.ts";
+import type { Update } from "../../src/update.ts";
 import type { SmallImage } from "./images.ts";
 
 export class ApiError extends Error {
@@ -12,12 +13,19 @@ export class ApiError extends Error {
   readonly problems: string[];
   /** The known issue that stands in the way, or as it is now. */
   readonly knownIssue: KnownIssue | null;
+  /** The update as it is now. */
+  readonly update: Update | null;
 
-  constructor(status: number, problems: string[], knownIssue: KnownIssue | null = null) {
+  constructor(
+    status: number,
+    problems: string[],
+    { knownIssue = null, update = null }: { knownIssue?: KnownIssue | null; update?: Update | null } = {},
+  ) {
     super(`The API answered ${status}`);
     this.status = status;
     this.problems = problems;
     this.knownIssue = knownIssue;
+    this.update = update;
   }
 }
 
@@ -191,6 +199,25 @@ async function sendKnownIssue(path: string, method: string, body: object): Promi
   return (await (await request(path, { method, body: JSON.stringify(body) })).json()).knownIssue;
 }
 
+export type UpdateDraft = Pick<Update, "kind" | "title" | "summary" | "repo" | "links">;
+
+export async function postUpdate(draft: UpdateDraft): Promise<void> {
+  await request("/updates", { method: "POST", body: JSON.stringify(draft) });
+}
+
+export async function changeUpdate(id: number, draft: UpdateDraft & { revision: number }): Promise<Update> {
+  return (await (await request(`/updates/${id}`, { method: "PATCH", body: JSON.stringify(draft) })).json()).update;
+}
+
+export async function deleteUpdate(id: number): Promise<void> {
+  await request(`/updates/${id}`, { method: "DELETE" });
+}
+
+/** Marks those up to this one as read. */
+export async function markUpdatesRead(id: number): Promise<void> {
+  await request("/updates/read", { method: "POST", body: JSON.stringify({ id }) });
+}
+
 async function request(path: string, init: RequestInit): Promise<Response> {
   const response = await fetch(`/api${path}`, {
     ...init,
@@ -199,7 +226,7 @@ async function request(path: string, init: RequestInit): Promise<Response> {
   });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new ApiError(response.status, body?.problems ?? [], body?.knownIssue);
+    throw new ApiError(response.status, body?.problems ?? [], body ?? {});
   }
   return response;
 }

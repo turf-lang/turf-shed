@@ -5,7 +5,7 @@ import { Loading } from "./loading.tsx";
 
 export type Option = {
   key: string;
-  icon: "channel" | "handoff" | "decision" | "known-issue";
+  icon: "channel" | "handoff" | "decision" | "known-issue" | "update";
   content: ReactNode;
   choose: () => void;
 };

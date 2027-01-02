@@ -10,6 +10,7 @@ import {
   limitBody,
   readJson,
   readRoutes,
+  updateRoutes,
   withReviewUrl,
 } from "./http.ts";
 
@@ -23,6 +24,7 @@ api.route("/", readRoutes);
 api.route("/", channelRoutes);
 api.route("/", decisionRoutes);
 api.route("/", knownIssueRoutes);
+api.route("/", updateRoutes);
 
 api.post("/handoffs", async (c) => {
   const handoff = await createDraft(c.env.DB, c.var.actor, await readJson(c.req.raw));

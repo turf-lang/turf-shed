@@ -19,7 +19,7 @@ export type LeakPlace = { count: number } & (
       branch: string;
       fields: string[];
     }
-  | { kind: "decision" | "known-issue"; id: number; title: string; fields: string[] }
+  | { kind: "decision" | "known-issue" | "update"; id: number; title: string; fields: string[] }
   | { kind: "message"; id: number; channel: string; threadId: number | null; author: string; agent: string | null }
 );
 
@@ -28,5 +28,6 @@ export const LEAK_TOPICS: Record<LeakPlace["kind"], Topic> = {
   handoff: "handoffs",
   decision: "decisions",
   "known-issue": "known-issues",
+  update: "updates",
   message: "messages",
 };
