@@ -1113,6 +1113,7 @@ fieldset.field {
 }
 
 @media (pointer: coarse) {
+  .floating .menu-item,
   .github-link,
   .update-edit {
     min-height: 44px;
@@ -1328,6 +1329,39 @@ fieldset.field {
   font: 600 1rem / 1.5 var(--text);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Lines the name up with the titles of other pages. */
+h1:has(> .channel-title) {
+  margin-left: -6px;
+}
+
+.channel-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: var(--control);
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.channel-title:hover,
+.channel-title[aria-expanded="true"] {
+  background: var(--hover);
+}
+
+.channel-title .chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--quiet);
+  rotate: 90deg;
 }
 
 .page > .pane-header {

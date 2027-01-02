@@ -223,7 +223,7 @@ function createServer(env: Env, actor: AgentActor, requestUrl: string): McpServe
     {
       title: "List channels",
       description:
-        "Lists the team's channels. unread says whether your user has unread messages there; your reading does not change it. mentionId is the newest unread message that mentions them or answers one of theirs, or 0. newsCount counts those that are new, and the threads of theirs with new replies.",
+        "Lists the team's channels. unread says whether your user has unread messages there; your reading does not change it. mentionId is the newest unread message that mentions them or answers one of theirs, or 0. newsCount counts those that are new, and the threads of theirs with new replies. earlierNames still work as names.",
       inputSchema: schema<{}>({}),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

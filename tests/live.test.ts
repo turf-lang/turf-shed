@@ -124,6 +124,8 @@ test("each change that others can see is announced once, by its kind", async () 
 
   expect((await send("POST", "/api/channels", { name: "random" })).status).toBe(201);
   await expectSignal("messages");
+  expect((await send("PATCH", "/api/channels/random", { name: "off-topic" })).status).toBe(200);
+  await expectSignal("messages");
 
   const { message } = (await send("POST", "/api/channels/general/messages", { body: "Hi" })).body;
   await expectSignal("messages");

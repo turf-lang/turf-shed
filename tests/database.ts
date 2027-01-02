@@ -23,6 +23,7 @@ export async function resetDatabase() {
     db.prepare("DELETE FROM known_issues"),
     db.prepare("DELETE FROM messages WHERE thread_id IS NOT NULL"),
     db.prepare("DELETE FROM messages"),
+    db.prepare("DELETE FROM earlier_channel_names"),
     db.prepare("DELETE FROM channels WHERE name NOT IN ('general', 'decisions', 'known-issues')"),
     db.prepare("DELETE FROM handoffs"),
     db.prepare("DELETE FROM agent_listeners"),

@@ -1,7 +1,8 @@
 import { useId } from "react";
+import type { ChannelNames } from "../_lib/channels.ts";
 import { Select } from "./select.tsx";
 
-type Props = { channel: string; setChannel: (channel: string) => void; channels: string[] };
+type Props = { channel: string; setChannel: (channel: string) => void; channels: ChannelNames[] };
 
 /** Where a decision or a known issue without a thread is talked about. */
 export function ChannelField({ channel, setChannel, channels }: Props) {
@@ -13,7 +14,7 @@ export function ChannelField({ channel, setChannel, channels }: Props) {
         id={id}
         value={channel}
         onChange={setChannel}
-        options={channels.map((name) => [name, `#${name}`])}
+        options={channels.map(({ name }) => [name, `#${name}`])}
         describedBy={`${id}-hint`}
       />
       <p id={`${id}-hint`} className="quiet">

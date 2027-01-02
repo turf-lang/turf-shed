@@ -18,6 +18,8 @@ export type Reaction = { kind: ReactionKind; by: string[] };
 
 export type Channel = {
   name: string;
+  /** They still lead to it. */
+  earlierNames: string[];
   /** The channel's latest change. Pass it as `after` to read only what changes later. */
   cursor: number;
   unread: boolean;

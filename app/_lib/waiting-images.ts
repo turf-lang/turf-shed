@@ -47,6 +47,13 @@ export const waitingImages = {
     for (const image of images) if (!image.isReady) finish(box, image, refuse);
   },
 
+  /** For a channel with a new name: takes along the images in its box and in those of its threads. */
+  move(from: string, to: string) {
+    for (const box of [...waiting.keys()]) {
+      if (box === from || box.startsWith(`${from}/`)) this.giveBack(to + box.slice(from.length), this.take(box), () => {});
+    }
+  },
+
   forget,
 };
 

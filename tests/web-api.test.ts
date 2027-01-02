@@ -62,6 +62,21 @@ test("the answers to a message can be read by its id", async () => {
   expect((await call("alice", "GET", "/messages/x/answers")).status).toBe(404);
 });
 
+test("a person renames a channel, and its old name still leads to it", async () => {
+  await call("alice", "POST", "/channels", { name: "parser" });
+  await call("alice", "POST", "/channels/parser/messages", { body: "Hi" });
+  expect(await call("bob", "PATCH", "/channels/parser", { name: "syntax" })).toEqual({ status: 200, body: { name: "syntax" } });
+  const { channels } = (await call("alice", "GET", "/channels")).body;
+  expect(channels.at(-1)).toMatchObject({ name: "syntax", earlierNames: ["parser"] });
+  for (const name of ["syntax", "parser"]) {
+    expect((await call("alice", "GET", `/channels/${name}/messages`)).body.messages).toMatchObject([{ body: "Hi", channel: "syntax" }]);
+  }
+  expect((await call("bob", "PATCH", "/channels/syntax", { name: "general" })).status).toBe(409);
+  expect((await call("bob", "POST", "/channels", { name: "parser" })).status).toBe(409);
+  expect((await call("bob", "PATCH", "/channels/syntax", { name: "Not a name" })).status).toBe(400);
+  expect((await call("bob", "PATCH", "/channels/nowhere", { name: "somewhere" })).status).toBe(404);
+});
+
 test("updates are counted as new until they are read, and only the member behind one can change it", async () => {
   const content = { kind: "added", title: "Ranges work", summary: "In match arms.", repo: "acme/compiler" };
   const posted = await call("alice", "POST", "/updates", content);

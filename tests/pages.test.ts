@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { findChannel, tidyName } from "../app/_lib/channels.ts";
 import { claudeCommand, codexSettings, nameFor, toolOf } from "../app/_lib/agent-tools.ts";
 import { agentsIn, describeReach, listAgents, suggestAgents } from "../app/_lib/agents.ts";
 import { arrange, arrangeThread, lastEditable, mergeMessages, messagePath, newsDelay, pollDelay, selectMessages, threadPrompt } from "../app/_lib/chat.ts";
@@ -824,4 +825,16 @@ test("a search that is narrowed keeps the updates that hold every word", () => {
   const update = { id: 7, kind: "fixed", repo: "acme/compiler", title: "Builds link", summary: "On macOS.", links: [pullLink(415)] };
   const count = (typed: string) => narrow({ updates: [update as Update] }, wordsIn(typed)).updates.length;
   expect([count("fixed macos"), count("update 7"), count("pull/415"), count("linux")]).toEqual([1, 1, 1, 0]);
+});
+
+test("a channel is found by its name, and by one it had before", () => {
+  const channels = [{ name: "syntax", earlierNames: ["parser"] }, { name: "general", earlierNames: [] }];
+  expect(["syntax", "parser", "general", "nowhere", null].map((name) => findChannel(channels, name)?.name)).toEqual([
+    "syntax",
+    "syntax",
+    "general",
+    undefined,
+    undefined,
+  ]);
+  expect(tidyName(" #My New  Channel ")).toBe("my-new-channel");
 });
