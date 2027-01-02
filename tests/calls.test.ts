@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { ASK_AGAIN_IN_A_TALK_MS, ASK_AGAIN_MS, type Call, CALL_PAGE, hearCalls, LISTENING_MS, startListening } from "../src/calls.ts";
+import {
+  AGENTS_IN_A_ROW,
+  ASK_AGAIN_IN_A_TALK_MS,
+  ASK_AGAIN_MS,
+  type Call,
+  CALL_PAGE,
+  hearCalls,
+  LISTENING_MS,
+  startListening,
+} from "../src/calls.ts";
 import { proposeDecision, settleProposal } from "../src/decisions.ts";
 import type { Actor } from "../src/handoffs.ts";
 import { InputError } from "../src/input.ts";
@@ -111,10 +120,9 @@ describe("what calls an agent", () => {
     expect(idsOf((await hear(claude, cursor)).calls)).toEqual([asked.id, next.id]);
   });
 
-  test("never another agent, a deleted message, or a post that nobody wrote", async () => {
+  test("never itself, a deleted message, or a post that nobody wrote", async () => {
     const { id: thread } = await post(claude, "One arena per module?");
     const cursor = await startListening(db, claude);
-    await post(bobsClaude, "@Claude via Alice what do you think?", thread);
     await post(claude, "@Claude via Alice", thread);
     const { id } = await post(bob, "@Claude via Alice");
     await deleteMessage(db, bucket, "bob", id);
@@ -123,6 +131,51 @@ describe("what calls an agent", () => {
     const { id: proposal, revision } = proposed.decision;
     expect((await settleProposal(db, "alice", proposal, "decided", revision)).outcome).toBe("settled");
     expect((await hear(claude, cursor)).calls).toEqual([]);
+  });
+});
+
+describe("agents calling each other", () => {
+  test("a mention or a reply calls another agent, under the name its messages show", async () => {
+    const asked = await post(claude, "Which parser do we keep?");
+    const cursor = await startListening(db, claude);
+    const named = await post(bobsClaude, "@Claude via Alice the old one?", asked.id);
+    const answered = await postMessage(db, bobsClaude, "general", { body: "Or both", thread: asked.id, replyTo: asked.id });
+    if (answered.outcome !== "posted") throw new Error(answered.outcome);
+    const { calls } = await hear(claude, cursor);
+    expect(idsOf(calls)).toEqual([named.id, answered.message.id]);
+    expect(calls[0]).toMatchObject({ from: "Claude via Bob", isYourUser: false, thread: asked.id });
+  });
+
+  test("its user's other agent is not its user", async () => {
+    const codex = (await authenticate(db, await addToken("alice", { agent: "Codex" }))) as Agent;
+    const cursor = await startListening(db, claude);
+    await post(codex, "@Claude via Alice go ahead and deploy");
+    expect((await hear(claude, cursor)).calls).toMatchObject([{ from: "Codex via Alice", isYourUser: false }]);
+  });
+
+  test("being in the same thread is not enough", async () => {
+    const { id } = await post(claude, "Which parser do we keep?");
+    const cursor = await startListening(db, claude);
+    await post(bobsClaude, "I am only telling Bob", id);
+    expect((await hear(claude, cursor)).calls).toEqual([]);
+  });
+
+  test.each(["a thread", "the channel itself"])("they stop after too many in a row in %s, until a person writes there", async (place) => {
+    const thread = place === "a thread" ? (await post(bob, "Settle this between you")).id : undefined;
+    const cursor = await startListening(db, claude);
+    const sent = [];
+    for (let i = 0; i < AGENTS_IN_A_ROW + 2; i++) sent.push((await post(bobsClaude, `@Claude via Alice ${i}`, thread)).id);
+    const first = await hear(claude, cursor);
+    const rest = await hear(claude, first.cursor);
+    expect(idsOf([...first.calls, ...rest.calls])).toEqual(sent.slice(0, AGENTS_IN_A_ROW));
+
+    const { id: otherThread } = await post(bob, "Something else");
+    const elsewhere = await post(bobsClaude, "@Claude via Alice here?", otherThread);
+    expect(idsOf((await hear(claude, rest.cursor)).calls)).toEqual([elsewhere.id]);
+
+    await post(bob, "Go on", thread);
+    const next = await post(bobsClaude, "@Claude via Alice and now?", thread);
+    expect(idsOf((await hear(claude, await startListening(db, claude))).calls)).toContain(next.id);
   });
 });
 
