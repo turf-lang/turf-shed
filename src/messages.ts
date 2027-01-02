@@ -54,6 +54,10 @@ const KNOWN_ISSUE_JSON = `json_object(
   'id', k.id, 'problem', k.problem, 'state', k.state, 'hasWorkaround', json(iif(k.workaround = '', 'false', 'true')))`;
 /** Long enough to fill the one line it is shown in. */
 const START_LENGTH = 200;
+/** How many messages answer the one with this alias, in the same place. */
+const answerCountOf = (alias: string) => `
+  (SELECT COUNT(*) FROM messages y
+    WHERE y.reply_to = ${alias}.id AND y.thread_id IS ${alias}.thread_id AND y.deleted_at IS NULL)`;
 const HANDOFF_JSON = `json_object(
   'id', h.id, 'number', h.publish_order, 'repo', h.repo, 'branch', h.branch, 'next', h.next, 'state', ${HANDOFF_STATE})`;
 
@@ -67,6 +71,7 @@ const SELECT_MESSAGES = `
     (SELECT r.created_at FROM messages r
       WHERE r.thread_id = COALESCE(m.thread_id, m.id) AND r.deleted_at IS NULL
       ORDER BY r.id DESC LIMIT 1) AS lastReplyAt,
+    ${answerCountOf("m")} AS answerCount,
     m.created_at AS createdAt, m.edited_at AS editedAt, m.pinned_at AS pinnedAt, p.name AS pinnedBy,
     m.deleted_at AS deletedAt, m.redacted_at AS redactedAt, x.name AS redactedBy, m.change_order AS changeOrder,
     (SELECT ${HANDOFF_JSON} FROM handoffs h
@@ -80,7 +85,11 @@ const SELECT_MESSAGES = `
     (SELECT ${DECISION_JSON} FROM decisions d WHERE d.id = m.mentioned_decision_id) AS mentionedDecision,
     (SELECT ${KNOWN_ISSUE_JSON} FROM known_issues k WHERE k.id = m.mentioned_known_issue_id) AS mentionedKnownIssue,
     (SELECT ${HANDOFF_JSON} FROM handoffs h WHERE h.publish_order = m.mentioned_handoff) AS mentionedHandoff,
-    (SELECT json_object('id', o.id, 'author', n.name, 'agent', o.agent, 'start', substr(o.body, 1, ${START_LENGTH}))
+    (SELECT json_object(
+        'id', o.id, 'author', n.name, 'agent', o.agent, 'start', substr(o.body, 1, ${START_LENGTH}),
+        'quote', (SELECT substr(o.body, q.start, q.length) FROM quotes q WHERE q.message_id = m.id),
+        'answerCount', ${answerCountOf("o")}
+      )
       FROM messages o JOIN members n ON n.id = o.author_id WHERE o.id = m.reply_to AND m.deleted_at IS NULL) AS replyTo,
     (SELECT json_group_array(n.name) FROM members n
       WHERE n.id IN (SELECT value FROM json_each(m.mentions))) AS mentions,
@@ -246,6 +255,24 @@ export async function readThread(
   return { message: toMessage(message), replies: results.reverse().map(toMessage) };
 }
 
+/** The newest messages that answer this one in the same place, oldest first. Returns null when there is no such message. */
+export async function listAnswers(db: D1Database, id: number): Promise<Message[] | null> {
+  const answered = await db
+    .prepare("SELECT thread_id AS threadId FROM messages WHERE id = ?1")
+    .bind(id)
+    .first<{ threadId: number | null }>();
+  if (!answered) return null;
+  const { results } = await db
+    .prepare(
+      `${SELECT_MESSAGES}
+      WHERE m.reply_to = ?1 AND m.thread_id IS ?2 AND m.deleted_at IS NULL
+      ORDER BY m.id DESC LIMIT ${MESSAGE_PAGE}`,
+    )
+    .bind(id, answered.threadId)
+    .all<MessageRow>();
+  return results.reverse().map(toMessage);
+}
+
 export async function getMessage(db: D1Database, id: number): Promise<Message | null> {
   const row = await db.prepare(`${SELECT_MESSAGES} WHERE m.id = ?1`).bind(id).first<MessageRow>();
   return row && toMessage(row);
@@ -284,20 +311,22 @@ export async function postMessage(
   input: unknown,
   attached: { bucket: R2Bucket; images: NewImage[] } | null = null,
 ): Promise<PostResult> {
-  const { body, thread, replyTo } = parseMessage(input, { hasImages: attached !== null });
+  const { body, thread, replyTo, quote } = parseMessage(input, { hasImages: attached !== null });
   const channelId = await findChannelId(db, channel);
   if (!channelId) return { outcome: "channel_not_found" };
   if (thread !== undefined && !(await startsThread(db, channelId, thread))) return { outcome: "thread_not_found" };
   if (replyTo !== undefined && !(await canAnswer(db, channelId, thread ?? null, replyTo))) return { outcome: "answered_not_found" };
+  if (quote !== undefined) await assertQuoted(db, replyTo!, quote);
 
   const reference = await referenceIn(db, body);
   const mentioned = await mentionedIn(db, body);
-  const post = { channelId, threadId: thread ?? null, replyTo, body, ...mentioned, reference, at: new Date() };
+  const post = { channelId, threadId: thread ?? null, replyTo, quote, body, ...mentioned, reference, at: new Date() };
   if (attached) return postWithImages(db, actor, post, attached.bucket, attached.images);
-  const insert = insertMessage(db, actor, post);
-  const [inserted] = await db.batch<{ id: number }>(
-    actor.agent === null ? [insert, skipOwnMessage(db, actor.memberId)] : [insert],
-  );
+  const [inserted] = await db.batch<{ id: number }>([
+    insertMessage(db, actor, post),
+    ...attachQuote(db, actor, post),
+    ...(actor.agent === null ? [skipOwnMessage(db, actor.memberId)] : []),
+  ]);
   const id = inserted!.results[0]?.id;
   if (id === undefined) return { outcome: "too_many" };
 
@@ -320,6 +349,7 @@ async function postWithImages(
     const [inserted] = await db.batch<{ id: number }>([
       insertMessage(db, actor, { ...post, body, isOnlyImages }),
       ...attachImages(db, images),
+      ...attachQuote(db, actor, post),
       skipOwnMessage(db, actor.memberId),
     ]);
     return { outcome: "posted", message: (await getMessage(db, inserted!.results[0]!.id))! };
@@ -344,6 +374,7 @@ type NewMessage = {
   channelId: number;
   threadId: number | null;
   replyTo?: number;
+  quote?: string;
   body: string;
   isOnlyImages?: boolean;
   mentions: string | null;
@@ -400,6 +431,34 @@ export function insertMessage(
       replyTo ?? null,
       isOnlyImages ? 1 : 0,
     );
+}
+
+/** Belongs in the batch that inserts the message, which an agent's limit can refuse. Nothing is quoted when the words went
+ * from the answered message in the meantime. */
+function attachQuote(db: D1Database, actor: Actor, { replyTo, quote, at }: NewMessage): D1PreparedStatement[] {
+  if (replyTo === undefined || quote === undefined) return [];
+  return [
+    db
+      .prepare(
+        `INSERT INTO quotes (message_id, start, length)
+        SELECT m.id, instr(o.body, ?1), length(?1)
+        FROM messages m JOIN messages o ON o.id = m.reply_to
+        WHERE m.id = (SELECT MAX(id) FROM messages) AND m.reply_to = ?2 AND m.author_id = ?3 AND m.token_id IS ?4
+          AND m.created_at = ?5 AND instr(o.body, ?1)`,
+      )
+      .bind(quote, replyTo, actor.memberId, actor.tokenId, at.toISOString()),
+  ];
+}
+
+/** Belongs in the batch that deletes a message at `at`, after the deletion. It gives the message that the deleted one
+ * answered the next number, so that open pages count its answers again. */
+function showAnswerGone(db: D1Database, id: number, at: string): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE messages SET change_order = ${NEXT_CHANGE}
+      WHERE deleted_at IS NULL AND id = (SELECT reply_to FROM messages WHERE id = ?1 AND deleted_at = ?2)`,
+    )
+    .bind(id, at);
 }
 
 /** Belongs in the batch that edits or deletes a message at `at`. It gives the replies to it the next numbers, so that open
@@ -608,7 +667,7 @@ export async function deleteMessage(db: D1Database, bucket: R2Bucket, memberId: 
       WHERE id = ?1 AND author_id = ?2 AND deleted_at IS NULL`,
     )
     .bind(id, memberId, at);
-  const [erased] = await db.batch([erase, showAnsweredChanged(db, id, at)]);
+  const [erased] = await db.batch([erase, showAnsweredChanged(db, id, at), showAnswerGone(db, id, at)]);
   return erased!.meta.changes > 0;
 }
 
@@ -681,4 +740,13 @@ async function canAnswer(db: D1Database, channelId: number, threadId: number | n
     .bind(id, channelId, threadId)
     .first();
   return found !== null;
+}
+
+/** Nobody can be quoted with words that they did not write. */
+async function assertQuoted(db: D1Database, id: number, quote: string) {
+  const found = await db
+    .prepare("SELECT 1 FROM messages WHERE id = ?1 AND is_only_images = 0 AND instr(body, ?2)")
+    .bind(id, quote)
+    .first();
+  assertValid(found ? [] : ["quote must be a part of the message you answer, exactly as it is written there"]);
 }

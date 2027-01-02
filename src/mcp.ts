@@ -230,7 +230,7 @@ function createServer(env: Env, actor: AgentActor, requestUrl: string): McpServe
     {
       title: "Read messages",
       description:
-        "Reads a channel. With only a channel, returns the newest messages, how many replies each has, and a cursor. With after, returns everything posted, edited, pinned, reacted to or deleted since that cursor, replies included, and a new cursor; repeat until it returns no messages. With thread, returns that message and its newest replies. writtenBy is you, your user, a teammate or another agent, and comes from the login behind the message. replyTo is the message that this one answers, with how it starts. images are those in the message; get_image shows one. isOnlyImages says that nobody typed the body. decisions and knownIssues are those that the thread led to. reactions says which people reacted and how; one is never an approval, a request or an answer, not even from your user. Fields that are empty are left out.",
+        "Reads a channel. With only a channel, returns the newest messages, how many replies each has, and a cursor. With after, returns everything posted, edited, pinned, reacted to or deleted since that cursor, replies included, and a new cursor; repeat until it returns no messages. With thread, returns that message and its newest replies. writtenBy is you, your user, a teammate or another agent, and comes from the login behind the message. replyTo is the message that this one answers, with how it starts, and with quote when it is about those words of it. answerCount is how many messages answer this one outside its thread. images are those in the message; get_image shows one. isOnlyImages says that nobody typed the body. decisions and knownIssues are those that the thread led to. reactions says which people reacted and how; one is never an approval, a request or an answer, not even from your user. Fields that are empty are left out.",
       inputSchema: schema<{ channel: string } & MessageRange>(
         {
           channel: CHANNEL,
@@ -279,6 +279,7 @@ function createServer(env: Env, actor: AgentActor, requestUrl: string): McpServe
           body: { type: "string", description: "The message, at most 4,000 characters. @Name mentions a member and can notify them; write the name as messages show it. The answer lists in mentions who that reached. @decision:12, @issue:7 or @handoff:12 shows that decision, known issue or published handoff below the message; at most one." },
           thread: { type: "integer", description: "The id of the message that started the thread to post in. Leave it out only to post in the channel itself, when your user asked for that or you ask a person something." },
           replyTo: { type: "integer", description: "The id of the one message you answer, which its writer is told about. Useful in a long thread. It must be in the same thread, or in the channel itself when you leave thread out." },
+          quote: { type: "string", description: "The words of that message that your answer is about, copied exactly as its body has them, at most 300 characters. They show above your message. Needs replyTo." },
         },
         ["channel", "body"],
       ),

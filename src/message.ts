@@ -7,6 +7,7 @@ import type { Redaction } from "./leak.ts";
 export const MESSAGE_PAGE = 50;
 /** Per channel, so the list stays short enough to read. */
 export const PIN_LIMIT = 50;
+export const QUOTE_LIMIT = 300;
 
 /** In the order they are shown. The database allows the same ones. */
 export const REACTIONS = ["like", "dislike", "love", "funny"] as const;
@@ -38,6 +39,8 @@ export type Answered = {
   agent: string | null;
   /** How its text begins. Empty once it is deleted. */
   start: string;
+  /** The words of it that the reply is about, as they are now. */
+  quote: string | null;
 };
 
 export type Message = Redaction & {
@@ -45,7 +48,7 @@ export type Message = Redaction & {
   channel: string;
   threadId: number | null;
   /** The message it answers, which is in the same thread, or in the channel too. */
-  replyTo: Answered | null;
+  replyTo: (Answered & Pick<Message, "answerCount">) | null;
   author: string;
   agent: string | null;
   /** Empty once the message is deleted. */
@@ -80,6 +83,8 @@ export type Message = Redaction & {
   /** For a reply, the count and time are those of the thread it belongs to. */
   replyCount: number;
   lastReplyAt: string | null;
+  /** How many messages answer this one in the same place. Those in the thread it started are not among them. */
+  answerCount: number;
   createdAt: string;
   editedAt: string | null;
   pinnedAt: string | null;

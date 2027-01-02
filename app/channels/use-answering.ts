@@ -7,7 +7,8 @@ export type Answering = {
   /** The message that the next one answers, or null when it answers none. */
   to: Answered | null;
   set: (to: Answered | null) => void;
-  choose: (message: Message) => void;
+  /** `quote` is the part of it that the answer is about. */
+  choose: (message: Message, quote?: string) => void;
   field: RefObject<HTMLTextAreaElement | null>;
 };
 
@@ -24,14 +25,14 @@ export function useAnswering(draftKey: string, messages: Messages | undefined): 
     }
     return {
       set,
-      choose(message: Message) {
-        set(answeredBy(message));
+      choose(message: Message, quote?: string) {
+        set(answeredBy(message, quote));
         field.current?.focus();
       },
     };
   }, [key]);
   const current = chosen ? messages?.get(chosen.id) : undefined;
-  return { to: current ? answeredBy(current) : chosen, field, ...actions };
+  return { to: current ? answeredBy(current, chosen!.quote) : chosen, field, ...actions };
 }
 
 function parse(kept: string): Answered | null {

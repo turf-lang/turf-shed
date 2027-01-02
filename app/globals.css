@@ -2848,12 +2848,149 @@ button.answered:hover .answered-start {
   color: var(--accent);
 }
 
+.post-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.post-answers,
 .post-thread {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   font-weight: 500;
   text-decoration: none;
+}
+
+.post-answers {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: 500 1rem / 1.55 var(--text);
+  cursor: pointer;
+}
+
+.post-answers[aria-expanded="true"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .post-answers + .post-thread .if-room {
+    display: none;
+  }
+}
+
+.quote {
+  display: block;
+  max-width: min(640px, 100%);
+  margin: 2px 0 6px;
+  padding: 2px 0 2px 12px;
+  border: 0;
+  border-left: 3px solid var(--line);
+  background: none;
+  color: var(--quiet);
+  font: 400 0.9375rem / 1.45 var(--text);
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  cursor: pointer;
+}
+
+.quote:hover {
+  color: var(--ink);
+}
+
+.quote-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: max(var(--control), 36px);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--sheet);
+  color: var(--ink);
+  font: 500 0.9375rem / 1 var(--text);
+  cursor: pointer;
+}
+
+.quote-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.floating:has(> .quote-button) {
+  border-radius: var(--radius-small);
+}
+
+.answer-list {
+  width: min(420px, calc(100vw - 16px));
+  max-height: min(360px, 60dvh);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  overflow-y: auto;
+}
+
+.answer-list:focus {
+  outline: none;
+}
+
+.answer-list h2 {
+  padding: 8px 10px 6px;
+  color: var(--quiet);
+  font: 500 0.875rem / 1.4 var(--text);
+}
+
+.answer-list > p {
+  padding: 4px 10px 10px;
+  font-size: 0.9375rem;
+}
+
+.answer-list li::before {
+  content: none;
+}
+
+.answer-list li > button {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 0 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--ink);
+  font: 400 0.9375rem / 1.4 var(--text);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.answer-list li > button:hover {
+  background: var(--hover);
+}
+
+.answer-list .avatar {
+  grid-row: span 2;
+  width: 28px;
+  height: 28px;
+  font-size: 0.8125rem;
+}
+
+.answer-list time {
+  font-size: 0.8125rem;
+}
+
+.answer-start {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 /* Hidden without `display`, so that a screen reader still finds them. */
@@ -3589,6 +3726,16 @@ code .removed {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.replying .quoted {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  margin: 2px 0 3px;
+  padding-left: 10px;
+  border-left: 3px solid var(--quiet);
+  white-space: normal;
 }
 
 .replying .icon-button {

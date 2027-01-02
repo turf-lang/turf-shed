@@ -33,7 +33,7 @@ export async function discard(id: string): Promise<void> {
   await request(`/handoffs/${id}`, { method: "DELETE" });
 }
 
-export type Place = { thread?: number; replyTo?: number };
+export type Place = { thread?: number; replyTo?: number; quote?: string };
 
 export async function postMessage(channel: string, body: string, place: Place): Promise<Message> {
   const response = await request(`/channels/${encodeURIComponent(channel)}/messages`, {
@@ -54,6 +54,11 @@ export async function postImages(channel: string, body: string, place: Place, im
   for (const { file } of images) form.append("image", file);
   const path = `/channels/${encodeURIComponent(channel)}/messages/with-images`;
   return (await (await request(path, { method: "POST", body: form })).json()).message;
+}
+
+/** The newest messages that answer this one in the same place, oldest first. */
+export async function loadAnswers(id: number, signal: AbortSignal): Promise<Message[]> {
+  return (await getJson<{ messages: Message[] }>(`/messages/${id}/answers`, signal)).messages;
 }
 
 export async function editMessage(id: number, body: string): Promise<Message> {

@@ -20,7 +20,7 @@ import {
   getKnownIssue,
   listKnownIssues,
 } from "./known-issues.ts";
-import { getMessage, listChannels, NO_SUCH_MESSAGES, POST_ERRORS, postMessage, type PostResult, readMessages } from "./messages.ts";
+import { getMessage, listAnswers, listChannels, NO_SUCH_MESSAGES, POST_ERRORS, postMessage, type PostResult, readMessages } from "./messages.ts";
 import { LimitError } from "./tokens.ts";
 
 /** For files that never change. A new one gets a new address. */
@@ -57,6 +57,11 @@ channelRoutes.get("/channels/:name/messages", async (c) => {
 
 channelRoutes.post("/channels/:name/messages", announces("messages"), async (c) => {
   return answerPost(c, await postMessage(c.env.DB, c.var.actor, c.req.param("name"), await readJson(c.req.raw)));
+});
+
+channelRoutes.get("/messages/:id/answers", async (c) => {
+  const messages = await listAnswers(c.env.DB, Number(c.req.param("id")));
+  return messages ? c.json({ messages }) : c.json({ error: "There is no such message" }, 404);
 });
 
 export function answerPost(c: Context, result: PostResult) {

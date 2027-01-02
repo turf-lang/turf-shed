@@ -152,6 +152,15 @@ test("an agent sees what a message answers, and can answer one message itself", 
   expect(refused).toMatchObject({ failed: true, text: expect.stringContaining("no such message to answer") });
 });
 
+test("an agent can quote a part of what it answers, and only words that are there", async () => {
+  const { message: asked } = await callOk(alice, "post_message", { channel: "general", body: "Is main frozen? And since when?" });
+  const quoting = { channel: "general", body: "Since Monday.", replyTo: asked.id };
+  const { message } = await callOk(bob, "post_message", { ...quoting, quote: "since when?" });
+  expect(message.replyTo.quote).toBe("since when?");
+  const refused = await call(bob, "post_message", { ...quoting, quote: "Since when?" });
+  expect(refused).toMatchObject({ failed: true, text: expect.stringContaining("exactly as it is written") });
+});
+
 const person = (memberId: string) => ({ memberId, agent: null, tokenId: null });
 
 test("a reader is told who wrote each message, whatever its text says, and nothing empty", async () => {

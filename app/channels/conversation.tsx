@@ -1,5 +1,5 @@
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { arrange, lastEditable, selectMessages } from "../_lib/chat.ts";
 import { Chevron } from "../_ui/chevron.tsx";
 import { Icon } from "../_ui/icon.tsx";
@@ -12,6 +12,7 @@ import { type GoTo, MessageItem } from "./message-item.tsx";
 import { MessageLog } from "./message-log.tsx";
 import { MissingPane } from "./missing-pane.tsx";
 import { Pins } from "./pins.tsx";
+import { QuoteButton } from "./quote-button.tsx";
 import { useAnswering } from "./use-answering.ts";
 import type { Chat, Conversation as Loaded } from "./use-chat.ts";
 import { type Target, useTarget } from "./use-target.ts";
@@ -40,6 +41,7 @@ export function Conversation({ channel, conversation, chat, viewer, target, goTo
   const editing = { id: editingId, set: setEditingId };
   const answering = useAnswering(draftKeyOf(channel), conversation?.messages);
   const router = useRouter();
+  const pane = useRef<HTMLElement>(null);
   useTarget(
     target,
     conversation?.oldestId ?? null,
@@ -51,7 +53,7 @@ export function Conversation({ channel, conversation, chat, viewer, target, goTo
     },
   );
   return (
-    <main className="pane chat-main" data-peek={isPeek || undefined}>
+    <main ref={pane} className="pane chat-main" data-peek={isPeek || undefined}>
       {!isPeek && <PageTitle>{`#${channel}`}</PageTitle>}
       <header className="pane-header">
         <Link className="icon-button pane-back" href="/channels" aria-label="All channels">
@@ -106,6 +108,7 @@ export function Conversation({ channel, conversation, chat, viewer, target, goTo
               />
             ))}
           </MessageLog>
+          <QuoteButton pane={pane} messages={conversation.messages} quote={answering.choose} />
           <ConnectionNotice problem={chat.problem} />
           {answering.to?.agent && (
             <AgentHint
@@ -119,7 +122,7 @@ export function Conversation({ channel, conversation, chat, viewer, target, goTo
             channel={channel}
             label={answering.to ? `Reply in #${channel}` : `Message #${channel}`}
             answering={answering}
-            send={(body, replyTo, images) => chat.post(channel, body, { replyTo }, images)}
+            send={(body, answers, images) => chat.post(channel, body, answers, images)}
             editLast={() => editing.set(lastEditable(entries.map((entry) => entry.message), viewer)?.id ?? null)}
           />
         </>
